@@ -1,0 +1,118 @@
+.variant-slider-container {
+  display: flex;
+  flex-direction: column;
+  padding: 0px;
+  min-width: 180px;
+  font-family: inherit;
+}
+
+.variant-slider-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.variant-slider-title {
+  font-size: 14px;
+  color: var(--text-neutral-soft, #a3a3a3);
+  font-weight: 400;
+}
+
+.variant-slider-value {
+  color: var(--text-base, #fff);
+  font-weight: 500;
+  text-transform: capitalize;
+  margin-left: 4px;
+}
+
+.variant-slider-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--text-neutral-soft, #a3a3a3);
+  margin-bottom: 8px;
+}
+
+.variant-slider-track-container {
+  position: relative;
+  height: 24px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.variant-slider-track {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.variant-slider-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.variant-slider-marks {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 9px;
+  pointer-events: none;
+}
+
+.variant-slider-mark {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background-color: rgba(255, 255, 255, 0.3);
+}
+
+.variant-slider-input {
+  -webkit-appearance: none;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  outline: none;
+  margin: 0;
+  position: relative;
+  z-index: 2;
+  cursor: pointer;
+}
+
+.variant-slider-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 22px;
+  border-radius: 6px;
+  background: #d4d4ca;
+  cursor: pointer;
+  border: none;
+}
+
+.variant-slider-input::-moz-range-thumb {
+  width: 18px;
+  height: 22px;
+  border-radius: 6px;
+  background: #d4d4ca;
+  cursor: pointer;
+  border: none;
+}

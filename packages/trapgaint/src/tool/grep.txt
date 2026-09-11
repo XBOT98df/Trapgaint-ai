@@ -1,0 +1,15 @@
+A ripgrep-backed content search that works at any codebase size.
+
+- ALWAYS use this tool for content search. NEVER call `grep` or `rg` through the bash tool -- this tool is faster, respects ignore files, and its results render properly for the user.
+- Supports full regex syntax: "log.*Error", "function\s+\w+", "class\s+(\w+)\s+extends".
+- Filter the file set with `include`/`glob` ("*.js", "*.{ts,tsx}", "src/**/*.go") or, for standard languages, the cheaper `type` ("ts", "js", "py", "rust", "go").
+- Three output modes, chosen with `output_mode`:
+  - "content" (default) returns the matching lines with line numbers. Add `-C` (or `-A`/`-B`) to pull surrounding lines into the same call -- reading a match with 5 lines of context is usually cheaper and faster than following up with a read.
+  - "files_with_matches" returns only the file paths. Use it to map where a symbol lives before deciding what to read.
+  - "count" returns per-file match counts. Use it to judge how widespread a pattern is.
+- `-i` searches case-insensitively. `multiline: true` lets a pattern span lines and lets `.` match newlines, for things like a function signature broken across lines.
+- Results are capped (100 by default). Raise the cap with `head_limit` and page past it with `offset` when the output says results were truncated -- do not switch to bash to get more.
+- Escape braces when searching literal code: to find `interface{}` write `interface\{\}`, and for `func (s *Struct) Method` write `func\s+\(s\s+\*Struct\)\s+Method`.
+- Iterate here rather than giving up after one query. A pattern that returns nothing is a signal to widen it: drop a qualifier, search the bare identifier, try a synonym, search a parent directory, or switch to "files_with_matches" to see the shape of the code first. Several cheap greps are the expected way to use this tool.
+- Send independent searches together in one message rather than one per turn. Different wordings of the same idea, the symbol plus its error string, a content search alongside a glob -- none of them needs another's result, so they cost one round trip as a batch and one each in sequence. Chain them only when the next pattern genuinely depends on what the last one found.
+- Reach for a subagent only when the search is genuinely open-ended and will clearly take many rounds; a specific file, symbol, or call site is faster to find here directly.

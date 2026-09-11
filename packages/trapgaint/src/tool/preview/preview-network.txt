@@ -1,0 +1,5 @@
+List the preview page's network requests, or read one response body.
+
+Without `requestId`: every request with its method, URL, status, and `requestId`. `filter: "failed"` narrows to requests that failed or returned 400 and above — useful because an HTML document can return 200 while every asset and API call it references fails.
+
+With `requestId`: the full response body for that request, which is how you check an API payload rather than inferring it from the rendered page.

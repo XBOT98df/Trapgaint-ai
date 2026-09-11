@@ -1,0 +1,19 @@
+Runs a command in a shell session that survives between tool calls, so you can interact with a process instead of only starting and waiting for it.
+
+Use it for anything that expects to be talked to: a REPL (`python3`, `node`, `psql`), an interactive installer, a debugger, a long-lived dev server whose log you want to keep reading, or a command that prompts for input partway through. For a command that just runs and exits, use bash — it is cheaper and its output handling is better.
+
+How a call works:
+
+- Pass `command` to start a new session. The call waits up to `yieldMs` (default 10000) for the command to finish. If it exits in that window you get the exit code and the session is gone. If it is still running you get a `sessionID` and whatever it has printed so far.
+- Pass `sessionID` plus `input` to type into a running session. A trailing newline is added if you leave it off, so `input: "print(1)"` submits the line. These calls default to a short `yieldMs` (250) because a REPL answers immediately.
+- Pass `sessionID` with no `input` to read whatever the process has printed since your last call — the way to follow a server log or check on a slow build.
+- Pass `close: true` to terminate the session when you are done with it. Always close what you open; sessions are capped and an abandoned one holds a real process.
+- Pass nothing to list the sessions you currently have open.
+
+Output is drained, not replayed: each call returns only what arrived since the previous one. If a session produced more than the buffer holds, the oldest output is dropped and the result says so.
+
+Notes:
+
+- `workdir` sets the directory for a new session; it is ignored when you pass `sessionID`, since the process already has one.
+- Interrupting your turn leaves the session running on purpose — that is the point of a persistent session. Read from it again or close it.
+- A session is a plain pipe, not a terminal. Programs that only prompt when attached to a TTY may behave differently here, and full-screen curses UIs will not render.

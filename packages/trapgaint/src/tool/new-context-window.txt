@@ -1,0 +1,9 @@
+Summarizes this session and continues from the summary, so long work can carry on past the point where the transcript would no longer fit.
+
+The session compacts on its own when the window fills, so you almost never need this. Reach for it when you can see the cliff coming and want to choose the moment: a phase of work just finished cleanly, or the next step is a large read that would overflow mid-way.
+
+What happens: the summary is written when this step ends, the old messages stop being sent, and you keep going with the summary in their place. Nothing is deleted from the record the user can scroll back through.
+
+What it costs: everything not in the summary is gone from your context. Detail you have not written down — exact strings, line numbers, a plan you were holding in your head — will not survive. Put anything load-bearing in a file, a memory, or the task board before this step ends.
+
+Do not call it to tidy up. A compaction you did not need is strictly worse than the transcript you had.

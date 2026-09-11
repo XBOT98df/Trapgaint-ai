@@ -1,0 +1,13 @@
+Edits a single cell of a Jupyter notebook (`.ipynb`) in place.
+
+A notebook is JSON, so a normal edit against it has to match escaped source strings exactly and silently corrupts the file when it does not. This tool works on the cell level instead: it parses the notebook, changes one cell, and writes valid JSON back.
+
+- `filePath` must point at an existing `.ipynb` file.
+- `cellID` accepts the cell's own `id` field, or a positional form: `cell-3` or plain `3` for the fourth cell (0-indexed).
+- `editMode` defaults to `replace`.
+  - `replace` overwrites the source of the cell you name. For a code cell it also clears the stored outputs and execution count, because they no longer describe the code.
+  - `insert` adds a new cell *after* the cell you name, or at the top of the notebook when you omit `cellID`. `cellType` is required here.
+  - `delete` removes the cell you name; `newSource` is ignored.
+- Read the notebook first. Cell ids are the stable way to address a cell, and positions shift as soon as you insert or delete.
+
+The notebook's own formatting is preserved: existing indentation, trailing newline, and whether cell sources are stored as one string or as a list of lines.

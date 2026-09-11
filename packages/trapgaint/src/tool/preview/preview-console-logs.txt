@@ -1,0 +1,5 @@
+Read the preview page's browser console: `console.*` calls, uncaught exceptions, and the browser's own messages such as failed subresources and CSP violations.
+
+This is the first thing to check after a change: a page can render and still be broken, and the console is where it says so. `level` narrows to `error` or to `warn` and above.
+
+Note that the server's output is a different stream — use preview_logs for that.

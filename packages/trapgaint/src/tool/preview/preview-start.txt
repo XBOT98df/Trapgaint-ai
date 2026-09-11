@@ -1,0 +1,19 @@
+Start (or reuse) this project's dev server and open it in a preview browser.
+
+Reads `.trapgaint/launch.json` (or `.claude/launch.json`) and runs the configuration you name. That file is the record of how this app starts; if it is missing or has no entry for what you want, write it with the `write` tool first:
+
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "dev", "runtimeExecutable": "bun", "runtimeArgs": ["run", "dev"], "port": 3000 }
+  ]
+}
+
+- `port` is where the server listens; the preview opens `http://localhost:<port>`.
+- `url` overrides that, for a project served over https or on a hostname. A localhost `url` must be the bare origin on the same port — navigate to a specific page afterwards with preview_eval.
+- An entry with a `url` and no `runtimeExecutable` attaches to a server someone else is already running instead of starting one.
+- `cwd` and `env` are optional; `cwd` defaults to the project directory.
+
+Calling this again with the same `name` returns the preview you already have rather than starting a second one. Returns a `serverId` that every other preview tool takes.
+
+Use this instead of running `bun run dev` through the shell: a shell command gives you a process, this gives you a page you can screenshot, snapshot, click, and read the console of.

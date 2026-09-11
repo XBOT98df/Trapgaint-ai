@@ -1,0 +1,191 @@
+Runs a script that orchestrates many subagents deterministically. What fans out, what
+verifies, and what synthesises is written down in JavaScript instead of being decided one
+tool call at a time, so the plan is repeatable and resumable rather than improvised.
+
+Reach for it when the work is wide (dozens of files, findings, or candidates to cover),
+when an answer is worth more than one opinion (independent attempts, adversarial checks),
+or when the work will not fit in one context. Do not reach for it for something two or
+three ordinary tool calls would finish -- one `task` call is cheaper than a workflow that
+spawns one agent.
+
+Scout first, then orchestrate. You do not need to know the shape of the work before the
+task, only before this call: list the files, scope the diff, find the modules yourself,
+pass what you found as `args`, and let the script fan out over it.
+
+# The meta block
+
+Every script opens with a pure-literal `meta`:
+
+    export const meta = {
+      name: 'review-diff',
+      description: 'Review each changed file, then verify every finding',
+      phases: [{ title: 'Review' }, { title: 'Verify' }],
+    }
+
+It is read without running the script, because it is what the user sees when this call asks
+for permission -- a value the script computed could describe one workflow and run another.
+So nothing in it may reference a variable, call a function, spread, or interpolate. `name`
+and `description` are required. `whenToUse` and `phases` are optional; phase titles are
+matched against `phase()` calls exactly.
+
+# The API
+
+    agent(prompt, opts?)        one subagent. Await it for its result.
+    parallel(thunks)            start many, await them all, get an array back.
+    pipeline(items, ...stages)  run every item through every stage.
+    phase(title)                group the agents that follow under a heading.
+    log(message)                a progress line for the user.
+    args                        whatever this call passed as `args`, verbatim.
+    budget                      { total, spent(), remaining() }
+    workflow(name, args?)       run a saved workflow inline as one step.
+
+Options for `agent(prompt, opts)`:
+
+    label      display name. Defaults to the first line of the prompt.
+    phase      the phase this agent belongs to, whenever it happens to run.
+    schema     a JSON Schema. The agent has to answer through it, and `agent()` resolves to
+               the validated object rather than to text -- no parsing, and no asking a model
+               to "reply with JSON only".
+    agentType  a subagent type by name. Defaults to `general`.
+    model      a model for this agent alone. Omit to inherit this session's model, which is
+               almost always what you want.
+    effort     reasoning effort: low, medium, high, xhigh, max. Omit to inherit.
+
+An agent that fails resolves to `null` instead of failing the run, so `.filter(Boolean)`
+before using a batch of results. A misspelled option name is different: that fails the whole
+run, because a silently ignored `schema` would leave the script parsing prose it expected to
+be data.
+
+# Concurrency: hand back the call, do not await it
+
+This is the one rule that decides whether a fan-out is actually a fan-out. A thunk or a
+stage runs to completion the moment it is called, so whatever it awaits is awaited before
+the next item has even started. Return the call itself:
+
+    // eight at a time
+    await parallel(files.map((file) => () => agent(`Review ${file}`, { phase: 'Review' })))
+
+    // one at a time -- the await happens inside the thunk
+    await parallel(files.map((file) => async () => {
+      const review = await agent(`Review ${file}`)
+      return review.length
+    }))
+
+To do something with a result, make it another stage instead of awaiting it in place. A
+stage that returns a plain value costs nothing:
+
+    const found = await pipeline(
+      files,
+      (file) => agent(`Review ${file}`, { phase: 'Review', schema: FINDINGS }),
+      (review, file) => (review?.findings ?? []).map((finding) => ({ ...finding, file })),
+    )
+
+Every stage is called with `(previousResult, originalItem, index)`, so a later stage can
+label its work without threading context through the earlier ones. An agent that failed
+carries into the next stage as `previous === null`; an `agent()` call the host *refuses* --
+a mistyped option, a spent budget -- drops that item to `null` and skips its remaining
+stages. A stage that throws is neither of those: it fails the whole run, because the throw
+escapes the fan-out before any of it is awaited. Return `null` rather than throwing if one
+bad item should not end the run.
+
+Two shapes that do not work here, and what to write instead:
+
+  * `.then(...)` on an agent call. Use another `pipeline` stage.
+  * A `parallel` nested inside a thunk or a stage -- the inner one runs to completion at its
+    call site and serialises the outer one. Flatten the pairs into a single fan-out:
+
+        const pairs = findings.flatMap((f) => LENSES.map((lens) => ({ f, lens })))
+        const votes = await parallel(pairs.map((p) => () => agent(judge(p), { schema: VERDICT })))
+        const per = findings.map((f, i) => votes.slice(i * LENSES.length, (i + 1) * LENSES.length))
+
+`parallel` also takes calls directly, so `parallel([agent(a), agent(b)])` is fine when there
+is nothing to map over. `pipeline` puts a barrier between stages: every item finishes stage
+one before any item starts stage two.
+
+# Writing the script
+
+Plain JavaScript, not TypeScript -- no type annotations, interfaces, or generics. Top-level
+`await` works, and a top-level `return` ends the run with that value, which becomes this
+call's result. `console.log` shows up alongside `log()`. Everything else about the language
+is ordinary, with three exceptions worth knowing before you hit them: no imports, no
+filesystem, and no clock or randomness (`Date.now()`, `new Date()`, `Math.random()`) --
+those would make a resumed run diverge from the one it replays. Stamp times after this call
+returns, pass them in through `args`, and vary a prompt by index rather than at random.
+
+Give the user something to read. `phase()` before each stage and `log()` for counts is the
+difference between a progress tree and a spinner:
+
+    phase('Review')
+    log(`${files.length} files to cover`)
+
+Say what you dropped. If the script bounds coverage -- top-N, a sample, no retry -- `log()`
+what was left out, because a silent truncation reads as "everything was covered".
+
+# Budget
+
+`budget.total` is the ceiling this call was given, or `null` for none. `budget.spent()` and
+`budget.remaining()` are host calls, so `await` them. The ceiling is hard: once it is spent,
+`agent()` is refused. Guard on `total` before looping on `remaining()`, or a run with no
+ceiling will loop until it hits the agent limit:
+
+    while (budget.total && (await budget.remaining()) > 50_000) { ... }
+
+# Finishing, and picking it up again
+
+The call runs in the foreground and returns when the script does. Every run writes its
+script, its journal, and its summary to a directory named in the result. Resume with
+`resume_from_run_id`: each agent call whose request is identical replays its recorded result
+instantly, and the first changed or new one -- plus everything after it -- runs live. A run
+that was cancelled, or that failed halfway, resumes the same way. Editing the saved script
+and passing it back as `script_path` is how a fix costs only the agents it changed.
+
+Saved workflows live in `workflow/<name>.ts` under a `.trapgaint` directory and are invoked
+by `name`, or by `workflow(name, args)` from inside another script. Nesting stops at one
+level deep.
+
+# A worked example
+
+Review every changed file along several dimensions at once, then make each finding survive an
+agent whose job is to refute it. `args` here is `{ files: [...] }`, gathered before the call.
+
+    export const meta = {
+      name: 'review-changes',
+      description: 'Review changed files across dimensions, then verify every finding',
+      phases: [{ title: 'Review' }, { title: 'Verify' }],
+    }
+
+    const FINDINGS = { type: 'object', required: ['findings'], properties: { findings: {
+      type: 'array', items: { type: 'object', required: ['file', 'claim'], properties: {
+        file: { type: 'string' }, line: { type: 'number' }, claim: { type: 'string' } } } } } }
+    const VERDICT = { type: 'object', required: ['refuted', 'why'], properties: {
+      refuted: { type: 'boolean' }, why: { type: 'string' } } }
+    const DIMENSIONS = ['correctness', 'error handling', 'security', 'test coverage']
+
+    phase('Review')
+    const jobs = args.files.flatMap((file) => DIMENSIONS.map((dimension) => ({ file, dimension })))
+    log(`${args.files.length} files x ${DIMENSIONS.length} dimensions`)
+    const reviewed = await pipeline(
+      jobs,
+      (job) =>
+        agent(`Review ${job.file} for ${job.dimension}. Report only defects you can point at a line.`, {
+          label: `${job.dimension}: ${job.file}`,
+          phase: 'Review',
+          schema: FINDINGS,
+        }),
+      (review) => (review ? review.findings : []),
+    )
+
+    const findings = reviewed.flat()
+    phase('Verify')
+    log(`${findings.length} findings to verify`)
+    const verdicts = await pipeline(findings, (finding) =>
+      agent(`Try to refute this finding: ${finding.claim} (${finding.file}). If unsure, refute it.`, {
+        label: `verify: ${finding.file}`,
+        phase: 'Verify',
+        schema: VERDICT,
+      }),
+    )
+
+    const confirmed = findings.filter((_, index) => verdicts[index] && !verdicts[index].refuted)
+    log(`${confirmed.length} of ${findings.length} survived verification`)
+    return confirmed

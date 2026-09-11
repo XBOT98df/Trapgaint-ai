@@ -1,0 +1,7 @@
+Lists the subagents this session has launched and what became of them.
+
+Each line is one child session: its task id, whether it is still working, how long it has been at it, the model it is running on, what it has spent so far in tokens and tool calls, and the description it was launched with.
+
+Use this when you have launched background tasks and need to know which are still open before deciding what to do next — not as a way to watch a task's progress. A finished background task notifies you on its own; you never have to poll for that.
+
+Pass `status` to narrow the list to what is still running or to what has already finished.

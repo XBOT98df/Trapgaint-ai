@@ -1,0 +1,14 @@
+Reads and writes a small store of notes that survives between sessions on this project. Each note is one markdown file; `MEMORY.md` is the index a future session reads first.
+
+Worth remembering:
+
+- A decision and the reason behind it, especially one that was hard to reach.
+- Something the user told you about how they want to work.
+- A fact about this project that the code and its history do not record — why a workaround exists, which of two paths is the live one.
+- A pointer outward: a dashboard, a ticket, a document.
+
+Not worth remembering: anything the repository already says, anything only this conversation cares about, and secrets — this store is plain files on disk.
+
+One fact per file, named for the fact. `write` replaces the whole file, so read before you edit; check `list` before adding a note that may already exist, and update that file instead of writing a near-duplicate. When you learn a memory is wrong, delete it — a stale note is worse than a missing one, because the next session will believe it.
+
+Memory is scoped to this project. Notes taken here are not visible from another repository.

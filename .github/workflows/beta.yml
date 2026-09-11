@@ -1,0 +1,37 @@
+name: beta
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 * * * *"
+
+jobs:
+  sync:
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+
+      - name: Setup Bun
+        uses: ./.github/actions/setup-bun
+
+      - name: Setup Git Committer
+        id: setup-git-committer
+        uses: ./.github/actions/setup-git-committer
+        with:
+          trapgaint-app-id: ${{ vars.TRAPGAINT_APP_ID }}
+          trapgaint-app-secret: ${{ secrets.TRAPGAINT_APP_SECRET }}
+
+      - name: Install TrapGaint
+        run: bun i -g trapgaint-ai
+
+      - name: Sync beta branch
+        env:
+          GH_TOKEN: ${{ steps.setup-git-committer.outputs.token }}
+          TRAPGAINT_API_KEY: ${{ secrets.TRAPGAINT_API_KEY }}
+        run: bun script/beta.ts

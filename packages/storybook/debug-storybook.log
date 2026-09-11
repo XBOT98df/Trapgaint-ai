@@ -1,0 +1,9 @@
+[11:28:00.310] [INFO] storybook v10.4.1
+[11:28:00.316] [ERROR] [38;2;241;97;97mError: Invariant failed: expected options to have a port[39m
+    at invariant (file:///Users/trapgaint/Downloads/cli-trap-main/node_modules/.bun/storybook@10.4.1+a21d42fa46bbefb7/node_modules/storybook/dist/_node-chunks/chunk-XQ72YXLB.js:20:11)
+    at buildDevStandalone (file:///Users/trapgaint/Downloads/cli-trap-main/node_modules/.bun/storybook@10.4.1+a21d42fa46bbefb7/node_modules/storybook/dist/core-server/index.js:19385:3)
+    at async withTelemetry (file:///Users/trapgaint/Downloads/cli-trap-main/node_modules/.bun/storybook@10.4.1+a21d42fa46bbefb7/node_modules/storybook/dist/_node-chunks/chunk-CUZMMOHY.js:655:12)
+    at async dev (file:///Users/trapgaint/Downloads/cli-trap-main/node_modules/.bun/storybook@10.4.1+a21d42fa46bbefb7/node_modules/storybook/dist/bin/core.js:2736:3)
+    at async _Command.<anonymous> (file:///Users/trapgaint/Downloads/cli-trap-main/node_modules/.bun/storybook@10.4.1+a21d42fa46bbefb7/node_modules/storybook/dist/bin/core.js:2806:92)
+[11:28:00.319] [WARN] Broken build, fix the error above.
+You may need to refresh the browser.

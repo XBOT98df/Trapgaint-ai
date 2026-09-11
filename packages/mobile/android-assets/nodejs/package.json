@@ -1,0 +1,7 @@
+{
+  "name": "trapgaint-embedded-backend",
+  "private": true,
+  "version": "1.18.15",
+  "type": "module",
+  "main": "main.js"
+}

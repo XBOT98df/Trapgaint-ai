@@ -1,0 +1,33 @@
+{
+  "$schema": "https://v2-8-13.turborepo.dev/schema.json",
+  "globalEnv": ["CI", "TRAPGAINT_DISABLE_SHARE"],
+  "globalPassThroughEnv": ["CI", "TRAPGAINT_DISABLE_SHARE"],
+  "tasks": {
+    "typecheck": {},
+    "build": {
+      "dependsOn": [],
+      "outputs": ["dist/**"]
+    },
+    "trapgaint#test": {
+      "dependsOn": ["^build"],
+      "outputs": [],
+      "passThroughEnv": ["*"]
+    },
+    "@trapgaint-ai/core#test": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    },
+    "@trapgaint-ai/app#test": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    },
+    "@trapgaint-ai/ui#test": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    },
+    "@trapgaint-ai/session-ui#test": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    }
+  }
+}

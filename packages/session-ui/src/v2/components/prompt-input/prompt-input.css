@@ -1,0 +1,8 @@
+/* Keeps the contenteditable editor from collapsing when empty. A zero-width
+   space is injected via `content` so the caret keeps a line box to sit on.
+   This lives in CSS rather than a Tailwind arbitrary value because the `\200B`
+   escape is not representable in a TSX attribute without tripping the parser's
+   octal-escape diagnostic. */
+[data-component="prompt-input"]:empty::before {
+  content: "\200b";
+}

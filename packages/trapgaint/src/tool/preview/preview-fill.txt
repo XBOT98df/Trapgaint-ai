@@ -1,0 +1,3 @@
+Fill a form control in the preview: `input`, `textarea`, `select`, a checkbox or radio, or a contenteditable element.
+
+Sets the value and fires `input` and `change`, so a controlled React or Solid component updates its state. For a `select`, the value matches an option's `value` first and its visible text second; if neither matches, the error lists the available values. For a checkbox or radio, any value other than `""` or `"false"` checks it.

@@ -1,0 +1,30 @@
+[data-component="diff-changes"] {
+  display: inline-flex;
+  direction: ltr;
+  unicode-bidi: isolate;
+  gap: 6px;
+  justify-content: flex-end;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+
+  [data-slot="diff-changes-additions"],
+  [data-slot="diff-changes-deletions"] {
+    font-family: var(--font-family-sans);
+    font-size: 13px;
+    font-style: normal;
+    font-weight: 500;
+    line-height: inherit;
+    letter-spacing: 0.05px;
+    text-align: right;
+  }
+
+  [data-slot="diff-changes-additions"] {
+    /* Saturated high-contrast green matching diff addition line markers */
+    color: light-dark(rgb(26, 127, 55), rgb(79, 201, 80));
+  }
+
+  [data-slot="diff-changes-deletions"] {
+    /* Saturated high-contrast red matching diff deletion line markers */
+    color: light-dark(rgb(209, 36, 47), rgb(221, 90, 91));
+  }
+}

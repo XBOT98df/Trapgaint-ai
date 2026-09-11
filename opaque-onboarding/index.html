@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Opaque — Onboarding</title>
+<meta name="description" content="Opaque onboarding — a handful of support groups we picked for you.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Jost:wght@400;500&family=Playfair+Display:wght@400&display=swap">
+<style>
+*,*::before,*::after{box-sizing:border-box}
+:root{
+  --paper:#efece6;
+  --card:#fdfcfa;
+  --ink:#171716;
+  --rule:#2b2b28;
+  --hair:rgba(23,23,22,.2);
+  --muted:#5e5e57;
+  --teal:#1d4a45;
+  --pad:clamp(18px,5.6vw,52px);
+  --serif:"EB Garamond","Iowan Old Style",Palatino,Georgia,serif;
+  --display:"Playfair Display","EB Garamond",Didot,Georgia,serif;
+  --sans:"Jost","Helvetica Neue",Arial,sans-serif;
+  --ease:cubic-bezier(.22,.61,.36,1);
+}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;
+  padding:clamp(16px,3.4vw,44px) clamp(12px,3.6vw,58px) clamp(28px,5vw,60px);
+  display:flex;
+  justify-content:center;
+  background:var(--paper);
+  color:var(--ink);
+  font-family:var(--sans);
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+}
+.shell{width:100%;max-width:1150px}
+.assets{position:absolute;width:0;height:0;overflow:hidden}
+
+/* ---------- masthead ---------- */
+.masthead{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding:0 clamp(2px,1.4vw,24px) clamp(14px,2.1vw,24px)}
+.wordmark{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(23px,2.6vw,31px);line-height:1;letter-spacing:-.004em}
+.eyebrow{margin:0;padding-bottom:3px;line-height:1}
+.caps{font-size:9.5px;font-weight:500;letter-spacing:.17em;text-transform:uppercase}
+.eyebrow.caps{letter-spacing:.26em;font-size:10px}
+
+/* ---------- window frame ---------- */
+.frame{border:1px solid var(--rule);background:var(--card);padding-bottom:clamp(22px,3vw,40px)}
+.chrome{display:flex;gap:5px;padding:13px 0 0 14px}
+.chrome span{width:5px;height:5px;border-radius:50%;background:#33332f}
+
+/* ---------- app nav ---------- */
+.appnav{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:clamp(10px,1.5vw,20px) var(--pad) clamp(24px,3.4vw,46px)}
+.appnav .left{display:flex;align-items:center;gap:clamp(16px,2.4vw,34px)}
+.mark{display:block;width:clamp(27px,2.6vw,34px);height:auto;color:var(--ink)}
+.nav{display:flex;align-items:center;gap:clamp(12px,1.8vw,28px);margin:0;padding:0;list-style:none}
+.nav a,.acct a{color:var(--ink);text-decoration:none;padding-bottom:3px;border-bottom:1px solid transparent;transition:border-color .3s var(--ease)}
+.nav a:hover,.acct a:hover{border-bottom-color:currentColor}
+.acct{display:flex;align-items:center;gap:clamp(8px,1vw,12px)}
+.who{display:flex;align-items:center;gap:9px}
+.avatar{display:block;width:23px;height:23px;border-radius:50%;box-shadow:0 0 0 1px rgba(23,23,22,.2)}
+.pipe{width:1px;height:13px;background:var(--hair)}
+
+/* ---------- welcome ---------- */
+.welcome{padding:0 var(--pad)}
+h1{margin:0 0 clamp(12px,1.5vw,18px);max-width:22ch;font-family:var(--serif);font-weight:400;font-size:clamp(27px,3.6vw,43px);line-height:1.14;letter-spacing:.002em;color:var(--teal)}
+h1 em,.lede em{font-style:italic}
+.lede{margin:0;max-width:41em;font-family:var(--serif);font-size:clamp(13px,1.15vw,14.5px);line-height:1.6;color:#33332e}
+
+/* ---------- group rails ---------- */
+.groups{display:flex;flex-direction:column;gap:clamp(22px,3.4vw,42px);padding:clamp(22px,3.6vw,44px) var(--pad) 0}
+.group h2{margin:0 0 clamp(9px,1.1vw,13px);font-family:var(--serif);font-weight:400;font-size:clamp(18px,1.85vw,23px);letter-spacing:.004em}
+.rail{position:relative}
+.viewport{width:calc(var(--n) * 25%);border:1px solid var(--rule);overflow:hidden}
+.track{
+  display:grid;
+  grid-template-columns:repeat(var(--cols),minmax(0,1fr));
+  width:calc(var(--cols) / var(--n) * 100%);
+  transform:translateX(var(--shift,0px));
+  transition:transform .7s var(--ease);
+}
+.card{display:flex;flex-direction:column;min-width:0;color:inherit;text-decoration:none;border-left:1px solid var(--rule)}
+.card:first-child{border-left:0}
+.thumb{aspect-ratio:1/1;overflow:hidden;border-bottom:1px solid var(--rule);background:#e9e6de}
+.thumb svg{display:block;width:100%;height:100%;transition:transform .8s var(--ease)}
+.card:hover .thumb svg,.card:focus-visible .thumb svg{transform:scale(1.05)}
+.info{flex:1;display:flex;flex-direction:column;gap:clamp(7px,.8vw,10px);padding:clamp(9px,1.05vw,14px) clamp(9px,1.05vw,14px) clamp(10px,1.15vw,15px)}
+.info h3{margin:0;min-height:2.52em;font-family:var(--serif);font-weight:400;font-size:clamp(12.5px,1.22vw,15.5px);line-height:1.26;letter-spacing:.004em;transition:color .3s var(--ease)}
+.card:hover h3{color:var(--teal)}
+.when{margin-top:auto;font-size:8.8px;font-weight:500;letter-spacing:.15em;text-transform:uppercase;color:var(--muted)}
+
+/* ---------- carousel arrows ---------- */
+.nudge{
+  position:absolute;top:50%;translate:0 -50%;
+  right:calc(-1 * clamp(16px,2.1vw,30px));
+  width:24px;height:24px;padding:0;
+  display:grid;place-items:center;
+  background:none;border:0;color:var(--ink);cursor:pointer;opacity:.78;
+  transition:opacity .3s var(--ease),translate .3s var(--ease);
+}
+.nudge svg{display:block;width:21px;height:auto}
+.nudge:hover{opacity:1}
+.next:hover{translate:3px -50%}
+.prev{right:auto;left:calc(-1 * clamp(16px,2.1vw,30px))}
+.prev:hover{translate:-3px -50%}
+.prev svg{transform:scaleX(-1)}
+.nudge[hidden]{display:none}
+
+/* ---------- footer actions ---------- */
+.actions{display:flex;justify-content:center;align-items:center;gap:clamp(24px,3vw,42px);padding:clamp(30px,4.4vw,58px) var(--pad) 0}
+.actions a{color:var(--ink);text-decoration:none;padding-bottom:4px;border-bottom:1px solid transparent;transition:border-color .3s var(--ease)}
+.actions a:hover,.actions .done{border-bottom-color:var(--ink)}
+
+a:focus-visible,button:focus-visible{outline:1.6px solid var(--teal);outline-offset:3px}
+
+/* ---------- entrance ---------- */
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.masthead,.frame{animation:rise .9s var(--ease) both}
+.frame{animation-delay:.07s}
+.group{animation:rise .8s var(--ease) both}
+.group:nth-child(1){animation-delay:.16s}
+.group:nth-child(2){animation-delay:.24s}
+.group:nth-child(3){animation-delay:.32s}
+
+/* ---------- narrow screens ---------- */
+@media (max-width:920px){
+  .viewport{width:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+  .viewport::-webkit-scrollbar{height:0}
+  .track{width:max-content;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:clamp(190px,32vw,268px);transform:none}
+  .card{scroll-snap-align:start}
+  .nudge{display:none}
+}
+@media (max-width:640px){
+  .track{grid-auto-columns:clamp(180px,68vw,290px)}
+  .appnav{flex-wrap:wrap;gap:14px}
+  .chrome{padding:11px 0 0 12px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+
+<!-- shared gradients / filters for the card artwork -->
+<svg class="assets" aria-hidden="true" focusable="false"><defs>
+  <radialGradient id="gRed" cx="34%" cy="26%" r="74%">
+    <stop offset="0" stop-color="#ff9d90"/><stop offset=".45" stop-color="#e33f34"/><stop offset="1" stop-color="#a3231d"/>
+  </radialGradient>
+  <radialGradient id="gTeal" cx="34%" cy="26%" r="74%">
+    <stop offset="0" stop-color="#8fe6d8"/><stop offset=".45" stop-color="#2bb3a1"/><stop offset="1" stop-color="#0d6a62"/>
+  </radialGradient>
+  <radialGradient id="gSky" cx="34%" cy="26%" r="74%">
+    <stop offset="0" stop-color="#eef7ff"/><stop offset=".5" stop-color="#a9d5f2"/><stop offset="1" stop-color="#5e9fc9"/>
+  </radialGradient>
+  <radialGradient id="gPearl" cx="34%" cy="26%" r="74%">
+    <stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#f3f0e7"/><stop offset="1" stop-color="#cdc7b7"/>
+  </radialGradient>
+  <filter id="soft" x="-70%" y="-70%" width="240%" height="240%"><feGaussianBlur stdDeviation="3.4"/></filter>
+  <filter id="softer" x="-70%" y="-70%" width="240%" height="240%"><feGaussianBlur stdDeviation="6.5"/></filter>
+</defs></svg>
+
+<div class="shell">
+
+  <header class="masthead">
+    <p class="wordmark">Opaque</p>
+    <p class="eyebrow caps">Onboarding</p>
+  </header>
+
+  <div class="frame">
+    <div class="chrome" aria-hidden="true"><span></span><span></span><span></span></div>
+
+    <nav class="appnav" aria-label="Opaque">
+      <div class="left">
+        <a href="#" aria-label="Opaque — home">
+          <svg class="mark" viewBox="0 0 64 32" fill="currentColor" aria-hidden="true" focusable="false">
+            <path id="wing" d="M32 28c-2.5-6-7.5-10-16-13-4.5-1.6-8.5-2.4-13.5-2.8 5.5-3 8.9-6.8 10.7-10.8 2.2 4.6 5.2 7.4 9 8.8-1.4-3.2-.8-6.4 1.4-9.4 2.4 4 5.4 6.6 8.4 7.8z"/>
+            <use href="#wing" transform="scale(-1 1) translate(-64 0)"/>
+            <circle cx="32" cy="7" r="3.4"/>
+            <path d="M32 6 26 8.2l6 1.6z"/>
+          </svg>
+        </a>
+        <ul class="nav caps">
+          <li><a href="#">Groups</a></li>
+          <li><a href="#">Messages</a></li>
+          <li><a href="#">Proposals</a></li>
+          <li><a href="#">About</a></li>
+        </ul>
+      </div>
+      <div class="acct caps">
+        <span class="who">
+          <svg class="avatar" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+            <clipPath id="av"><circle cx="20" cy="20" r="20"/></clipPath>
+            <g clip-path="url(#av)">
+              <circle cx="20" cy="20" r="20" fill="#22403c"/>
+              <circle cx="20" cy="15.5" r="6.6" fill="#e9e3d5"/>
+              <path d="M20 24.2c7 0 12.6 4.6 14.4 11.8H5.6C7.4 28.8 13 24.2 20 24.2z" fill="#e9e3d5"/>
+            </g>
+          </svg>
+          <a href="#">Jackie</a>
+        </span>
+        <span class="pipe" aria-hidden="true"></span>
+        <a href="#">Sign out</a>
+      </div>
+    </nav>
+
+    <main>
+      <div class="welcome">
+        <h1>Welcome to<br>Opaque, <em>Jackie</em>.</h1>
+        <p class="lede">We selected some groups we think would be a <em>good fit</em> for you. If you
+          want to come back to these customized results, or didn&rsquo;t find what you were looking
+          for, just search through our other group sections.</p>
+      </div>
+
+      <div class="groups">
+
+        <section class="group" aria-labelledby="g-anxiety">
+          <h2 id="g-anxiety">Anxiety</h2>
+          <div class="rail" style="--n:4;--cols:6">
+            <button class="nudge prev" type="button" aria-label="Previous anxiety groups" hidden>
+              <svg viewBox="0 0 24 12" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path d="M0 6h22.4M17.6 1.4 23 6l-5.4 4.6"/></svg>
+            </button>
+            <div class="viewport">
+              <div class="track">
+
+                <a class="card" href="#">
+                  <div class="thumb">
+                    <svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+                      <rect width="200" height="200" fill="#a5d3e6"/>
+                      <rect y="114" width="200" height="86" fill="#efe08c"/>
+                      <ellipse cx="44" cy="152" rx="28" ry="7" fill="#b9a75c" opacity=".55" filter="url(#soft)"/>
+                      <ellipse cx="140" cy="153" rx="34" ry="7" fill="#b9a75c" opacity=".5" filter="url(#soft)"/>
+                      <circle cx="32" cy="140" r="13" fill="url(#gRed)"/>
+                      <circle cx="58" cy="146" r="9" fill="url(#gRed)"/>
+                      <circle cx="122" cy="141" r="12" fill="url(#gRed)"/>
+                      <circle cx="146" cy="147" r="9.5" fill="url(#gRed)"/>
+                      <circle cx="167" cy="141" r="7.5" fill="url(#gRed)"/>
+                    </svg>
+                  </div>
+                  <div class="info"><h3>How to Handle Burnout</h3><span class="when">Monday - 6pm</span></div>
+                </a>
+
+                <a class="card" href="#">
+                  <div class="thumb">
+                    <svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+                      <rect width="200" height="200" fill="#d3dfa3"/>
+                      <ellipse cx="100" cy="182" rx="78" ry="38" fill="#f1f3e4"/>
+                      <ellipse cx="100" cy="152" rx="26" ry="8" fill="#a9b87b" opacity=".55" filter="url(#soft)"/>
+                      <path d="M100 154 93 122h14z" fill="#1c4d80"/>
+                      <rect x="94" y="90" width="12" height="33" rx="3.5" fill="#2f7ec2"/>
+                      <rect x="94" y="90" width="4.5" height="33" rx="2.2" fill="#57a2dc" opacity=".85"/>
+                      <path d="M100 92V44L79 59l4 25z" fill="#2a6cab"/>
+                      <path d="M100 92V44l21 15-4 25z" fill="#4290cf"/>
+                    </svg>
+                  </div>
+                  <div class="info"><h3>Anxious About School</h3><span class="when">Thursday - 3pm</span></div>
+                </a>
+
+                <a class="card" href="#">
+                  <div class="thumb">
+                    <svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+                      <rect width="200" height="200" fill="#efb4ba"/>
+                      <g fill="none" stroke-linecap="round">
+                        <path d="M-8 120C30 120 44 76 74 76s28 44 60 44 34-42 74-40" stroke="#8fbf6a" stroke-width="14"/>
+                        <path d="M-8 96C34 96 40 140 76 140s30-48 62-48 32 40 70 38" stroke="#6a5aa5" stroke-width="14"/>
+                        <path d="M-8 96C34 96 40 140 76 140s30-48 62-48 32 40 70 38" stroke="#a294d6" stroke-width="4.5" stroke-dasharray="7 10"/>
+                        <path d="M-8 110C26 110 48 96 74 105s26 27 58 21 42-17 76-13" stroke="#e8c545" stroke-width="10"/>
+                        <path d="M-8 132C28 132 46 118 76 122s34 18 62 12 40-14 70-10" stroke="#39b4a3" stroke-width="8"/>
+                      </g>
+                    </svg>
+                  </div>
+                  <div class="info"><h3>Relationship Rollercoasters</h3><span class="when">Friday - 1.30pm</span></div>
+                </a>
+
+                <a class="card" href="#">
+                  <div class="thumb">
+                    <svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+                      <rect width="200" height="200" fill="#cfe4d2"/>
+                      <rect y="104" width="200" height="96" fill="#bcd8c2"/>
+                      <rect y="97" width="200" height="4" fill="#a4c2ac" opacity=".8"/>
+                      <g fill="#8fae97" opacity=".45" filter="url(#soft)">
+                        <ellipse cx="18" cy="118" rx="15" ry="4"/><ellipse cx="48" cy="118" rx="15" ry="4"/>
+                        <ellipse cx="78" cy="118" rx="15" ry="4"/><ellipse cx="120" cy="118" rx="14" ry="4"/>
+                        <ellipse cx="150" cy="118" rx="14" ry="4"/><ellipse cx="180" cy="118" rx="14" ry="4"/>
+                      </g>
+                      <circle cx="18" cy="100" r="14" fill="url(#gTeal)"/>
+                      <circle cx="48" cy="100" r="14" fill="url(#gTeal)"/>
+                      <circle cx="78" cy="100" r="14" fill="url(#gTeal)"/>
+                      <circle cx="120" cy="100" r="13" fill="url(#gRed)"/>
+                      <circle cx="150" cy="100" r="13" fill="url(#gRed)"/>
+                      <circle cx="180" cy="100" r="13" fill="url(#gRed)"/>
+                    </svg>
+                  </div>
+                  <div class="info"><h3>Social Anxiety and Isolation</h3><span class="when">Tuesday - 4pm</span></div>
+                </a>
+
+                <a class="card" href="#">
+                  <div class="thumb">
+                    <svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+                      <rect width="200" height="200" fill="#c9c3de"/>
+                      <rect y="126" width="200" height="74" fill="#f0ece1"/>
+                      <ellipse cx="86" cy="158" rx="46" ry="9" fill="#b6ac9a" opacity=".5" filter="url(#softer)"/>
+                      <circle cx="82" cy="118" r="34" fill="url(#gPearl)"/>
+                      <circle cx="146" cy="140" r="15" fill="url(#gRed)"/>
+                      <circle cx="36" cy="146" r="9" fill="url(#gTeal)"/>
+                    </svg>
+                  </div>
+                  <div class="info"><h3>Panic in Public Spaces</h3><span class="when">Wednesday - 7pm</span></div>
+                </a>
+
+                <a class="card" href="#">
+                  <div class="thumb">
+                    <svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+                      <rect width="200" height="200" fill="#2a4a72"/>
+                      <rect y="132" width="200" height="68" fill="#dfe6ec"/>
+                      <circle cx="138" cy="56" r="26" fill="#f2e9c8"/>
+                      <circle cx="150" cy="48" r="22" fill="#2a4a72"/>
+                      <g fill="#f2e9c8"><circle cx="52" cy="42" r="2.4"/><circle cx="80" cy="70" r="1.8"/><circle cx="36" cy="86" r="1.6"/><circle cx="96" cy="34" r="1.6"/></g>
+                      <ellipse cx="70" cy="150" rx="34" ry="7" fill="#a9b3bd" opacity=".55" filter="url(#soft)"/>
+                      <rect x="48" y="106" width="44" height="38" rx="6" fill="url(#gTeal)"/>
+                      <circle cx="118" cy="132" r="12" fill="url(#gSky)"/>
+                    </svg>
+                  </div>
+                  <div class="info"><h3>Sleep and the Racing Mind</h3><span class="when">Saturday - 10am</span></div>
+                </a>
+
+              </div>
+            </div>
+            <button class="nudge next" type="button" aria-label="More anxiety groups">
+              <svg viewBox="0 0 24 12" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path d="M0 6h22.4M17.6 1.4 23 6l-5.4 4.6"/></svg>
+            </button>
+          </div>
+        </section>
+
+        <section class="group" aria-labelledby="g-bipolar">
+          <h2 id="g-bipolar">Bipolar</h2>
+          <div class="rail" style="--n:3;--cols:3">
+            <div class="viewport">
+              <div class="track">
+
+                <a class="card" href="#">
+                  <div class="thumb">
+                    <svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+                      <rect width="200" height="200" fill="#edb07e"/>
+                      <rect y="150" width="200" height="50" fill="#e9a771"/>
+                      <ellipse cx="102" cy="166" rx="46" ry="10" fill="#c07b4c" opacity=".55" filter="url(#softer)"/>
+                      <g fill="none" stroke="#6fa363" stroke-width="15" stroke-linecap="round">
+                        <path d="M90 118H76c-9 0-14-5-14-14V88"/>
+                        <path d="M114 104h16c9 0 14-5 14-14V76"/>
+                      </g>
+                      <rect x="87" y="50" width="30" height="114" rx="15" fill="#6fa363"/>
+                      <rect x="92" y="58" width="6" height="98" rx="3" fill="#8dc07c" opacity=".7"/>
+                      <rect x="108" y="58" width="4" height="98" rx="2" fill="#4f8149" opacity=".5"/>
+                      <path d="M74 80c-6-15 2-30 16-36 10-5 23-5 32 1 13 7 19 20 15 32-3 8-11 10-16 5-6-4-10 3-18 5-10 3-20 3-26 0-2-1-3-4-3-7z" fill="#2f6fd0"/>
+                      <path d="M87 52c8-6 21-6 28 0 5 5 3 12-6 14-9 3-20 1-24-3-3-4-2-9 2-11z" fill="#6d9fe6" opacity=".85"/>
+                      <path d="M74 80c-3 10-2 19 4 25 3-4 4-12 3-18z" fill="#2559a8"/>
+                      <path d="M126 86c2 9 0 17-5 21-2-6-1-14 1-19z" fill="#2559a8"/>
+                    </svg>
+                  </div>
+                  <div class="info"><h3>Mania Crashing</h3><span class="when">Thursday - 3pm</span></div>
+                </a>
+
+                <a class="card" href="#">
+                  <div class="thumb">
+                    <svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+                      <rect width="200" height="200" fill="#f2bfc7"/>
+                      <g fill="none" stroke-linecap="round">
+                        <path d="M20 180c0-70 50-110 90-80 30 22 10 60-18 50-28-10-22-54 16-66 42-13 72 26 72 96" stroke="#39b49c" stroke-width="20"/>
+                        <path d="M92 150c-28-10-22-54 16-66" stroke="#1e8474" stroke-width="26"/>
+                        <path d="M92 150c-28-10-22-54 16-66" stroke="#39b49c" stroke-width="20"/>
+                        <path d="M20 180c0-70 50-110 90-80 30 22 10 60-18 50-28-10-22-54 16-66 42-13 72 26 72 96" stroke="#cbf0e5" stroke-width="5" stroke-dasharray="5 14" opacity=".55"/>
+                      </g>
+                    </svg>
+                  </div>
+                  <div class="info"><h3>The Bipolar Student Struggle</h3><span class="when">Monday - 6pm</span></div>
+                </a>
+
+                <a class="card" href="#">
+                  <div class="thumb">
+                    <svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+                      <rect width="200" height="200" fill="#cfc9e2"/>
+                      <rect y="122" width="200" height="78" fill="#f6f4ee"/>
+                      <g fill="#c2b9a6" opacity=".5" filter="url(#soft)">
+                        <ellipse cx="46" cy="164" rx="26" ry="6"/><ellipse cx="102" cy="164" rx="26" ry="6"/><ellipse cx="158" cy="164" rx="26" ry="6"/>
+                      </g>
+                      <g fill="#6ea863" stroke="#6ea863">
+                        <g transform="translate(46 0)" stroke-width="3.4">
+                          <path d="M0 124V98" fill="none"/>
+                          <ellipse cx="-8" cy="96" rx="8" ry="4.4" stroke="none" transform="rotate(-18 -8 96)"/>
+                          <ellipse cx="8" cy="96" rx="8" ry="4.4" stroke="none" transform="rotate(18 8 96)"/>
+                          <ellipse cy="88" rx="4.6" ry="8" stroke="none"/>
+                        </g>
+                        <g transform="translate(102 0)" stroke-width="3.4">
+                          <path d="M0 124V84" fill="none"/>
+                          <ellipse cx="-9" cy="82" rx="9" ry="4.6" stroke="none" transform="rotate(-20 -9 82)"/>
+                          <ellipse cx="9" cy="82" rx="9" ry="4.6" stroke="none" transform="rotate(20 9 82)"/>
+                          <ellipse cy="73" rx="5" ry="8.6" stroke="none"/>
+                        </g>
+                        <g transform="translate(158 0)" stroke-width="3.4">
+                          <path d="M0 124V100" fill="none"/>
+                          <ellipse cx="-7.5" cy="98" rx="7.5" ry="4.2" stroke="none" transform="rotate(-18 -7.5 98)"/>
+                          <ellipse cx="7.5" cy="98" rx="7.5" ry="4.2" stroke="none" transform="rotate(18 7.5 98)"/>
+                          <ellipse cy="90" rx="4.4" ry="7.6" stroke="none"/>
+                        </g>
+                      </g>
+                      <g fill="#bd7350">
+                        <path d="M26 130h40l-6 33H32z"/><path d="M82 130h40l-6 33H88z"/><path d="M138 130h40l-6 33h-28z"/>
+                      </g>
+                      <g fill="#cf8560">
+                        <rect x="24" y="124" width="44" height="8" rx="2"/><rect x="80" y="124" width="44" height="8" rx="2"/><rect x="136" y="124" width="44" height="8" rx="2"/>
+                      </g>
+                      <g fill="#4a3728">
+                        <rect x="28" y="124" width="36" height="3.4"/><rect x="84" y="124" width="36" height="3.4"/><rect x="140" y="124" width="36" height="3.4"/>
+                      </g>
+                    </svg>
+                  </div>
+                  <div class="info"><h3>Learning to be Less Impulsive - Part 2</h3><span class="when">Wednesday - 5pm</span></div>
+                </a>
+
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="group" aria-labelledby="g-substance">
+          <h2 id="g-substance">Substance Abuse</h2>
+          <div class="rail" style="--n:3;--cols:3">
+            <div class="viewport">
+              <div class="track">
+
+                <a class="card" href="#">
+                  <div class="thumb">
+                    <svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+                      <rect width="200" height="200" fill="#cdc5dd"/>
+                      <rect y="128" width="200" height="72" fill="#ded8e8"/>
+                      <path d="M54 88c14 18 6 40-8 56-10 12-24 18-34 16" fill="none" stroke="#f0f5fb" stroke-width="3"/>
+                      <ellipse cx="52" cy="52" rx="29" ry="33" fill="url(#gSky)"/>
+                      <path d="M52 84 45 96h14z" fill="#8fc0e0"/>
+                      <ellipse cx="104" cy="164" rx="30" ry="6" fill="#a99cbb" opacity=".55" filter="url(#soft)"/>
+                      <g transform="translate(104 126)">
+                        <g stroke="#d8483c" stroke-width="7.5" stroke-linecap="round" fill="none">
+                          <path d="M-19 26 15 -8"/><path d="M19 26 -15 -8"/>
+                        </g>
+                        <g stroke="#d8483c" stroke-width="4.5" fill="none">
+                          <ellipse cx="-17" cy="33" rx="9.5" ry="7"/><ellipse cx="17" cy="33" rx="9.5" ry="7"/>
+                        </g>
+                        <circle cy="9" r="3" fill="#8f2a22"/>
+                      </g>
+                      <g transform="translate(166 130)" fill="#1d1d1b">
+                        <ellipse cy="33" rx="17" ry="4.5" opacity=".3" filter="url(#soft)"/>
+                        <path d="M-16 32 0-6l16 38z"/>
+                        <path d="M-5-6c0-11 10-11 10 0" fill="none" stroke="#1d1d1b" stroke-width="3"/>
+                      </g>
+                    </svg>
+                  </div>
+                  <div class="info"><h3>Cutting Ties with Addiction - Part 2</h3><span class="when">Thursday - 3pm</span></div>
+                </a>
+
+                <a class="card" href="#">
+                  <div class="thumb">
+                    <svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+                      <rect width="200" height="200" fill="#1ba0d8"/>
+                      <rect y="132" width="200" height="68" fill="#178fc6"/>
+                      <ellipse cx="60" cy="140" rx="34" ry="7" fill="#0d6f9c" opacity=".5" filter="url(#soft)"/>
+                      <path d="M34 70h28v66H34z" fill="#d8453a"/>
+                      <path d="M62 70l11-8v66l-11 8z" fill="#a92e26"/>
+                      <path d="M34 70l11-8h28l-11 8z" fill="#ea6357"/>
+                      <path d="M76 116h22v20H76z" fill="#d8453a"/>
+                      <path d="M98 116l9-6v20l-9 6z" fill="#a92e26"/>
+                      <path d="M76 116l9-6h22l-9 6z" fill="#ea6357"/>
+                      <ellipse cx="146" cy="152" rx="42" ry="9" fill="#0d6f9c" opacity=".45" filter="url(#softer)"/>
+                      <circle cx="132" cy="118" r="19" fill="url(#gSky)"/>
+                      <circle cx="164" cy="132" r="14" fill="url(#gSky)"/>
+                      <circle cx="140" cy="145" r="11" fill="url(#gSky)"/>
+                    </svg>
+                  </div>
+                  <div class="info"><h3>Fighting Peer Pressure</h3><span class="when">Monday - 6pm</span></div>
+                </a>
+
+                <a class="card" href="#">
+                  <div class="thumb">
+                    <svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+                      <rect width="200" height="200" fill="#f6ccd2"/>
+                      <rect y="150" width="200" height="50" fill="#fbdee2"/>
+                      <g fill="#d8a4ac" opacity=".55" filter="url(#soft)">
+                        <ellipse cx="24" cy="153" rx="11" ry="3.5"/><ellipse cx="44" cy="153" rx="11" ry="3.5"/>
+                        <ellipse cx="64" cy="153" rx="11" ry="3.5"/><ellipse cx="84" cy="153" rx="11" ry="3.5"/>
+                        <ellipse cx="104" cy="153" rx="11" ry="3.5"/><ellipse cx="124" cy="153" rx="11" ry="3.5"/>
+                        <ellipse cx="144" cy="153" rx="11" ry="3.5"/><ellipse cx="164" cy="153" rx="11" ry="3.5"/>
+                        <ellipse cx="184" cy="153" rx="11" ry="3.5"/>
+                      </g>
+                      <rect x="18" y="106" width="13" height="46" fill="#2f9e63"/>
+                      <rect x="38" y="74" width="13" height="78" fill="#d8443c"/>
+                      <rect x="58" y="118" width="13" height="34" fill="#2f6fd0"/>
+                      <rect x="78" y="60" width="13" height="92" fill="#e9c341"/>
+                      <rect x="98" y="94" width="13" height="58" fill="#35b2a5"/>
+                      <rect x="118" y="82" width="13" height="70" fill="#1b1b1b"/>
+                      <rect x="138" y="112" width="13" height="40" fill="#f6f2e8"/>
+                      <rect x="158" y="68" width="13" height="84" fill="#d8443c"/>
+                      <rect x="178" y="100" width="13" height="52" fill="#2f9e63"/>
+                    </svg>
+                  </div>
+                  <div class="info"><h3>Linear Recovery Limits Us</h3><span class="when">Monday - 6pm</span></div>
+                </a>
+
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <div class="actions caps">
+        <a href="#">Skip</a>
+        <a href="#" class="done">Done</a>
+      </div>
+    </main>
+  </div>
+</div>
+<script>
+for (const rail of document.querySelectorAll('.rail')) {
+  const track = rail.querySelector('.track');
+  const next = rail.querySelector('.next');
+  const prev = rail.querySelector('.prev');
+  if (!next || !prev) continue;
+
+  const cards = [...track.children];
+  const perView = Number(getComputedStyle(rail).getPropertyValue('--n'));
+  const limit = Math.max(0, cards.length - perView);
+  let step = 0;
+
+  const sync = () => {
+    track.style.setProperty('--shift', `-${(step * 100) / cards.length}%`);
+    prev.hidden = step === 0;
+    next.hidden = step >= limit;
+    // keep off-stage cards out of the tab order
+    const scrolling = getComputedStyle(rail.querySelector('.viewport')).overflowX === 'auto';
+    cards.forEach((card, i) => {
+      card.inert = !scrolling && (i < step || i >= step + perView);
+    });
+  };
+
+  next.addEventListener('click', () => { step = Math.min(limit, step + 1); sync(); });
+  prev.addEventListener('click', () => { step = Math.max(0, step - 1); sync(); });
+  addEventListener('resize', sync, { passive: true });
+  sync();
+}
+</script>
+</body>
+</html>
+

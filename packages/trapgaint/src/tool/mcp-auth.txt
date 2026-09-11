@@ -1,0 +1,7 @@
+Manages OAuth for remote MCP servers: check who is signed in, start a sign-in, finish one, or sign out.
+
+- `action: "status"` reports every remote server, or just `server` when you name one: whether it supports OAuth, whether a token is stored, and whether that token has expired.
+- `action: "login"` starts the flow and returns an authorization URL. Give that URL to the user to open — you cannot complete a browser sign-in yourself. Then call `action: "finish"` with the `code` they are redirected with.
+- `action: "logout"` deletes the stored token for `server`.
+
+Reach for this when a server reports `needs_auth`, or when a tool call fails because a token expired. A server that is already authenticated needs nothing from this tool.

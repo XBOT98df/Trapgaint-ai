@@ -1,0 +1,7 @@
+Evaluate JavaScript in the preview page. For DEBUGGING and INSPECTION only.
+
+Use it to read page state, query the DOM, check a variable, navigate (`window.location.href = "/settings"`), reload (`window.location.reload()`), or fire hover and keyboard events that no other tool covers. Promises are awaited and the value is returned as JSON.
+
+Do NOT use it to implement a UI change the user asked for. Edit the source instead: anything this writes to the DOM is gone on the next reload, so a "fix" applied here looks like it worked and ships nothing.
+
+Wrap multi-step logic in an IIFE and return the value you want back.

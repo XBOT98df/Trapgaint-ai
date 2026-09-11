@@ -1,0 +1,21 @@
+Looks up the full definition of a tool by name or by what it does, and returns its JSON schema.
+
+Some tools are not described in full up front - MCP servers can expose hundreds, and putting every
+schema in every request would spend the context window on tools the turn never uses. Those tools are
+listed by name only. This is how you get the rest: search for one, read its parameters, then call it.
+
+Query forms:
+- `select:name_one,name_two` - exact names, when you already know what you want. Fastest and always
+  preferred over guessing at keywords.
+- `some words about the job` - keyword search over names and descriptions, ranked. Use the words the
+  tool would use ("create issue", "run query"), not the words you would use to describe your goal.
+- `+must_appear other words` - a `+` prefix makes a term required; results must contain all of them.
+  Use it to cut a broad search down ("+jira create ticket").
+
+Rules:
+- One search, then act. If the result is the tool you need, call it. Do not search again to confirm.
+- If a name-only listing already tells you which tool to use, search for it by `select:` rather than
+  describing it.
+- A tool whose schema you just fetched becomes callable from your next step onward.
+- If nothing matches, the tool does not exist here. Say so and use what you have - do not keep
+  rephrasing the query.

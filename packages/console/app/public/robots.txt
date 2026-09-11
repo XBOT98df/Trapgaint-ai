@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+
+# Disallow shared content pages
+Disallow: /s/
+Disallow: /share/
+
+Sitemap: https://trapgaint.studio/sitemap.xml
+Sitemap: https://trapgaint.studio/data/sitemap.xml

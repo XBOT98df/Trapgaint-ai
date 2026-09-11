@@ -1,0 +1,7 @@
+Lists the resources the connected MCP servers publish — files, records, and documents a server offers to read, as opposed to the tools it offers to call.
+
+Use this when a server is connected and you need to know what data it can hand you. Read one with `read_mcp_resource`.
+
+- Pass `server` to list only that server's resources; omit it to list every connected server.
+- Resources have concrete URIs. Templates have URIs with `{placeholder}` segments — fill those in yourself before reading.
+- Nothing is fetched here. This is a catalog; reading a resource is a separate call.

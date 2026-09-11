@@ -1,0 +1,10 @@
+Reads what a subagent you launched has produced.
+
+`task_id` is the id the `task` tool reported when it started the work — the same id you would pass back to `task` to resume it.
+
+- By default this returns immediately with whatever the task has reported so far, plus its status.
+- `wait: true` blocks until the task finishes or `timeout` seconds pass, and says which of the two happened.
+- If the task has already finished and its job record is gone, this falls back to the last thing the subagent said in its own session — including a structured answer, which has no prose to fall back to.
+- Every result carries what the task has cost so far, so the price of the next fan-out is a known number rather than a guess.
+
+You do not need this to find out that a background task finished — that arrives on its own. Use it when you want the result earlier than the notification, or to re-read a result you have already been given.

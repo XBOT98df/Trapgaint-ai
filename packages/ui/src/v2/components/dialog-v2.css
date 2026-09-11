@@ -1,0 +1,369 @@
+/* [data-component="dialog-trigger"] { } */
+
+[data-component="dialog-overlay"] {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background-color: var(--v2-overlay-simple-overlay-scrim);
+  animation: dialog-v2-overlay-hide 150ms ease-in forwards;
+
+  &[data-expanded] {
+    animation: dialog-v2-overlay-show 250ms ease-out forwards;
+  }
+}
+
+@keyframes dialog-v2-overlay-show {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes dialog-v2-overlay-hide {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+[data-component="dialog-v2"] {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  padding-left: var(--main-left, 0px);
+
+  [data-slot="dialog-container"] {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: 480px;
+    height: 368px;
+    background: var(--v2-background-bg-layer-01);
+    box-shadow: var(--v2-elevation-overlay);
+    border-radius: 6px;
+    overflow: hidden;
+    pointer-events: auto;
+
+    [data-slot="dialog-content"] {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      align-self: stretch;
+      width: 100%;
+      max-height: 100%;
+      flex: 1;
+      overflow: auto;
+      background: transparent;
+
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      &::-webkit-scrollbar {
+        display: none;
+      }
+
+      [data-slot="dialog-header"] {
+        display: flex;
+        flex-direction: row;
+        align-items: flex-start;
+        align-self: stretch;
+        width: 100%;
+        gap: 0;
+        padding: 16px;
+        flex-shrink: 0;
+
+        [data-slot="dialog-header-title"] {
+          margin: 0;
+          flex: 1;
+          min-width: 0;
+          user-select: none;
+          font-weight: 530;
+          font-size: 13px;
+          line-height: 16px;
+          letter-spacing: -0.04px;
+          color: var(--v2-text-text-base);
+          font-variation-settings: "slnt" 0;
+        }
+
+        [data-slot="dialog-title-group"] {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 4px;
+          flex: 1;
+          min-width: 0;
+        }
+
+        [data-slot="dialog-title"] {
+          margin: 0;
+          flex: none;
+          flex-grow: 0;
+          user-select: none;
+          font-weight: 530;
+          font-size: 15px;
+          line-height: 20px;
+          letter-spacing: -0.13px;
+          color: var(--v2-text-text-base);
+          font-variation-settings: "slnt" 0;
+        }
+
+        [data-slot="dialog-description"] {
+          flex: none;
+          flex-grow: 0;
+          user-select: none;
+          font-weight: 440;
+          font-size: 13px;
+          line-height: 20px;
+          letter-spacing: -0.04px;
+          color: var(--v2-text-text-muted);
+          font-variation-settings: "slnt" 0;
+        }
+
+        [data-slot="dialog-close-button"] {
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          width: 20px;
+          height: 20px;
+          margin-top: -2px;
+          margin-inline-end: -2px;
+          margin-inline-start: auto;
+          border-radius: 4px;
+          flex-shrink: 0;
+          cursor: pointer;
+          color: var(--v2-icon-icon-muted);
+
+          &:hover {
+            background: var(--v2-overlay-simple-overlay-hover);
+          }
+        }
+
+        &[data-hide-close] [data-slot="dialog-close-button"] {
+          display: none;
+        }
+      }
+
+      [data-slot="dialog-footer"] {
+        display: flex;
+        flex-direction: row;
+        justify-content: flex-end;
+        align-items: flex-start;
+        padding: 16px;
+        gap: 8px;
+        align-self: stretch;
+        flex-shrink: 0;
+      }
+
+      [data-slot="dialog-body"] {
+        width: 100%;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        overflow: hidden;
+
+        &:focus-visible {
+          outline: none;
+        }
+      }
+      &:focus-visible {
+        outline: none;
+      }
+    }
+  }
+
+  &[data-fit] {
+    [data-slot="dialog-container"] {
+      height: auto;
+
+      [data-slot="dialog-content"] {
+        min-height: 0;
+      }
+    }
+  }
+
+  &[data-size="large"] [data-slot="dialog-container"] {
+    width: 640px;
+    height: 480px;
+  }
+
+  &[data-size="x-large"] [data-slot="dialog-container"] {
+    width: min(calc(100vw - 32px), 980px);
+    height: min(calc(100vh - 92px), 600px);
+  }
+}
+
+/* Animation for position="bottom" */
+[data-component="dialog-v2"][data-position="bottom"] {
+  align-items: flex-end;
+  padding-bottom: 0px;
+}
+
+[data-component="dialog-v2"][data-position="bottom"] [data-slot="dialog-container"] {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+@keyframes dialog-v2-bottom-show {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes dialog-v2-bottom-hide {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
+
+[data-component="dialog-v2"][data-position="bottom"] [data-slot="dialog-container"] {
+  animation: dialog-v2-bottom-hide 150ms ease-in forwards;
+}
+
+[data-component="dialog-v2"][data-position="bottom"] [data-slot="dialog-container"][data-expanded] {
+  animation: dialog-v2-bottom-show 250ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+
+/* Full-screen settings override for v2 */
+[data-component="dialog-v2"][data-variant="settings"] {
+  align-items: stretch;
+  justify-content: stretch;
+  
+  [data-slot="dialog-container"] {
+    width: 100vw !important;
+    height: 100vh !important;
+    max-width: 100vw;
+    max-height: 100vh;
+    animation: dialog-v2-settings-hide 150ms ease-in forwards;
+  }
+  
+  [data-slot="dialog-container"][data-expanded] {
+    animation: dialog-v2-settings-show 320ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  [data-slot="dialog-content"] {
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    min-height: 100vh !important;
+    height: 100% !important;
+  }
+}
+
+/* Hide the overlay backdrop when v2 settings is open */
+body:has([data-component="dialog-v2"][data-variant="settings"]) [data-component="dialog-overlay"] {
+  background-color: transparent !important;
+  pointer-events: none !important;
+}
+
+@keyframes dialog-v2-settings-show {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes dialog-v2-settings-hide {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
+
+/* sheet: the same dialog, anchored to the bottom edge of a phone.
+
+   A `x-large` dialog is `min(100vw - 32px, 980px)` wide, which on a 390px screen is the whole screen
+   less a 16px frame — so the thing floats in the middle with a hairline of page showing around it,
+   there is no room left for a comfortable tap-outside, and any two-column content inside it is
+   squeezed into a couple of hundred pixels. Anchored instead, it gets the full width, half the
+   height, and the whole top half of the screen as overlay that is unambiguously "outside".
+
+   Only geometry and the entrance live here; what the dialog puts inside the space is its own business
+   (packages/app/src/components/settings-v2/settings-v2.css turns the settings rail into a strip). */
+@media (max-width: 767px) {
+  [data-component="dialog-v2"][data-sheet] {
+    align-items: flex-end;
+  }
+
+  [data-component="dialog-v2"][data-sheet] [data-slot="dialog-container"] {
+    width: 100%;
+    max-width: none;
+    /* Half the screen, no more: the page it covers stays visible above it, which is what says this is
+       a sheet over the session rather than a screen that replaced it. The pane inside scrolls
+       (`[data-slot="dialog-content"]` is `overflow: auto`), so the cap costs reach, not content.
+       This is portalled to document.body, so the shell's own padding on #root
+       (packages/mobile/src/styles.css) does not reach it and the bottom inset is paid for here —
+       env() is 0 when the WebView is already inset below the bars, which is the other half of being
+       right either way. */
+    height: 50dvh;
+    border-radius: 14px 14px 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    animation: dialog-v2-sheet-hide 160ms ease-in forwards;
+  }
+
+  [data-component="dialog-v2"][data-sheet] [data-slot="dialog-container"][data-expanded] {
+    animation: dialog-v2-sheet-show 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  /* And a dialog that did not opt into the sheet gets the same half-screen ceiling, because a phone
+     should always be able to see what it is deciding about. Height is the axis the cap is spent on;
+     width is only clamped to the viewport — the 480px `normal` dialog was wider than a 390px screen
+     and spilled off both edges, while a 195px one could not hold a sentence. Both are max-*, so
+     every size keeps its own smaller geometry untouched. */
+  [data-component="dialog-v2"]:not([data-sheet]) [data-slot="dialog-container"] {
+    max-width: calc(100vw - 32px);
+    max-height: 50dvh;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-component="dialog-v2"][data-sheet] [data-slot="dialog-container"],
+    [data-component="dialog-v2"][data-sheet] [data-slot="dialog-container"][data-expanded] {
+      animation-name: none;
+    }
+  }
+}
+
+/* Off the bottom edge rather than scaled up from the middle — the distance is what says which edge
+   the sheet belongs to, and it is the one gesture-navigation Android does everywhere itself. */
+@keyframes dialog-v2-sheet-show {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes dialog-v2-sheet-hide {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}

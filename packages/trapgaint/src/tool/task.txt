@@ -1,0 +1,23 @@
+Launch a new agent to handle complex, multistep tasks autonomously.
+
+When using the Task tool, you must specify a subagent_type parameter to select which agent type to use.
+
+When NOT to use the Task tool:
+- If you want to read a specific file path, use the Read or Glob tool instead of the Task tool, to find the match more quickly
+- If you are searching for a specific class definition like "class Foo", use the Grep tool instead, to find the match more quickly
+- If you are searching for code within a specific file or set of 2-3 files, use the Read tool instead of the Task tool, to find the match more quickly
+- If no available agent is a good fit for the task, use other tools directly
+
+
+Usage notes:
+1. Launch multiple agents concurrently whenever possible, to maximize performance; to do that, use a single message with multiple tool uses. Work that fans out across independent items — several subsystems to survey, several candidates to check, several failures to diagnose — is what this tool is for; one agent per item beats one agent doing all of them in sequence. When you have a plan whose steps do not depend on each other, one agent per step is the fastest way through it.
+2. Once you have delegated work to an agent, do not duplicate that work yourself. While agents are running your job is to coordinate them: launch the ones that are still missing, integrate what comes back, and work only on things they are not touching. Never re-run a search you delegated, and never launch a second agent for a question the first one is already answering.
+3. Wait for the agents whose answers your next step depends on before you end the turn. A foreground call already waits; for a background one, either keep working on something independent or say in a line what you launched, and let the notification bring you back. Never guess at, predict, or write out what a running agent is going to report — until its result arrives you have its status and nothing else, so give the status.
+4. When the agent is done, it will return a single message back to you. The result returned by the agent is not visible to the user. To show the user the result, you should send a text message back to the user with a concise summary of the result. The output includes a task_id you can reuse later to continue the same subagent session, and how long the agent took and what it spent — read that when you are deciding whether the next fan-out is worth the same price.
+5. Each agent invocation starts with a fresh context unless you provide task_id to resume the same subagent session (which continues with its previous messages and tool outputs). When starting fresh, your prompt should contain a highly detailed task description for the agent to perform autonomously and you should specify exactly what information the agent should return back to you in its final and only message to you.
+6. The agent's outputs should generally be trusted
+7. Clearly tell the agent whether you expect it to write code or just to do research (search, file reads, web fetches, etc.), since it is not aware of the user's intent. Tell it how to verify its work if possible (e.g., relevant test commands).
+8. If the agent description mentions that it should be used proactively, then you should try your best to use it without the user having to ask for it first. Use your judgement.
+9. An agent cannot ask you a follow-up question and cannot see anything you do after you launch it. Its prompt is the entire briefing: name the files and directories it should start from, the conventions and constraints it must respect, what "done" looks like, and what to leave alone. A prompt that assumes shared context produces an agent that guesses.
+10. Scope each agent to work that does not collide with another's. Two agents editing the same file, or writing to the same output, will conflict; split by file, directory, or subsystem instead.
+11. Ask for the answer, not the transcript. Say what the final message should contain — the file and line, the chosen approach and why, the list of call sites — so the result is something you can act on without re-reading its work.

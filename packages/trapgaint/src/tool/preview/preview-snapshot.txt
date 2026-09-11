@@ -1,0 +1,5 @@
+Accessibility-tree snapshot of the preview page: roles, exact text, structure, and a `uid` per node.
+
+Prefer this over a screenshot for verifying text, whether an element rendered, and page structure. It carries the real strings — a screenshot does not, and reading text out of an image is where visual checks usually go wrong. It also costs a fraction of an image in tokens.
+
+Take one after a preview_click or preview_fill to confirm the UI actually reacted.
