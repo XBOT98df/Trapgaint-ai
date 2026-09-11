@@ -45,7 +45,7 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then
-            bun install --linker hoisted
+            bun install --linker hoisted --force --backend=copyfile
           else
             bun install
           fi
