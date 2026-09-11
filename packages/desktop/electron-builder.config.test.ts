@@ -29,6 +29,21 @@ for (const channel of channels) {
   })
 }
 
+test("publishes beta and production updates from the configured repository", async () => {
+  const previous = process.env.TRAPGAINT_CHANNEL
+
+  process.env.TRAPGAINT_CHANNEL = "beta"
+  const beta = (await import("./electron-builder.config.ts?publish=beta")).default as Configuration
+  process.env.TRAPGAINT_CHANNEL = "prod"
+  const prod = (await import("./electron-builder.config.ts?publish=prod")).default as Configuration
+
+  if (previous === undefined) delete process.env.TRAPGAINT_CHANNEL
+  else process.env.TRAPGAINT_CHANNEL = previous
+
+  expect(beta.publish).toMatchObject({ provider: "github", owner: "XBOT98df", repo: "Trapgaint-ai", channel: "beta" })
+  expect(prod.publish).toMatchObject({ provider: "github", owner: "XBOT98df", repo: "Trapgaint-ai", channel: "latest" })
+})
+
 test("keeps a hidden prod launcher for old Linux pins", async () => {
   const previous = process.env.TRAPGAINT_CHANNEL
   process.env.TRAPGAINT_CHANNEL = "prod"

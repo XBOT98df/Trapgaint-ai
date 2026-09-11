@@ -149,16 +149,16 @@ export function CodingActivityGraph() {
     <div class="w-full rounded-[10px] border-[0.55px] border-v2-border-border-base bg-transparent p-4 sm:p-5 select-none">
       {/* Header */}
       <div class="flex items-center justify-between mb-3.5">
-        <h3 class="text-[15px] font-semibold tracking-[-0.2px] text-white">
+        <h3 class="text-[15px] font-semibold tracking-[-0.2px] text-v2-text-text-base">
           Active Tasks
         </h3>
-        <span class="text-[13px] font-normal text-zinc-400">
+        <span class="text-[13px] font-normal text-v2-text-text-muted">
           Daily
         </span>
       </div>
 
       {/* Connected Heatmap Grid */}
-      <div class="w-full flex rounded-[8px] overflow-hidden border-[0.55px] border-v2-border-border-base bg-white/[0.02]">
+      <div class="w-full flex rounded-[8px] overflow-hidden border-[0.55px] border-v2-border-border-base bg-[#ffffff05]">
         <For each={activity().weeks}>
           {(week, weekIndex) => (
             <div
@@ -174,12 +174,12 @@ export function CodingActivityGraph() {
                     class="w-full flex"
                     value={
                       <div class="flex flex-col gap-0.5 text-left py-0.5">
-                        <span class="font-medium text-[12px] text-white">
+                        <span class="font-medium text-[12px] text-v2-text-text-base">
                           {day.count === 0
                             ? "No activity"
                             : `${day.count} ${day.count === 1 ? "session" : "sessions"}`}
                         </span>
-                        <span class="text-[11px] text-zinc-400">{day.displayDate}</span>
+                        <span class="text-[11px] text-v2-text-text-muted">{day.displayDate}</span>
                       </div>
                     }
                     placement="top"
@@ -188,7 +188,7 @@ export function CodingActivityGraph() {
                       class="w-full aspect-square transition-colors duration-150 cursor-pointer select-none"
                       classList={{
                         "border-b-[0.55px] border-b-v2-border-border-base": dayIndex() < 6,
-                        "bg-white/[0.03] hover:bg-white/[0.12]": day.level === 0,
+                        "bg-[#ffffff08] hover:bg-[#ffffff1f]": day.level === 0,
                         "bg-[#86ace6]/70 hover:bg-[#86ace6]/90": day.level === 1,
                         "bg-[#6394e4]/85 hover:bg-[#6394e4]": day.level === 2,
                         "bg-[#3b82f6] hover:brightness-110 shadow-[inset_0_0_6px_rgba(255,255,255,0.2)]":
@@ -206,7 +206,7 @@ export function CodingActivityGraph() {
       </div>
 
       {/* Month labels along the bottom */}
-      <div class="flex w-full text-[12px] text-zinc-400 select-none mt-3 h-4 relative">
+      <div class="flex w-full text-[12px] text-v2-text-text-muted select-none mt-3 h-4 relative">
         <For each={activity().weeks}>
           {(week) => (
             <div class="flex-1 min-w-0 relative">

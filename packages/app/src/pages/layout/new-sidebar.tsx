@@ -55,8 +55,8 @@ const PALETTE = {
 const ROW =
   "flex items-center gap-2.5 min-h-[38px] xl:min-h-[30px] px-2 rounded-[7px] text-[12px] text-left transition-colors"
 const ROW_IDLE =
-  "text-[#f8fafc] hover:bg-[var(--cc-fill)] hover:text-white active:bg-[var(--cc-fill)] active:text-white"
-const ROW_ACTIVE = "bg-[var(--cc-fill)] text-white font-[500]"
+  "text-[var(--cc-fg-2)] hover:bg-[var(--cc-fill)] hover:text-[var(--cc-fg)] active:bg-[var(--cc-fill)] active:text-[var(--cc-fg)]"
+const ROW_ACTIVE = "bg-[var(--cc-fill)] text-[var(--cc-fg)] font-[500]"
 
 /* One grammar for every icon control in the column, and two things it has to be below xl, where this
    is a drawer on a phone (pages/layout-new.tsx). Bigger: 24px is a pointer's target and a third of a
@@ -595,7 +595,7 @@ export function NewSidebar() {
           {(item) => (
             <button
               type="button"
-              class={`${ROW} text-white ${item.active() ? "bg-[var(--cc-fill)] font-[500]" : "hover:bg-[var(--cc-fill)] hover:text-white active:bg-[var(--cc-fill)] active:text-white"}`}
+              class={`${ROW} text-[var(--cc-fg)] ${item.active() ? "bg-[var(--cc-fill)] font-[500]" : "hover:bg-[var(--cc-fill)] active:bg-[var(--cc-fill)]"}`}
               aria-current={item.active() ? "page" : undefined}
               onClick={item.onSelect}
             >
