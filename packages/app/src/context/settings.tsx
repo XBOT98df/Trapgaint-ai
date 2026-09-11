@@ -57,7 +57,9 @@ export interface Settings {
 export const monoDefault = "System Mono"
 export const sansDefault = "System Sans"
 export const terminalDefault = "JetBrainsMono Nerd Font Mono"
-const legacyNewLayoutDesignsDefault = import.meta.env.VITE_TRAPGAINT_CHANNEL !== "prod"
+// Keep development and packaged builds on the same layout. Existing users can
+// still retain an explicit persisted choice until the legacy interface retires.
+const legacyNewLayoutDesignsDefault = false
 export const newLayoutDesignsDefault = true
 // Existing users can switch layouts until local midnight on this date. Set new Date(YYYY, M-1, D) to show.
 export const oldInterfaceSunset = new Date(2026, 8, 14)

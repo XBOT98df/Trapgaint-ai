@@ -402,12 +402,6 @@ export function NewSidebar() {
         sessionIDSet.add(session.id)
       }
     }
-    for (const session of serverSync().data.session ?? []) {
-      if (dirKeys.has(pathKey(session.directory))) {
-        sessionIDSet.add(session.id)
-      }
-    }
-
     // Fetch any additional sessions for these directories directly from the server API
     const sdk = serverSDK()
     for (const dir of allDirs) {
@@ -423,7 +417,7 @@ export function NewSidebar() {
 
     // 4. Close session tabs for all deleted sessions
     if (sessionIDs.length > 0) {
-      tabs.removeSessions({ server: server.key, sessionIDs })
+      tabs.removeSessions({ server: server.key, directory: allDirs[0] ?? directory, sessionIDs })
     }
 
     // 5. Navigate to home if currently viewing one of the deleted sessions
@@ -761,19 +755,6 @@ export function NewSidebar() {
               )
             }}
           </For>
-          <Show when={projectGroupKeys().length === 0}>
-            {/* An illustration alone said nothing to a screen reader and nothing to
-                anyone wondering why the list is blank, in any language. */}
-            <div class="flex flex-col items-center justify-center gap-1 pt-8 pb-4 px-3 text-center">
-              <img
-                src="/organic-box-opened-with-packing-peanuts-and-decorative-confetti-lines-above.png"
-                alt=""
-                class="w-24 h-24 object-contain invert mix-blend-screen opacity-70"
-              />
-              <span class="text-[12px] text-[var(--cc-fg-2)]">{language.t("sidebar.empty.title")}</span>
-              <span class="text-[11px] text-[var(--cc-fg-3)]">{language.t("sidebar.empty.description")}</span>
-            </div>
-          </Show>
         </Show>
       </nav>
 
