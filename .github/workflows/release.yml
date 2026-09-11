@@ -1,0 +1,137 @@
+name: Release desktop
+run-name: "Release desktop ${{ github.ref_name }}"
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-14
+            target: mac-arm64
+            platform: --mac --arm64
+            archive: packages/desktop/dist/mac-arm64/TrapGaint.app/Contents/Resources/app.asar
+            unpacked: packages/desktop/dist/mac-arm64/TrapGaint.app/Contents/Resources/app.asar.unpacked
+            artifacts: |
+              packages/desktop/dist/latest-mac.yml
+              packages/desktop/dist/trapgaint-desktop-mac-arm64.dmg
+              packages/desktop/dist/trapgaint-desktop-mac-arm64.dmg.blockmap
+              packages/desktop/dist/trapgaint-desktop-mac-arm64.zip
+              packages/desktop/dist/trapgaint-desktop-mac-arm64.zip.blockmap
+          - os: windows-latest
+            target: win-x64
+            platform: --win --x64
+            archive: packages/desktop/dist/win-unpacked/resources/app.asar
+            unpacked: packages/desktop/dist/win-unpacked/resources/app.asar.unpacked
+            artifacts: |
+              packages/desktop/dist/latest.yml
+              packages/desktop/dist/trapgaint-desktop-win-x64.exe
+              packages/desktop/dist/trapgaint-desktop-win-x64.exe.blockmap
+    runs-on: ${{ matrix.os }}
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
+      TRAPGAINT_CHANNEL: prod
+      TRAPGAINT_UNSIGNED: "true"
+    steps:
+      - name: Checkout private source
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            bun install --linker hoisted --force --backend=copyfile
+            exit 0
+          fi
+          bun install --frozen-lockfile
+
+      - name: Build release packages
+        working-directory: packages/desktop
+        shell: bash
+        run: |
+          bun run build
+          bunx electron-builder ${{ matrix.platform }} --publish never --config electron-builder.config.ts
+
+      - name: Reject source maps and TypeScript files
+        shell: bash
+        run: |
+          bunx @electron/asar list '${{ matrix.archive }}' > asar-files.txt
+          if [ -d '${{ matrix.unpacked }}' ]; then
+            find '${{ matrix.unpacked }}' -type f \( -name '*.map' -o -name '*.ts' -o -name '*.tsx' \) >> asar-files.txt
+          fi
+          source_artifacts="$(grep -E '\.(map|ts|tsx)$' asar-files.txt || true)"
+          if [ -z "$source_artifacts" ]; then
+            exit 0
+          fi
+          printf '%s\n' "$source_artifacts"
+          exit 1
+
+      - name: Verify macOS disk image
+        if: matrix.target == 'mac-arm64'
+        run: hdiutil verify packages/desktop/dist/trapgaint-desktop-mac-arm64.dmg
+
+      - name: Upload release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-release-${{ matrix.target }}
+          path: ${{ matrix.artifacts }}
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish public update feed
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.TRAPGAINT_UPDATES_TOKEN }}
+      UPDATES_REPOSITORY: XBOT98df/Trapgaint-updates
+    steps:
+      - name: Checkout private source
+        uses: actions/checkout@v4
+
+      - name: Download release assets
+        uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-release-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Verify public repository remains artifact-only
+        shell: bash
+        run: |
+          test "$(gh api "repos/$UPDATES_REPOSITORY/contents" --jq 'length')" = "1"
+          test "$(gh api "repos/$UPDATES_REPOSITORY/contents" --jq '.[0].name')" = "README.md"
+          test "$(gh api "repos/$UPDATES_REPOSITORY/commits" --jq 'length')" = "1"
+
+      - name: Publish versioned update release
+        shell: bash
+        run: |
+          version="$(node -p "require('./packages/desktop/package.json').version")"
+          test "$(sed -n 's/^version: //p' release-assets/latest.yml)" = "$version"
+          test "$(sed -n 's/^version: //p' release-assets/latest-mac.yml)" = "$version"
+          if gh release view "v$version" --repo "$UPDATES_REPOSITORY" >/dev/null 2>&1; then
+            printf 'Release v%s already exists. Bump packages/desktop/package.json before releasing.\n' "$version"
+            exit 1
+          fi
+          gh release create "v$version" release-assets/* --repo "$UPDATES_REPOSITORY" --target main --title "TrapGaint $version" --notes "Windows and macOS installers plus auto-update manifests for TrapGaint $version."
