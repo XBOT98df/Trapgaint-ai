@@ -40,8 +40,8 @@ test("publishes beta and production updates from the configured repository", asy
   if (previous === undefined) delete process.env.TRAPGAINT_CHANNEL
   else process.env.TRAPGAINT_CHANNEL = previous
 
-  expect(beta.publish).toMatchObject({ provider: "github", owner: "XBOT98df", repo: "Trapgaint-ai", channel: "beta" })
-  expect(prod.publish).toMatchObject({ provider: "github", owner: "XBOT98df", repo: "Trapgaint-ai", channel: "latest" })
+  expect(beta.publish).toMatchObject({ provider: "github", owner: "XBOT98df", repo: "Trapgaint-updates", channel: "beta" })
+  expect(prod.publish).toMatchObject({ provider: "github", owner: "XBOT98df", repo: "Trapgaint-updates", channel: "latest" })
 })
 
 test("keeps a hidden prod launcher for old Linux pins", async () => {

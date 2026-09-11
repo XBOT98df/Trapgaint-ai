@@ -40,7 +40,7 @@ const unsigned = process.env.TRAPGAINT_UNSIGNED === "true"
 const publisher = (channel: "beta" | "latest") => ({
   provider: "github" as const,
   owner: "XBOT98df",
-  repo: "Trapgaint-ai",
+  repo: "Trapgaint-updates",
   channel,
 })
 
