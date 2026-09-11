@@ -21,6 +21,7 @@ const metainfoFpm = (appId: string) =>
 async function signWindows(configuration: { path: string }) {
   if (process.platform !== "win32") return
   if (process.env.GITHUB_ACTIONS !== "true") return
+  if (process.env.TRAPGAINT_UNSIGNED === "true") return
 
   await execFileAsync(
     "pwsh",
@@ -34,6 +35,8 @@ const channel = (() => {
   if (raw === "dev" || raw === "beta" || raw === "prod") return raw
   return "dev"
 })()
+
+const unsigned = process.env.TRAPGAINT_UNSIGNED === "true"
 
 const APP_IDS = {
   dev: "ai.trapgaint.desktop.dev",
@@ -70,11 +73,11 @@ const getBase = (appId: string): Configuration => ({
     gatekeeperAssess: false,
     entitlements: "resources/entitlements.plist",
     entitlementsInherit: "resources/entitlements.plist",
-    notarize: true,
+    notarize: !unsigned,
     target: ["dmg", "zip"],
   },
   dmg: {
-    sign: true,
+    sign: !unsigned,
   },
   protocols: {
     name: "TrapGaint",
