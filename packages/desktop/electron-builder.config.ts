@@ -64,7 +64,7 @@ const getBase = (appId: string): Configuration => ({
   extraMetadata: {
     desktopName: `${appId}.desktop`,
   },
-  files: ["out/**/*", "resources/**/*"],
+  files: ["out/**/*", "resources/**/*", "!**/*.map", "!**/*.ts", "!**/*.tsx"],
   extraResources: [
     {
       from: "native/",
