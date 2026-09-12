@@ -27,7 +27,7 @@ describe("theme preload", () => {
     run()
 
     expect(document.documentElement.dataset.theme).toBe("oc-2")
-    expect(document.documentElement.dataset.colorScheme).toBe("light")
+    expect(document.documentElement.dataset.colorScheme).toBe("dark")
     expect(localStorage.getItem("trapgaint-theme-id")).toBe("oc-2")
     expect(localStorage.getItem("trapgaint-theme-css-light")).toBeNull()
     expect(localStorage.getItem("trapgaint-theme-css-dark")).toBeNull()
@@ -36,11 +36,11 @@ describe("theme preload", () => {
 
   test("keeps cached css for non-default themes", () => {
     localStorage.setItem("trapgaint-theme-id", "nightowl")
-    localStorage.setItem("trapgaint-theme-css-light", "--background-base:#fff;")
+    localStorage.setItem("trapgaint-theme-css-dark", "--background-base:#000;")
 
     run()
 
     expect(document.documentElement.dataset.theme).toBe("nightowl")
-    expect(document.getElementById("oc-theme-preload")?.textContent).toContain("--background-base:#fff;")
+    expect(document.getElementById("oc-theme-preload")?.textContent).toContain("--background-base:#000;")
   })
 })

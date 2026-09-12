@@ -39,6 +39,7 @@
   justify-content: center;
   pointer-events: none;
   padding-left: var(--main-left, 0px);
+  padding-right: var(--main-right, 0px);
 
   [data-slot="dialog-container"] {
     display: flex;
@@ -47,6 +48,7 @@
     width: 480px;
     height: 368px;
     background: var(--v2-background-bg-layer-01);
+    border: 1px solid var(--v2-border-border-base);
     box-shadow: var(--v2-elevation-overlay);
     border-radius: 6px;
     overflow: hidden;

@@ -44,6 +44,16 @@ export default function NewLayout(props: ParentProps) {
   const wide = createMediaQuery("(min-width: 1280px)")
   const opened = createMemo(() => !wide() && layout.mobileSidebar.opened())
 
+  createEffect(() => {
+    const side = wide() ? "258px" : "0px"
+    document.documentElement.style.setProperty("--main-left", side)
+    document.body.style.setProperty("--main-left", side)
+    onCleanup(() => {
+      document.documentElement.style.removeProperty("--main-left")
+      document.body.style.removeProperty("--main-left")
+    })
+  })
+
   // Navigating dismisses it, so choosing a session leaves the session on screen rather than the
   // drawer on top of it. This runs on mount too: mobileSidebar.opened is part of the persisted
   // layout store, and a drawer left open is not what the app should come back to.

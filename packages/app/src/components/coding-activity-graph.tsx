@@ -153,7 +153,7 @@ export function CodingActivityGraph() {
   })
 
   return (
-    <div class="w-full rounded-[10px] border-[0.55px] border-v2-border-border-base bg-transparent p-3.5 sm:p-4 select-none">
+    <div class="w-full rounded-[10px] border border-v2-border-border-base bg-v2-background-bg-layer-01 p-3.5 sm:p-4 select-none">
       {/* Header */}
       <div class="flex items-center justify-between mb-2.5">
         <h3 class="text-[15px] font-semibold tracking-[-0.2px] text-v2-text-text-base">
