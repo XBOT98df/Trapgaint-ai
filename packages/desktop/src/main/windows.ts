@@ -119,7 +119,7 @@ export function setTitlebar(win: BrowserWindow, theme: Partial<TitlebarTheme> = 
   // the dark-appearance border and shadow. A "system" scheme must map to
   // "system" (not the resolved mode) or prefers-color-scheme stops tracking
   // OS appearance changes in the renderer.
-  if (process.platform === "darwin") nativeTheme.themeSource = theme.scheme ?? theme.mode ?? "system"
+  nativeTheme.themeSource = theme.scheme ?? theme.mode ?? "dark"
   updateTitlebar(win)
 }
 

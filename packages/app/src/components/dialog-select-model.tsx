@@ -14,6 +14,7 @@ import { Icon } from "@trapgaint-ai/ui/v2/icon"
 import { Tag as TagV2 } from "@trapgaint-ai/ui/v2/badge-v2"
 import { MenuV2 } from "@trapgaint-ai/ui/v2/menu-v2"
 import { TooltipV2 } from "@trapgaint-ai/ui/v2/tooltip-v2"
+import { ProviderIcon, inferProviderIcon } from "@trapgaint-ai/ui/provider-icon"
 import { ModelTooltip } from "./model-tooltip"
 import { useLanguage } from "@/context/language"
 import { decode64 } from "@/utils/base64"
@@ -401,8 +402,11 @@ function ModelSelectorPopoverV2View(props: {
                       <MenuV2.RadioGroup value={props.current()} class="flex flex-col gap-0.5">
                         <For each={group.items}>
                           {(item) => {
-                            const provider = item.provider?.name === "Trapgaint" ? "Default" : (item.provider?.name ?? "Default")
-                            const hasPrefix = item.name.toLowerCase().startsWith(provider.toLowerCase())
+                            const icon = inferProviderIcon(item.provider.id, {
+                              providerName: item.provider.name,
+                              modelIDs: [item.id],
+                              modelNames: [item.name],
+                            })
                             return (
                               <TooltipV2
                                 class="w-full"
@@ -429,10 +433,8 @@ function ModelSelectorPopoverV2View(props: {
                                   }}
                                   onSelect={() => selectModel(item)}
                                 >
-                                  <span class="min-w-0 truncate leading-4 text-[12px] flex items-center gap-1.5">
-                                    <Show when={!hasPrefix}>
-                                      <span class="!text-v2-text-text-muted shrink-0">{provider}</span>
-                                    </Show>
+                                  <span class="min-w-0 truncate leading-4 text-[12px] flex items-center gap-2">
+                                    <ProviderIcon id={icon} class="size-3.5 shrink-0 text-v2-icon-icon-base opacity-80" />
                                     <span class="truncate">{item.name}</span>
                                   </span>
                                 </MenuV2.RadioItem>

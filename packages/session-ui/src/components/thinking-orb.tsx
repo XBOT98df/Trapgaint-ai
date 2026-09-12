@@ -16,12 +16,16 @@ export function SolidThinkingOrb(props: {
   let root: ReturnType<typeof createRoot> | undefined
 
   createEffect(() => {
+    if (!ref) return
     // Solid props are getters, so reading each one here is what re-renders the
     // React tree when a prop changes.
+    // Default theme to "dark" since the app UI is dark-themed; on Windows,
+    // "auto" falls back to OS light theme if Windows is in light mode,
+    // causing invisible black particles to be rendered on dark backgrounds.
     const next = {
       state: props.state,
       size: props.size,
-      theme: props.theme,
+      theme: props.theme ?? "dark",
       speed: props.speed,
       paused: props.paused,
     }
@@ -38,5 +42,14 @@ export function SolidThinkingOrb(props: {
   })
 
   // Decorative: the adjacent status text already announces the thinking state.
-  return <div ref={ref} data-component="thinking-orb" aria-hidden="true" />
+  return (
+    <div
+      ref={ref}
+      data-component="thinking-orb"
+      data-theme="dark"
+      class="dark inline-flex items-center justify-center shrink-0"
+      style={{ width: `${props.size ?? 20}px`, height: `${props.size ?? 20}px` }}
+      aria-hidden="true"
+    />
+  )
 }
