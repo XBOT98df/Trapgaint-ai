@@ -119,7 +119,16 @@ export function BasicTool(props: BasicToolProps) {
   onCleanup(cancel)
 
   onMount(() => {
-    if (props.defer && open()) scheduleReady(true)
+    if (!props.defer) return
+    if (open()) {
+      scheduleReady(true)
+      return
+    }
+
+    // A collapsed deferred tool has finished its visible layout without mounting its
+    // expensive body. Release any virtual-row placeholder so it does not preserve the
+    // height of an expanded edit or write diff below the trigger.
+    props.onSizeChange?.()
   })
 
   const setOpen = (value: boolean) => {

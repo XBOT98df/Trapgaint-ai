@@ -112,7 +112,7 @@ export function ReviewPanelV2(props: ReviewPanelV2Props) {
   return (
     <SessionReviewV2
       title={props.title}
-      stats={<DiffChanges changes={diffs()} />}
+      stats={props.title ? <DiffChanges changes={diffs()} /> : undefined}
       empty={props.empty}
       sidebarOpen={props.state.sidebarOpened()}
       sidebar={
@@ -203,7 +203,7 @@ function ReviewPanelV2Sidebar(props: {
       open={props.state.sidebarOpened()}
       transition={props.state.sidebarTransition()}
       title={props.title}
-      stats={<DiffChanges changes={props.diffs()} />}
+      stats={props.title ? <DiffChanges changes={props.diffs()} /> : undefined}
       filter={props.state.filter()}
       onFilterChange={props.state.setFilter}
       onFilterKeyDown={onFilterKeyDown}

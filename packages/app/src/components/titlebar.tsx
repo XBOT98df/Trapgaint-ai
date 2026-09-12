@@ -20,6 +20,7 @@ import { IconButtonV2 } from "@trapgaint-ai/ui/v2/icon-button-v2"
 import { Icon as IconV2 } from "@trapgaint-ai/ui/v2/icon"
 import { KeybindV2 } from "@trapgaint-ai/ui/v2/keybind-v2"
 import { TooltipV2 } from "@trapgaint-ai/ui/v2/tooltip-v2"
+import { Logo } from "@trapgaint-ai/ui/logo"
 
 import { LayoutRoute, useLayout } from "@/context/layout"
 import { usePlatform } from "@/context/platform"
@@ -375,7 +376,7 @@ export function Titlebar(props: {
 
             return (
               <div
-                class="w-full h-full flex-1 overflow-hidden flex flex-row items-center gap-1.5 px-2 md:pr-3"
+                class="relative w-full h-full flex-1 overflow-hidden flex flex-row items-center gap-1.5 px-2 md:pr-3"
                 classList={{
                   "pt-2": !bottom(),
                   "pb-2": bottom(),
@@ -402,6 +403,16 @@ export function Titlebar(props: {
                     than laying itself out inside the timeline, which scrolls away. */}
                 <div id="trapgaint-titlebar-left" class="flex min-w-0 shrink-0 items-center gap-1.5" />
                 <div class="flex-1" />
+                <div
+                  class="pointer-events-none absolute inset-0 flex items-center justify-center"
+                  classList={{
+                    "pt-2": !bottom(),
+                    "pb-2": bottom(),
+                  }}
+                  data-tauri-drag-region
+                >
+                  <Logo class="size-4.5 text-v2-icon-icon-base opacity-75" fill="currentColor" />
+                </div>
                 <TitlebarV2Right state={v2RightState()} />
               </div>
             )

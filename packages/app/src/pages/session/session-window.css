@@ -121,6 +121,10 @@
   color: var(--v2-text-text-base);
 }
 
+[data-slot="session-window-title"]:has([data-component="select-v2-root"]) {
+  overflow: visible;
+}
+
 [data-slot="session-window-actions"] {
   display: flex;
   align-items: center;

@@ -82,10 +82,14 @@ export function SessionReviewV2Sidebar(props: SessionReviewV2SidebarProps) {
           data-resizing={resizing() ? "" : undefined}
           style={{ width: `${width()}px` }}
         >
-          <div data-slot="session-review-v2-sidebar-header">
-            <div data-slot="session-review-v2-sidebar-title">{props.title}</div>
-            {props.stats}
-          </div>
+          <Show when={props.title || props.stats}>
+            <div data-slot="session-review-v2-sidebar-header">
+              <Show when={props.title}>
+                <div data-slot="session-review-v2-sidebar-title">{props.title}</div>
+              </Show>
+              {props.stats}
+            </div>
+          </Show>
           <div data-slot="session-review-v2-sidebar-filter">
             <TextInputV2
               type="search"

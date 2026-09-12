@@ -91,6 +91,7 @@ import { ReviewPanelV2 } from "@/pages/session/v2/review-panel-v2"
 import { createReviewPanelV2State } from "@/pages/session/v2/review-panel-v2-state"
 import { reviewDiffDirectory, reviewDiffNeedsLoad, reviewRootDirectory } from "@/pages/session/v2/review-diff-kinds"
 import { SessionReviewV2SidebarToggle } from "@trapgaint-ai/session-ui/v2/session-review-v2"
+import { DiffChanges } from "@trapgaint-ai/ui/v2/diff-changes-v2"
 import { Icon } from "@trapgaint-ai/ui/icon"
 import { SessionWindow, SessionWindowAction } from "@/pages/session/session-window"
 import { PreviewWindow } from "@/pages/session/preview-window"
@@ -1425,7 +1426,7 @@ export default function Session() {
   // updates such as session switches.
   const reviewPanelV2Props = () => ({
     get title() {
-      return changesTitleV2()
+      return undefined
     },
     get empty() {
       return reviewEmptyV2()
@@ -1491,6 +1492,14 @@ export default function Session() {
     <SessionWindow
       name="review"
       label={language.t("session.review.change.other")}
+      title={
+        <div class="flex items-center gap-2 min-w-0">
+          {changesTitleV2() ?? language.t("session.review.change.other")}
+          <Show when={reviewDiffs().length > 0}>
+            <DiffChanges changes={reviewDiffs()} />
+          </Show>
+        </div>
+      }
       actions={
         <>
           <SessionReviewV2SidebarToggle opened={reviewV2State.sidebarOpened()} onToggle={reviewV2State.toggleSidebar} />
