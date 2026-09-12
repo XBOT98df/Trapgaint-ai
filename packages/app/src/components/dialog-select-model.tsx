@@ -319,7 +319,7 @@ function ModelSelectorPopoverV2View(props: {
   const setOpen = (open: boolean) => {
     if (open) {
       dismiss.allowTriggerRestore()
-      setStore({ open: true, active: initialActive() })
+      setStore({ open: true, active: "" })
       setTimeout(() =>
         requestAnimationFrame(() => {
           searchRef?.focus()
@@ -422,8 +422,7 @@ function ModelSelectorPopoverV2View(props: {
                                   value={modelKey(item)}
                                   data-option-key={modelKey(item)}
                                   data-selected-model={props.current() === modelKey(item) ? true : undefined}
-                                  class="scroll-my-1 !h-7 !py-0 !px-2 !rounded-[6px] cursor-pointer w-full flex items-center justify-between transition-colors [&_[data-slot=menu-v2-item-content]]:!text-[12px] [&_[data-slot=menu-v2-item-content]]:!font-normal [&_[data-slot=menu-v2-item-content]]:!text-v2-text-text-base [&[data-checked]_[data-slot=menu-v2-item-content]]:!text-v2-text-text-base [&[data-checked]_[data-slot=menu-v2-item-content]]:!font-normal [&_[data-slot=menu-v2-item-indicator]]:!text-v2-text-text-base [&[data-checked]_[data-slot=menu-v2-item-indicator]]:!text-v2-text-text-base [&_[data-slot=menu-v2-item-indicator]_path]:![stroke-width:1.75] hover:!bg-v2-overlay-simple-overlay-hover"
-                                  classList={{ "!bg-v2-overlay-simple-overlay-hover": store.active === modelKey(item) }}
+                                  class="scroll-my-1 !h-7 !py-0 !px-2 !rounded-[6px] cursor-pointer w-full flex items-center justify-between transition-colors [&_[data-slot=menu-v2-item-content]]:!text-[12px] [&_[data-slot=menu-v2-item-content]]:!font-normal [&_[data-slot=menu-v2-item-content]]:!text-v2-text-text-base [&[data-checked]_[data-slot=menu-v2-item-content]]:!text-v2-text-text-base [&[data-checked]_[data-slot=menu-v2-item-content]]:!font-normal [&_[data-slot=menu-v2-item-indicator]]:!text-v2-text-text-base [&[data-checked]_[data-slot=menu-v2-item-indicator]]:!text-v2-text-text-base [&_[data-slot=menu-v2-item-indicator]_path]:![stroke-width:1.75] [&[data-checked]:not(:hover)]:!bg-transparent [&[data-highlighted]:not(:hover)]:!bg-transparent hover:!bg-v2-overlay-simple-overlay-hover"
                                   onMouseEnter={() => {
                                     setStore("active", modelKey(item))
                                     setTimeout(() => searchRef?.focus())

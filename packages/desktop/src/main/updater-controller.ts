@@ -29,7 +29,7 @@ export function createUpdaterController(input: {
   const listeners = new Set<(state: UpdaterState) => void>()
 
   const transition = (next: UpdaterState) => {
-    input.log?.("updater state changed", { from: state.status, to: next.status })
+    input.log?.("updater state changed", { from: state.status, to: next.status, ...next })
     state = next
     listeners.forEach((listener) => listener(state))
     return state

@@ -200,10 +200,6 @@ export function Titlebar(props: {
         "min-height": minHeight(),
         // Keep native macOS traffic lights clear even when the desktop window is narrow.
         "padding-left": needsMacTrafficLightsPadding() ? `${macTrafficLightsBaseWidth / zoom()}px` : undefined,
-        width: windows() ? `env(titlebar-area-width, calc(100vw - ${windowsControlsWidth()}))` : undefined,
-        "max-width": windows() ? `env(titlebar-area-width, calc(100vw - ${windowsControlsWidth()}))` : undefined,
-        // Native Windows caption controls remain on the physical right in both writing directions.
-        "margin-right": windows() ? "auto" : undefined,
       }}
       data-tauri-drag-region
     >
@@ -535,15 +531,11 @@ export function Titlebar(props: {
 
             <div
               classList={{
-                "flex items-center min-w-0 justify-end": true,
-                "pr-2": !windows(),
+                "flex items-center min-w-0 justify-end pr-2": true,
               }}
               data-tauri-drag-region
             >
               <div id="trapgaint-titlebar-right" class="flex items-center gap-1 shrink-0 justify-end" />
-              <Show when={windows()}>
-                <div class="shrink-0" style={{ width: windowsControlsWidth() }} />
-              </Show>
             </div>
           </div>
         </Match>

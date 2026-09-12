@@ -83,6 +83,7 @@ a {
 }
 
 #root:not([aria-hidden]) *[data-tauri-drag-region] {
+  -webkit-app-region: drag;
   app-region: drag;
 }
 
@@ -94,6 +95,7 @@ a {
 *[data-tauri-drag-region] [role="button"],
 *[data-tauri-drag-region] [role="menuitem"],
 *[data-tauri-drag-region] [contenteditable] {
+  -webkit-app-region: no-drag;
   app-region: no-drag;
 }
 
