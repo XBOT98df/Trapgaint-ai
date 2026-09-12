@@ -213,7 +213,12 @@ export const SettingsProvidersV2: Component<{
                                 {language.t("common.edit")}
                               </ButtonV2>
                             </Show>
-                            <ButtonV2 size="normal" variant="ghost-muted" onClick={() => void disconnect(item.id, item.name)}>
+                            <ButtonV2
+                              size="normal"
+                              variant="ghost-muted"
+                              icon="disconnect"
+                              onClick={() => void disconnect(item.id, item.name)}
+                            >
                               {language.t("common.disconnect")}
                             </ButtonV2>
                           </div>

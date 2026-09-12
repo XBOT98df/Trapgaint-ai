@@ -6,7 +6,6 @@ import { useDialog } from "@trapgaint-ai/ui/context/dialog"
 import { popularProviders } from "@/hooks/use-providers"
 import { Button } from "@trapgaint-ai/ui/button"
 import { IconButton } from "@trapgaint-ai/ui/icon-button"
-import { ScrollView } from "@trapgaint-ai/ui/scroll-view"
 import { Tag } from "@trapgaint-ai/ui/tag"
 import { Dialog } from "@trapgaint-ai/ui/dialog"
 import { List } from "@trapgaint-ai/ui/list"
@@ -167,7 +166,7 @@ export function ModelSelectorPopover(props: {
       <Kobalte.Trigger as={props.trigger} />
       <Kobalte.Portal>
         <Kobalte.Content
-          class="w-72 h-80 flex flex-col p-2 rounded-md border border-border-base bg-surface-raised-stronger-non-alpha shadow-md z-50 outline-none overflow-hidden"
+          class="w-[215px] flex flex-col p-2.5 !rounded-[14px] border border-border-base bg-surface-raised-stronger-non-alpha shadow-[var(--v2-elevation-floating)] z-50 outline-none overflow-hidden"
           onEscapeKeyDown={(event) => {
             close("escape")
             event.preventDefault()
@@ -373,71 +372,74 @@ function ModelSelectorPopoverV2View(props: {
   })
 
   return (
-    <MenuV2 open={store.open} modal={false} placement="top-start" gutter={6} onOpenChange={setOpen}>
+    <MenuV2 open={store.open} modal={false} placement="top-start" gutter={6} flip={false} onOpenChange={setOpen}>
       <MenuV2.Trigger as={props.trigger} />
       <MenuV2.Portal>
         <MenuV2.Content
           ref={(element: HTMLDivElement) => (contentRef = element)}
-          class="w-[284px] overflow-hidden rounded-md border-0 bg-v2-background-bg-layer-01 !p-0 shadow-[var(--v2-elevation-floating)] focus:outline-none"
+          class="w-[235px] overflow-hidden !rounded-[14px] border border-v2-border-border-base bg-v2-background-bg-layer-01 !p-1.5 shadow-[var(--v2-elevation-floating)] focus:outline-none select-none"
           onPointerDownOutside={dismiss.preventTriggerRestore}
           onFocusOutside={dismiss.preventTriggerRestore}
           onCloseAutoFocus={dismiss.onCloseAutoFocus}
         >
-          <ScrollView data-slot="model-selector-scroll" class="max-h-[220px] min-h-0">
-            <div class="flex flex-col p-0.5 pt-0">
+          <div data-slot="model-selector-scroll" class="max-h-[190px] min-h-0 w-full overflow-y-auto overflow-x-hidden no-scrollbar">
+            <div class="flex flex-col p-0.5 pt-0 overflow-x-hidden">
               <Show
                 when={models().length > 0}
                 fallback={
-                  <div class="flex h-12 items-center px-3 text-[13px] font-[440] leading-5 tracking-[-0.04px] text-v2-text-text-faint">
+                  <div class="flex h-10 items-center px-2 text-[12px] font-[440] leading-4 text-v2-text-text-faint">
                     {language.t("dialog.model.empty")}
                   </div>
                 }
               >
                 <For each={groups()}>
-                  {(group) => (
-                    <MenuV2.Group>
-                      <MenuV2.GroupLabel class="gap-2 px-3">
-                        <span class="min-w-0 truncate">{group.items[0].provider.name}</span>
-                      </MenuV2.GroupLabel>
-                      <MenuV2.RadioGroup value={props.current()}>
+                  {(group, groupIndex) => (
+                    <MenuV2.Group
+                      class="flex flex-col"
+                      classList={{ "mt-1": groupIndex() > 0 }}
+                    >
+                      <MenuV2.RadioGroup value={props.current()} class="flex flex-col gap-0.5">
                         <For each={group.items}>
-                          {(item) => (
-                            <TooltipV2
-                              class="w-full"
-                              placement="right-start"
-                              gutter={6}
-                              openDelay={0}
-                              value={
-                                <ModelTooltip
-                                  model={item}
-                                  latest={item.latest}
-                                  free={isFree(item.provider.id, item.cost)}
-                                  v2
-                                />
-                              }
-                            >
-                              <MenuV2.RadioItem
-                                value={modelKey(item)}
-                                data-option-key={modelKey(item)}
-                                data-selected-model={props.current() === modelKey(item) ? true : undefined}
-                                class="scroll-my-6 w-full"
-                                classList={{ "!bg-v2-overlay-simple-overlay-hover": store.active === modelKey(item) }}
-                                onMouseEnter={() => {
-                                  setStore("active", modelKey(item))
-                                  setTimeout(() => searchRef?.focus())
-                                }}
-                                onSelect={() => selectModel(item)}
+                          {(item) => {
+                            const provider = item.provider?.name === "Trapgaint" ? "Default" : (item.provider?.name ?? "Default")
+                            const hasPrefix = item.name.toLowerCase().startsWith(provider.toLowerCase())
+                            return (
+                              <TooltipV2
+                                class="w-full"
+                                placement="right-start"
+                                gutter={6}
+                                openDelay={200}
+                                value={
+                                  <ModelTooltip
+                                    model={item}
+                                    latest={item.latest}
+                                    free={isFree(item.provider.id, item.cost)}
+                                    v2
+                                  />
+                                }
                               >
-                                <span class="min-w-0 truncate leading-5">{item.name}</span>
-                                <Show when={isFree(item.provider.id, item.cost)}>
-                                  <TagV2 class="shrink-0">{language.t("model.tag.free")}</TagV2>
-                                </Show>
-                                <Show when={item.latest}>
-                                  <TagV2 class="shrink-0">{language.t("model.tag.latest")}</TagV2>
-                                </Show>
-                              </MenuV2.RadioItem>
-                            </TooltipV2>
-                          )}
+                                <MenuV2.RadioItem
+                                  value={modelKey(item)}
+                                  data-option-key={modelKey(item)}
+                                  data-selected-model={props.current() === modelKey(item) ? true : undefined}
+                                  class="scroll-my-1 !h-7 !py-0 !px-2 !rounded-[6px] cursor-pointer w-full flex items-center justify-between transition-colors [&_[data-slot=menu-v2-item-content]]:!text-[12px] [&_[data-slot=menu-v2-item-content]]:!font-normal [&_[data-slot=menu-v2-item-content]]:!text-v2-text-text-base [&[data-checked]_[data-slot=menu-v2-item-content]]:!text-v2-text-text-base [&[data-checked]_[data-slot=menu-v2-item-content]]:!font-normal [&_[data-slot=menu-v2-item-indicator]]:!text-v2-text-text-base [&[data-checked]_[data-slot=menu-v2-item-indicator]]:!text-v2-text-text-base [&_[data-slot=menu-v2-item-indicator]_path]:![stroke-width:1.75] hover:!bg-v2-overlay-simple-overlay-hover"
+                                  classList={{ "!bg-v2-overlay-simple-overlay-hover": store.active === modelKey(item) }}
+                                  onMouseEnter={() => {
+                                    setStore("active", modelKey(item))
+                                    setTimeout(() => searchRef?.focus())
+                                  }}
+                                  onSelect={() => selectModel(item)}
+                                >
+                                  <span class="min-w-0 truncate leading-4 text-[12px] flex items-center gap-1.5">
+                                    <Show when={!hasPrefix}>
+                                      <span class="!text-v2-text-text-muted shrink-0">{provider}</span>
+                                    </Show>
+                                    <span class="truncate">{item.name}</span>
+                                  </span>
+                                </MenuV2.RadioItem>
+                              </TooltipV2>
+                            )
+                          }}
                         </For>
                       </MenuV2.RadioGroup>
                     </MenuV2.Group>
@@ -445,7 +447,7 @@ function ModelSelectorPopoverV2View(props: {
                 </For>
               </Show>
             </div>
-          </ScrollView>
+          </div>
         </MenuV2.Content>
       </MenuV2.Portal>
     </MenuV2>

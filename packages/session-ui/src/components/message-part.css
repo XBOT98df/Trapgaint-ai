@@ -341,11 +341,10 @@
   }
 }
 
-/* ── thinking transcript ──
-   A thought is not a note in the margin: Claude Code sets it at the response's own
-   size in italics, muted, so it reads as a passage of thinking rather than a smaller
-   version of the answer. The passage is always open — the heading row and its caret
-   are gone, so the rules that dressed them are gone with them. */
+/* ── structured thinking transcript ──
+   Reasoning should scan like a sequence of deliberate steps, not fade into one long
+   aside. Preserve Markdown's paragraphs, lists, and code blocks while giving each
+   thought heading an obvious visual anchor. */
 
 [data-component="reasoning-part"] {
   width: 100%;
@@ -353,13 +352,12 @@
   line-height: var(--line-height-normal);
 
   [data-component="markdown"] {
-    margin-top: 4px;
+    margin-top: 8px;
     font-family: "Manrope", var(--font-family-sans);
-    font-style: italic;
     font-size: var(--font-size-base);
-    line-height: 22px;
+    line-height: 24px;
     color: var(--v2-text-text-muted);
-    opacity: 0.5;
+    opacity: 0.8;
 
     *,
     *::before,
@@ -369,8 +367,8 @@
 
     strong,
     b {
-      color: inherit !important;
-      font-weight: var(--font-weight-medium);
+      color: var(--v2-text-text-base) !important;
+      font-weight: 600;
     }
 
     /* A thought's paragraphs sit a blank line apart, and the gap has to hang off the
@@ -384,18 +382,61 @@
       margin-bottom: 16px;
     }
 
-    /* A bold line inside the passage is a new turn of thinking and gets a little more
-       air above it. Because the wrappers generate no boxes, this collapses with the
-       gap under the paragraph before it instead of stacking on top of it. */
-    p:has(strong) {
-      margin-top: 20px;
+    /* Keep a compact marker gutter and hanging indents for wrapped items. Native
+       markers preserve numbering, including ordered lists that start after one. */
+    ul,
+    ol {
+      margin-block: 0 12px;
+      margin-inline: 0;
+      padding-inline-start: 1.5em;
+      list-style-position: outside;
     }
 
-    /* The one that opens the passage has nothing to be spaced away from. The guard has
-       to name the wrapper: `p:has(strong):first-child` matches *every* bold paragraph,
-       since each one is the only child of its own block, and would cancel the rule
-       above wherever it was meant to apply. */
-    [data-markdown-block]:first-child > p:has(strong) {
+    li {
+      margin: 0;
+      padding: 0;
+    }
+
+    li + li {
+      margin-top: 4px;
+    }
+
+    li::marker {
+      color: inherit;
+      font-variant-numeric: tabular-nums;
+    }
+
+    li > p {
+      display: block;
+      margin: 0;
+    }
+
+    li > p + p,
+    li > ul,
+    li > ol {
+      margin-top: 4px;
+      margin-bottom: 0;
+    }
+
+    /* Streaming blocks use display: contents wrappers, so paragraph/list adjacency
+       must handle both wrapped blocks and ordinary Markdown siblings. */
+    p:has(+ :is(ul, ol)),
+    > [data-markdown-block]:has(+ [data-markdown-block] > :is(ul, ol)) > p {
+      margin-bottom: 8px;
+    }
+
+    /* Only top-level bold paragraphs get the step accent. Keep inline flow: flex
+       splits bold labels, links, and text into separate columns, especially in lists. */
+    > p:has(> strong:first-child),
+    > [data-markdown-block] > p:has(> strong:first-child) {
+      border-inline-start: 3px solid var(--v2-icon-icon-accent);
+      padding-inline-start: 8px;
+      margin-top: 24px;
+      margin-bottom: 12px;
+    }
+
+    > p:first-child:has(> strong:first-child),
+    > [data-markdown-block]:first-child > p:has(> strong:first-child) {
       margin-top: 0;
     }
 
@@ -445,10 +486,15 @@
     h4,
     h5,
     h6 {
-      color: inherit !important;
-      font-size: inherit !important;
-      font-weight: var(--font-weight-medium) !important;
-      margin: 8px 0 !important;
+      color: var(--v2-text-text-base) !important;
+      font-size: var(--font-size-base) !important;
+      font-weight: 600 !important;
+      line-height: 22px;
+      margin: 24px 0 12px !important;
+    }
+
+    [data-markdown-block]:first-child > :is(h1, h2, h3, h4, h5, h6) {
+      margin-top: 0 !important;
     }
   }
 }

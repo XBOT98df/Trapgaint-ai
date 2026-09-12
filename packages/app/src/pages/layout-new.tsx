@@ -30,6 +30,12 @@ export default function NewLayout(props: ParentProps) {
   const [state, setState] = createStore({ debugTools: true })
 
   createEffect(() => setV2Toast(true))
+  createEffect(() => {
+    if (platform.platform !== "desktop" || platform.os !== "windows") return
+    // The redesigned shell has a fixed dark surface. Keep the native caption
+    // symbols readable when Windows itself is using the light colour scheme.
+    void window.api?.setTitlebar?.({ mode: "dark", scheme: "dark" })
+  })
 
   /** A 258px column leaves a phone about a hundred pixels of session, so below xl the sidebar slides
    *  over the page instead of standing beside it — the same component, only somewhere else. The
@@ -189,6 +195,43 @@ export default function NewLayout(props: ParentProps) {
         // which is what makes the transcript read as the lit surface — pure
         // black here inverted that relationship.
         background: "#0f0f0f",
+        // This shell is intentionally dark even if the selected app theme follows
+        // a light system scheme. Scope its semantic colours here so text, icons,
+        // borders, and controls retain contrast instead of inheriting light-theme
+        // foregrounds onto the fixed dark canvas.
+        "color-scheme": "dark",
+        "--v2-background-bg-base": "#0f0f0f",
+        "--v2-background-bg-deep": "#0b0b0b",
+        "--v2-background-bg-layer-01": "#161616",
+        "--v2-background-bg-layer-02": "#242424",
+        "--v2-background-bg-layer-03": "#2e2e2e",
+        "--v2-background-bg-layer-04": "#3a3a3a",
+        "--v2-background-bg-inverse": "#fafafa",
+        "--v2-background-bg-contrast": "#3a3a3a",
+        "--v2-background-bg-button-neutral": "#ffffff0f",
+        "--v2-text-text-base": "#fafafa",
+        "--v2-text-text-muted": "#aeaeae",
+        "--v2-text-text-faint": "#808080",
+        "--v2-text-text-inverse": "#161616",
+        "--v2-text-text-contrast": "#ffffff",
+        "--v2-text-text-accent": "#a2bcff",
+        "--v2-text-text-accent-hover": "#c3d4fd",
+        "--v2-icon-icon-base": "#dbdbdb",
+        "--v2-icon-icon-muted": "#808080",
+        "--v2-icon-icon-inverse": "#161616",
+        "--v2-icon-icon-contrast": "#fafafa",
+        "--v2-icon-icon-accent": "#a2bcff",
+        "--v2-icon-icon-accent-hover": "#c3d4fd",
+        "--v2-border-border-muted": "#ffffff14",
+        "--v2-border-border-base": "#ffffff1a",
+        "--v2-border-border-strong": "#ffffff33",
+        "--v2-border-border-inverse": "#fafafa",
+        "--v2-border-border-focus": "#7698fd",
+        "--v2-overlay-simple-overlay-hover": "#ffffff0f",
+        "--v2-overlay-simple-overlay-pressed": "#ffffff1a",
+        "--v2-overlay-simple-overlay-contrast-hover": "#0000003d",
+        "--v2-overlay-simple-overlay-contrast-pressed": "#00000066",
+        "--v2-overlay-simple-overlay-scrim": "#00000099",
       }}
     >
       {/* Positioning lives inside the safe-area padding, so the drawer and its scrim stop at the
@@ -233,7 +276,7 @@ export default function NewLayout(props: ParentProps) {
           />
         </Show>
         <main
-          class="flex-1 min-h-0 min-w-0 overflow-x-hidden overflow-y-auto flex flex-col items-stretch contain-strict"
+          class="flex-1 min-h-0 min-w-0 overflow-hidden flex flex-col items-stretch contain-strict"
           style={{ background: "#0f0f0f" }}
         >
           <Titlebar

@@ -693,12 +693,10 @@ export function PromptInputV2SubmitButton(props: {
         disabled={!props.stopping && props.disabled}
         tabIndex={props.mode === "normal" ? undefined : -1}
         icon={props.stopping ? "stop" : props.mode === "shell" ? "arrow-undo-down" : "arrow-up"}
-        variant="primary"
-        class="size-7 rounded-md p-[6px] text-v2-icon-icon-muted shadow-[var(--v2-elevation-button-contrast)] disabled:opacity-50"
-        style={{
-          "background-image":
-            "linear-gradient(180deg,var(--v2-alpha-light-20) 0%,var(--v2-alpha-light-0) 100%),linear-gradient(90deg,var(--v2-background-bg-contrast) 0%,var(--v2-background-bg-contrast) 100%)",
-        }}
+        variant="ghost"
+        size="xlarge"
+        iconSize="xlarge"
+        class="size-8 p-0 rounded-full! hover:opacity-90 active:scale-95 transition-all overflow-visible disabled:opacity-40 [&_[data-component=icon]]:size-full! [&_[data-slot=icon-svg]]:size-full! [&_[data-slot=icon-svg]]:overflow-visible"
         aria-label={props.stopping ? props.stopLabel : props.sendLabel}
         onClick={(event) => {
           event.preventDefault()

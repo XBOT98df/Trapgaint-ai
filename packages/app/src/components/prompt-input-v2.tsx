@@ -533,7 +533,7 @@ function PromptInputV2ModelControl(props: {
         }
       >
         <Show
-          when={props.paid}
+          when={props.paid || props.model.list().length > 0}
           fallback={
             <ButtonV2
               data-action="prompt-model"

@@ -36,22 +36,21 @@ export function NewSessionView(props: {
   const prompt = usePrompt()
 
   return (
-    <div class="@container relative flex flex-col min-h-0 h-full flex-1">
-      <div data-component="session-new-design" class="relative flex-1 min-h-0 overflow-y-auto no-scrollbar bg-transparent">
-        <div class="absolute inset-x-0 top-[16%] flex justify-center px-6 pb-12">
-          <div class={NEW_SESSION_CONTENT_WIDTH}>
-            <WordmarkV2 class="h-24 w-auto object-contain mx-auto text-v2-background-bg-inverse" />
-            <div class="mt-6 flex flex-col gap-6">
-              <PromptInputV2Composer controller={props.input} />
+    <div class="@container relative flex flex-col min-h-0 h-full flex-1 overflow-hidden">
+      <div data-component="session-new-design" class="relative flex-1 min-h-0 overflow-hidden bg-transparent flex flex-col items-center justify-center px-6">
+        <div class={`w-full ${NEW_SESSION_CONTENT_WIDTH} flex flex-col items-center justify-center my-auto`}>
+          <WordmarkV2 class="h-16 sm:h-20 w-auto object-contain mx-auto text-v2-background-bg-inverse shrink-0" />
+          <div class="mt-4 sm:mt-5 w-full flex flex-col gap-4 sm:gap-5">
+            <PromptInputV2Composer controller={props.input} />
 
-              <CodingActivityGraph />
+            <CodingActivityGraph />
 
-              <div class="flex flex-col items-center text-center gap-1 -mt-2">
-                <h3 class="text-[14px] font-[500] text-v2-text-text-base">Current workspace</h3>
-                <p class="text-[13px] text-v2-text-text-faint whitespace-nowrap">
-                  Select your active workspace below to easily manage your projects and code.
-                </p>
-              </div>
+            <div class="flex flex-col items-center text-center gap-1 mt-6 sm:mt-8">
+              <h3 class="text-[14px] font-[500] text-v2-text-text-base">Current workspace</h3>
+              <p class="text-[13px] text-v2-text-text-faint whitespace-nowrap">
+                Select your active workspace below to easily manage your projects and code.
+              </p>
+            </div>
 
               <div class="flex justify-center w-full">
                 <Show when={props.project.empty()}>
@@ -80,11 +79,10 @@ export function NewSessionView(props: {
               </div>
             </div>
           </div>
+          <ProviderTip />
         </div>
-        <ProviderTip />
       </div>
-    </div>
-  )
+    )
 }
 
 export function NewSessionStatus(props: { mount: Accessor<HTMLElement | null>; visible: Accessor<boolean> }) {

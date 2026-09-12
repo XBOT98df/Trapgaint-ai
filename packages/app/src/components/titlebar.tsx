@@ -398,7 +398,7 @@ export function Titlebar(props: {
                   />
                 </div>
                 <ChannelIndicator debugTools={props.debugTools} />
-                <Show when={windows() || linux()}>
+                <Show when={linux()}>
                   <WindowsAppMenu command={command} platform={platform} variant="v2" />
                 </Show>
                 {/* The first thing after the sidebar. Whatever the open session wants to say about
@@ -422,7 +422,7 @@ export function Titlebar(props: {
                 "pl-2": !macTrafficLights(),
               }}
             >
-              <Show when={windows() || linux()}>
+              <Show when={linux()}>
                 <WindowsAppMenu command={command} platform={platform} />
               </Show>
               <Show when={mac()}>

@@ -30,6 +30,7 @@ target
 .claude/settings.local.json
 trapgaint-dev
 UPCOMING_CHANGELOG.md
-logs/
 *.bun-build
 tsconfig.tsbuildinfo
+.workbuddy-ai/
+outputs/

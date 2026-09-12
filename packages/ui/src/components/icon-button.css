@@ -126,6 +126,7 @@
   }
 
   &[data-size="large"] {
+    width: 32px;
     height: 32px;
     /* padding: 0 8px 0 6px; */
     gap: 8px;
@@ -137,6 +138,11 @@
     font-weight: var(--font-weight-medium);
     line-height: var(--line-height-large); /* 166.667% */
     letter-spacing: var(--letter-spacing-normal);
+  }
+
+  &[data-size="xlarge"] {
+    width: 32px;
+    height: 32px;
   }
 
   &:focus {

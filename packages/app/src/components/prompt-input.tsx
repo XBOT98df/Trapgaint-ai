@@ -1582,8 +1582,10 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
                   disabled={!working() && blank()}
                   tabIndex={store.mode === "normal" ? undefined : -1}
                   icon={stopping() ? "stop" : store.mode === "shell" ? "arrow-undo-down" : "arrow-up"}
-                  variant="primary"
-                  class="size-8"
+                  size="xlarge"
+                  iconSize="xlarge"
+                  variant="ghost"
+                  class="size-8 p-0 rounded-full! hover:opacity-90 active:scale-95 transition-all overflow-visible disabled:opacity-40 [&_[data-component=icon]]:size-full! [&_[data-slot=icon-svg]]:size-full! [&_[data-slot=icon-svg]]:overflow-visible"
                   aria-label={stopping() ? language.t("prompt.action.stop") : language.t("prompt.action.send")}
                 />
               </Tooltip>

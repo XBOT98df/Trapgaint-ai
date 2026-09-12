@@ -18,6 +18,7 @@ export const iconNames = [
   "togetherai",
   "tencent-coding-plan",
   "synthetic",
+  "custom",
   "submodel",
   "stepfun",
   "stackit",
