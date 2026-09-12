@@ -1193,4 +1193,13 @@ export const dict: Record<string, string> = {
   "workspace.reset.archived.many": "{{count}} ལཱ་ཡུན་ཚུ་ཡིག་མཛོད་ནང་བཞག་འོང་།",
   "workspace.reset.note": "འདི་གིས་ སྔོན་སྒྲིག་ཡན་ལག་མཐུན་སྒྲིག་འབད་ནི་ལུ་ ལཱ་གི་ས་སྒོ་འདི་སླར་སྒྲིག་འབད་འོང་།",
   "dialog.usageExceeded.dontShowAgain": "ལོག་སྟེ་མ་སྟོན།",
+  "dialog.provider.customAnthropic.label": "Custom Anthropic-compatible provider",
+  "provider.custom.openai.title": "Custom provider (OpenAI)",
+  "provider.custom.openai.description": "Add an OpenAI-compatible provider by base URL.",
+  "provider.custom.anthropic.title": "Custom provider (Anthropic)",
+  "provider.custom.anthropic.description": "Add an Anthropic-compatible provider by base URL.",
+  "provider.custom.format.label": "Provider format",
+  "provider.custom.format.openai": "OpenAI-compatible",
+  "provider.custom.format.anthropic": "Anthropic-compatible",
+  "settings.providers.customAnthropic.description": "Add an Anthropic-compatible provider by base URL.",
 }

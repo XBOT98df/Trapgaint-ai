@@ -1184,4 +1184,13 @@ export const dict = {
   "workspace.reset.archived.many": "{{count}} seanslari arxivlanadi.",
   "workspace.reset.note": "Bu standart filialga mos keladigan ish maydonini tiklaydi.",
   "dialog.usageExceeded.dontShowAgain": "Boshqa ko‘rsatma",
+  "dialog.provider.customAnthropic.label": "Custom Anthropic-compatible provider",
+  "provider.custom.openai.title": "Custom provider (OpenAI)",
+  "provider.custom.openai.description": "Add an OpenAI-compatible provider by base URL.",
+  "provider.custom.anthropic.title": "Custom provider (Anthropic)",
+  "provider.custom.anthropic.description": "Add an Anthropic-compatible provider by base URL.",
+  "provider.custom.format.label": "Provider format",
+  "provider.custom.format.openai": "OpenAI-compatible",
+  "provider.custom.format.anthropic": "Anthropic-compatible",
+  "settings.providers.customAnthropic.description": "Add an Anthropic-compatible provider by base URL.",
 }

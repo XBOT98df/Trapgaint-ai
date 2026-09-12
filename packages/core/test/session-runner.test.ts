@@ -41,6 +41,7 @@ import { AgentV2 } from "@trapgaint-ai/core/agent"
 import { Config } from "@trapgaint-ai/core/config"
 import { ConfigCompaction } from "@trapgaint-ai/core/config/compaction"
 import { Tool } from "@trapgaint-ai/core/tool/tool"
+import { Token } from "@trapgaint-ai/core/util/token"
 import {
   SessionContextEpochTable,
   SessionInputTable,
@@ -1169,6 +1170,37 @@ describe("SessionRunnerLLM", () => {
       yield* replaySessionProjection(sessionID)
       expect(yield* session.context(sessionID)).toMatchObject([
         { type: "compaction" },
+        { type: "assistant", finish: "stop" },
+      ])
+    }),
+  )
+
+  it.effect("summarizes a single oversized message within context and retries after overflow", () =>
+    Effect.gen(function* () {
+      yield* setup
+      const session = yield* SessionV2.Service
+      const text = `BEGIN-${"x".repeat(5_000)}-END`
+      currentModel = recoveryModel
+      requests.length = 0
+      responses = [
+        [LLMEvent.providerError({ message: "prompt too long", classification: "context-overflow" })],
+        fragmentFixture("text", "text-summary", ["## Objective\n- Recover oversized request"]).completeEvents,
+        fragmentFixture("text", "text-final", ["Recovered"]).completeEvents,
+      ]
+      yield* session.prompt({ sessionID, prompt: Prompt.make({ text }), resume: false })
+      yield* session.resume(sessionID)
+
+      expect(requests).toHaveLength(3)
+      const prompt = userTexts(requests[1])[0]
+      expect(prompt).toContain(`<conversation-history>\n[User]: ${text}\n</conversation-history>`)
+      expect(Token.estimate(prompt) + (requests[1].generation?.maxTokens ?? 0)).toBeLessThanOrEqual(
+        recoveryModel.route.defaults.limits!.context!,
+      )
+      expect(requests[1].tools).toEqual([])
+      expect(userTexts(requests[2])[0]).toContain("<summary>\n## Objective\n- Recover oversized request\n</summary>")
+      expect(userTexts(requests[2])[0]).not.toContain(text)
+      expect(yield* session.context(sessionID)).toMatchObject([
+        { type: "compaction", summary: "## Objective\n- Recover oversized request", recent: "" },
         { type: "assistant", finish: "stop" },
       ])
     }),

@@ -1188,4 +1188,13 @@ export const dict = {
   "desktop.wsl.error.failedPort": "Impossibile ottenere la porta",
   "desktop.picker.error.notSelected": "Il file non è stato selezionato nella finestra di selezione",
   "desktop.picker.error.sizeLimit": "Gli allegati selezionati superano il limite di {{limit}} MB",
+  "dialog.provider.customAnthropic.label": "Custom Anthropic-compatible provider",
+  "provider.custom.openai.title": "Custom provider (OpenAI)",
+  "provider.custom.openai.description": "Add an OpenAI-compatible provider by base URL.",
+  "provider.custom.anthropic.title": "Custom provider (Anthropic)",
+  "provider.custom.anthropic.description": "Add an Anthropic-compatible provider by base URL.",
+  "provider.custom.format.label": "Provider format",
+  "provider.custom.format.openai": "OpenAI-compatible",
+  "provider.custom.format.anthropic": "Anthropic-compatible",
+  "settings.providers.customAnthropic.description": "Add an Anthropic-compatible provider by base URL.",
 }

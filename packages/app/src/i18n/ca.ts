@@ -1185,4 +1185,13 @@ export const dict = {
   "workspace.reset.archived.many": "{{count}} sessions s'arxivaran.",
   "workspace.reset.note": "Això restablirà l'espai de treball perquè coincideixi amb la branca predeterminada.",
   "dialog.usageExceeded.dontShowAgain": "No ho tornis a mostrar",
+  "dialog.provider.customAnthropic.label": "Custom Anthropic-compatible provider",
+  "provider.custom.openai.title": "Custom provider (OpenAI)",
+  "provider.custom.openai.description": "Add an OpenAI-compatible provider by base URL.",
+  "provider.custom.anthropic.title": "Custom provider (Anthropic)",
+  "provider.custom.anthropic.description": "Add an Anthropic-compatible provider by base URL.",
+  "provider.custom.format.label": "Provider format",
+  "provider.custom.format.openai": "OpenAI-compatible",
+  "provider.custom.format.anthropic": "Anthropic-compatible",
+  "settings.providers.customAnthropic.description": "Add an Anthropic-compatible provider by base URL.",
 }

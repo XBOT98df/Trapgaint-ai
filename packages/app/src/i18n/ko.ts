@@ -1179,4 +1179,13 @@ export const dict = {
 
   "desktop.picker.error.notSelected": "선택기에서 파일을 선택하지 않았습니다",
   "desktop.picker.error.sizeLimit": "선택한 첨부 파일이 {{limit}} MB 제한을 초과합니다",
+  "dialog.provider.customAnthropic.label": "Custom Anthropic-compatible provider",
+  "provider.custom.openai.title": "Custom provider (OpenAI)",
+  "provider.custom.openai.description": "Add an OpenAI-compatible provider by base URL.",
+  "provider.custom.anthropic.title": "Custom provider (Anthropic)",
+  "provider.custom.anthropic.description": "Add an Anthropic-compatible provider by base URL.",
+  "provider.custom.format.label": "Provider format",
+  "provider.custom.format.openai": "OpenAI-compatible",
+  "provider.custom.format.anthropic": "Anthropic-compatible",
+  "settings.providers.customAnthropic.description": "Add an Anthropic-compatible provider by base URL.",
 }

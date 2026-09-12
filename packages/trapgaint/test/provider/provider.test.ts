@@ -225,6 +225,145 @@ it.instance(
   },
 )
 
+for (const entry of [
+  { name: "missing apiKey", expected: "" },
+  { name: "null apiKey", nullKey: true, expected: "" },
+  { name: "explicit empty apiKey", apiKey: "", envKey: "custom-env-key", expected: "" },
+  { name: "missing env substitution", apiKey: "{env:TRAPGAINT_TEST_CUSTOM_ANTHROPIC_KEY}", expected: "" },
+  { name: "empty env substitution", apiKey: "{env:TRAPGAINT_TEST_CUSTOM_ANTHROPIC_KEY}", envKey: "", expected: "" },
+  { name: "explicit apiKey", apiKey: "custom-config-key", envKey: "custom-env-key", expected: "custom-config-key" },
+  { name: "provider env key", envKey: "custom-env-key", expected: "custom-env-key" },
+  { name: "stored provider key", storedKey: "custom-stored-key", expected: "custom-stored-key" },
+  { name: "header-only authorization", headers: { Authorization: "Bearer custom-header-token" }, expected: "" },
+  { name: "model header-only apiKey", modelHeaders: { "x-api-key": "custom-header-key" }, expected: "custom-header-key" },
+  { name: "explicit authToken", authToken: "custom-auth-token", expected: "" },
+  { name: "model-level Anthropic SDK override", modelSDK: true, expected: "" },
+]) {
+  it.instance(
+    `custom Anthropic SDK: ${entry.name} never sends the ambient key`,
+    () =>
+      Effect.gen(function* () {
+        yield* set("ANTHROPIC_API_KEY", "synthetic-ambient-anthropic-key")
+        if (entry.envKey === undefined) yield* remove("TRAPGAINT_TEST_CUSTOM_ANTHROPIC_KEY")
+        if (entry.envKey !== undefined) yield* set("TRAPGAINT_TEST_CUSTOM_ANTHROPIC_KEY", entry.envKey)
+        const providerID = ProviderV2.ID.make("custom-anthropic-provider")
+        if (entry.storedKey)
+          yield* set(
+            "TRAPGAINT_AUTH_CONTENT",
+            JSON.stringify({ [providerID]: { type: "api", key: entry.storedKey } }),
+          )
+
+        const provider = yield* Provider.Service
+        const configured = yield* provider.getProvider(providerID)
+        expect(configured.options.apiKey).toBe(entry.apiKey?.startsWith("{env:") ? "" : entry.apiKey)
+        // Config validates apiKey as a string, but plugin SDK options can also contain null.
+        if (entry.nullKey) configured.options.apiKey = null
+        const requests: Request[] = []
+        configured.options.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+          requests.push(new Request(input, init))
+          return Response.json({
+            id: "msg_test",
+            type: "message",
+            role: "assistant",
+            model: "claude-sonnet-4-6",
+            content: [{ type: "text", text: "ok" }],
+            stop_reason: "end_turn",
+            stop_sequence: null,
+            usage: { input_tokens: 1, output_tokens: 1 },
+          })
+        }
+        const model = yield* provider.getModel(providerID, ModelV2.ID.make("claude-sonnet-4-6"))
+        expect(model.api.npm).toBe("@ai-sdk/anthropic")
+        const language = yield* provider.getLanguage(model)
+        const result = yield* Effect.promise(() =>
+          language.doGenerate({ prompt: [{ role: "user", content: [{ type: "text", text: "hello" }] }] }),
+        )
+
+        expect(result.content).toContainEqual({ type: "text", text: "ok" })
+        expect(requests).toHaveLength(1)
+        expect(requests[0].url).toBe("https://custom-anthropic.invalid/v1/messages")
+        expect(requests[0].headers.get("x-api-key") ?? "").toBe(entry.expected)
+        expect(requests[0].headers.get("authorization")).toBe(
+          entry.headers?.Authorization ?? (entry.authToken ? `Bearer ${entry.authToken}` : null),
+        )
+        expect([...requests[0].headers.values()].join("\n")).not.toContain("synthetic-ambient-anthropic-key")
+      }),
+    {
+      config: {
+        enabled_providers: ["custom-anthropic-provider"],
+        provider: {
+          "custom-anthropic-provider": {
+            npm: entry.modelSDK ? "@ai-sdk/openai-compatible" : "@ai-sdk/anthropic",
+            env: ["TRAPGAINT_TEST_CUSTOM_ANTHROPIC_KEY"],
+            options: {
+              baseURL: "https://custom-anthropic.invalid/v1",
+              apiKey: entry.apiKey,
+              headers: entry.headers,
+              authToken: entry.authToken,
+            },
+            models: {
+              "claude-sonnet-4-6": {
+                headers: entry.modelHeaders,
+                ...(entry.modelSDK ? { provider: { npm: "@ai-sdk/anthropic" } } : {}),
+              },
+            },
+          },
+        },
+      },
+    },
+  )
+}
+
+for (const source of ["provider env", "SDK env fallback", "explicit apiKey"]) {
+  it.instance(
+    `official Anthropic SDK: retains ${source} authentication`,
+    () =>
+      Effect.gen(function* () {
+        yield* set("ANTHROPIC_API_KEY", "synthetic-ambient-anthropic-key")
+        if (source === "SDK env fallback") yield* Env.use.remove("ANTHROPIC_API_KEY")
+        const provider = yield* Provider.Service
+        const configured = yield* provider.getProvider(ProviderV2.ID.anthropic)
+        if (source === "SDK env fallback") expect(configured.key).toBeUndefined()
+        const requests: Request[] = []
+        configured.options.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+          requests.push(new Request(input, init))
+          return Response.json({
+            id: "msg_test",
+            type: "message",
+            role: "assistant",
+            model: "claude-sonnet-4-6",
+            content: [{ type: "text", text: "ok" }],
+            stop_reason: "end_turn",
+            stop_sequence: null,
+            usage: { input_tokens: 1, output_tokens: 1 },
+          })
+        }
+        const model = yield* provider.getModel(ProviderV2.ID.anthropic, ModelV2.ID.make("claude-sonnet-4-6"))
+        const language = yield* provider.getLanguage(model)
+        yield* Effect.promise(() =>
+          language.doGenerate({ prompt: [{ role: "user", content: [{ type: "text", text: "hello" }] }] }),
+        )
+        expect(requests).toHaveLength(1)
+        expect(requests[0].headers.get("x-api-key")).toBe(
+          source === "explicit apiKey" ? "official-config-key" : "synthetic-ambient-anthropic-key",
+        )
+      }),
+    {
+      config: {
+        enabled_providers: ["anthropic"],
+        provider: {
+          anthropic: {
+            options: {
+              baseURL: "https://official-anthropic.invalid/v1",
+              ...(source === "explicit apiKey" ? { apiKey: "official-config-key" } : {}),
+            },
+          },
+        },
+      },
+    },
+  )
+}
+
 it.instance(
   "custom provider tokenrouter loads correctly with z-ai/glm-5.3-free model",
   Effect.gen(function* () {

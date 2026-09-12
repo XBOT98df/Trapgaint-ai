@@ -12,8 +12,35 @@ permissions:
   contents: read
 
 jobs:
+  preflight:
+    name: Verify private-to-public boundary
+    if: github.repository == 'XBOT98df/Trapgaint-ai' && github.event.repository.private
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Test release safety guards
+        working-directory: script
+        run: python -m unittest test_verify_release.py
+      - name: Verify source privacy and every public ref
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          python script/verify-release.py repository
+          version="$(python -c 'import json; print(json.load(open("packages/desktop/package.json"))["version"])')"
+          if gh release view "v$version" --repo XBOT98df/Trapgaint-updates >/dev/null 2>&1; then
+            printf 'Release v%s already exists. Bump the desktop version before building.\n' "$version"
+            exit 1
+          fi
+
   build:
     name: Build ${{ matrix.target }}
+    needs: preflight
     strategy:
       fail-fast: false
       matrix:
@@ -21,8 +48,7 @@ jobs:
           - os: macos-14
             target: mac-arm64
             platform: --mac --arm64
-            archive: packages/desktop/dist/mac-arm64/TrapGaint.app/Contents/Resources/app.asar
-            unpacked: packages/desktop/dist/mac-arm64/TrapGaint.app/Contents/Resources/app.asar.unpacked
+            resources: packages/desktop/dist/mac-arm64/TrapGaint.app/Contents/Resources
             artifacts: |
               packages/desktop/dist/latest-mac.yml
               packages/desktop/dist/trapgaint-desktop-mac-arm64.dmg
@@ -32,8 +58,7 @@ jobs:
           - os: windows-latest
             target: win-x64
             platform: --win --x64
-            archive: packages/desktop/dist/win-unpacked/resources/app.asar
-            unpacked: packages/desktop/dist/win-unpacked/resources/app.asar.unpacked
+            resources: packages/desktop/dist/win-unpacked/resources
             artifacts: |
               packages/desktop/dist/latest.yml
               packages/desktop/dist/trapgaint-desktop-win-x64.exe
@@ -46,6 +71,8 @@ jobs:
     steps:
       - name: Checkout private source
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -57,41 +84,44 @@ jobs:
         with:
           bun-version-file: package.json
 
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
       - name: Install dependencies
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then
-            bun install --linker hoisted --force --backend=copyfile
+            bun install --frozen-lockfile --linker hoisted --force --backend=copyfile
             exit 0
           fi
           bun install --frozen-lockfile
+
+      - name: Test packaging and update manifests
+        working-directory: packages/desktop
+        run: bun test ./electron-builder.config.test.ts ./scripts/verify-update-manifests.test.ts
 
       - name: Build release packages
         working-directory: packages/desktop
         shell: bash
         run: |
+          export TRAPGAINT_VERSION="$(bun -p "require('./package.json').version")"
           bun run build
           bunx electron-builder ${{ matrix.platform }} --publish never --config electron-builder.config.ts
 
-      - name: Reject source maps and TypeScript files
+      - name: Reject source leakage across all packaged resources
+        shell: bash
+        run: python script/verify-release.py resources '${{ matrix.resources }}'
+
+      - name: Verify macOS installers
+        if: matrix.target == 'mac-arm64'
         shell: bash
         run: |
-          bunx @electron/asar list '${{ matrix.archive }}' > asar-files.txt
-          if [ -d '${{ matrix.unpacked }}' ]; then
-            find '${{ matrix.unpacked }}' -type f \( -name '*.map' -o -name '*.ts' -o -name '*.tsx' \) >> asar-files.txt
-          fi
-          source_artifacts="$(grep -E '\.(map|ts|tsx)$' asar-files.txt || true)"
-          if [ -z "$source_artifacts" ]; then
-            exit 0
-          fi
-          printf '%s\n' "$source_artifacts"
-          exit 1
+          hdiutil verify packages/desktop/dist/trapgaint-desktop-mac-arm64.dmg
+          python script/verify-release.py zip packages/desktop/dist/trapgaint-desktop-mac-arm64.zip
 
-      - name: Verify macOS disk image
-        if: matrix.target == 'mac-arm64'
-        run: hdiutil verify packages/desktop/dist/trapgaint-desktop-mac-arm64.dmg
-
-      - name: Upload release assets
+      - name: Upload verified release assets
         uses: actions/upload-artifact@v4
         with:
           name: desktop-release-${{ matrix.target }}
@@ -104,11 +134,25 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     env:
-      GH_TOKEN: ${{ secrets.TRAPGAINT_UPDATES_TOKEN }}
       UPDATES_REPOSITORY: XBOT98df/Trapgaint-updates
     steps:
-      - name: Checkout private source
+      - name: Checkout release validators only
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /script/verify-release.py
+            /packages/desktop/package.json
+            /packages/desktop/scripts/verify-update-manifests.ts
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.14"
 
       - name: Download release assets
         uses: actions/download-artifact@v4
@@ -117,21 +161,29 @@ jobs:
           path: release-assets
           merge-multiple: true
 
-      - name: Verify public repository remains artifact-only
+      - name: Verify public repository and exact asset allowlist
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          test "$(gh api "repos/$UPDATES_REPOSITORY/contents" --jq 'length')" = "1"
-          test "$(gh api "repos/$UPDATES_REPOSITORY/contents" --jq '.[0].name')" = "README.md"
-          test "$(gh api "repos/$UPDATES_REPOSITORY/commits" --jq 'length')" = "1"
+          python script/verify-release.py repository > public-target.txt
+          python script/verify-release.py assets release-assets > release-asset-list.txt
+          bun packages/desktop/scripts/verify-update-manifests.ts release-assets
 
       - name: Publish versioned update release
+        env:
+          GH_TOKEN: ${{ secrets.TRAPGAINT_UPDATES_TOKEN }}
         shell: bash
         run: |
-          version="$(node -p "require('./packages/desktop/package.json').version")"
-          test "$(sed -n 's/^version: //p' release-assets/latest.yml)" = "$version"
-          test "$(sed -n 's/^version: //p' release-assets/latest-mac.yml)" = "$version"
+          set -euo pipefail
+          version="$(bun -p "require('./packages/desktop/package.json').version")"
+          target="$(<public-target.txt)"
+          mapfile -t assets < release-asset-list.txt
           if gh release view "v$version" --repo "$UPDATES_REPOSITORY" >/dev/null 2>&1; then
             printf 'Release v%s already exists. Bump packages/desktop/package.json before releasing.\n' "$version"
             exit 1
           fi
-          gh release create "v$version" release-assets/* --repo "$UPDATES_REPOSITORY" --target main --title "TrapGaint $version" --notes "Windows and macOS installers plus auto-update manifests for TrapGaint $version."
+          # Do not expose a partial release or upload arbitrary files with a wildcard.
+          # The tag targets the pinned public README commit, never a private source SHA.
+          gh release create "v$version" "${assets[@]}" --repo "$UPDATES_REPOSITORY" --target "$target" --draft --title "TrapGaint $version" --notes "Windows and macOS installers plus auto-update manifests for TrapGaint $version."
+          gh release edit "v$version" --repo "$UPDATES_REPOSITORY" --draft=false --latest

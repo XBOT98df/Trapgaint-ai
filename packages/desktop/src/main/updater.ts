@@ -1,7 +1,11 @@
 import { app, dialog } from "electron"
 import pkg from "electron-updater"
 import { CHANNEL, UPDATER_ENABLED } from "./constants"
-import { createUpdaterController, type UpdaterReadyRecord } from "./updater-controller"
+import {
+  createUpdaterController,
+  type UpdaterDownloadProgress,
+  type UpdaterReadyRecord,
+} from "./updater-controller"
 import { getLogger } from "./logging"
 import { getStore } from "./store"
 import { setAppQuitting } from "./windows"
@@ -15,7 +19,7 @@ export function setupAutoUpdater(stop: () => Promise<void>) {
   autoUpdater.logger = logger
   autoUpdater.channel = CHANNEL === "beta" ? "beta" : "latest"
   autoUpdater.allowPrerelease = CHANNEL === "beta"
-  autoUpdater.allowDowngrade = true
+  autoUpdater.allowDowngrade = false
   autoUpdater.autoDownload = false
   autoUpdater.autoInstallOnAppQuit = false
   logger.log("auto updater configured", {
@@ -32,6 +36,11 @@ export function setupAutoUpdater(stop: () => Promise<void>) {
     backend: {
       checkForUpdates: () => autoUpdater.checkForUpdates(),
       downloadUpdate: () => autoUpdater.downloadUpdate(),
+      onDownloadProgress: (listener) => {
+        const handler = (progress: UpdaterDownloadProgress) => listener(progress)
+        autoUpdater.on("download-progress", handler)
+        return () => autoUpdater.off("download-progress", handler)
+      },
       quitAndInstall: () => {
         // quitAndInstall closes all windows before emitting before-quit, so
         // flag the quit first to keep window ids persisted for restore.

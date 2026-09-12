@@ -47,7 +47,16 @@ test("publishes beta and production updates from the configured repository", asy
 test("excludes source maps and TypeScript files from release packages", async () => {
   const config = (await import("./electron-builder.config.ts?source-excludes")).default as Configuration
 
+  expect(config.asar).toBe(true)
   expect(config.files).toEqual(expect.arrayContaining(["!**/*.map", "!**/*.ts", "!**/*.tsx"]))
+  expect(config.files).not.toContain("resources/**/*")
+  expect(config.files).toContainEqual(expect.stringContaining("mts,cts"))
+  const resources = Array.isArray(config.extraResources) ? config.extraResources : []
+  expect(resources).toContainEqual({
+    from: "native/",
+    to: "native/",
+    filter: ["index.js", "build/Release/mac_window.node"],
+  })
 })
 
 test("keeps a hidden prod launcher for old Linux pins", async () => {

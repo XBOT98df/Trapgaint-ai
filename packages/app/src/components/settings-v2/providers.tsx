@@ -8,7 +8,7 @@ import { createMemo, createSignal, type Accessor, type Component, For, Show, Swi
 import { useLanguage } from "@/context/language"
 import { useServerProtocol, useServerSDK } from "@/context/server-sdk"
 import { useServerSync } from "@/context/server-sync"
-import { ProviderConnection, CUSTOM_ID } from "../dialog-connect-provider"
+import { ProviderConnection, CUSTOM_ID, CUSTOM_ANTHROPIC_ID } from "../dialog-connect-provider"
 import { CustomProviderForm } from "../dialog-custom-provider"
 import { SettingsListV2 } from "./parts/list"
 import "./settings-v2.css"
@@ -38,7 +38,9 @@ export const SettingsProvidersV2: Component<{
   const serverSync = useServerSync()
   const providers = useProviders(props.directory)
 
-  const [editingCustom, setEditingCustom] = createSignal<string | boolean>(false)
+  const [editingCustom, setEditingCustom] = createSignal<
+    { id?: string; format: "openai" | "anthropic" } | string | boolean
+  >(false)
   const [connectingProvider, setConnectingProvider] = createSignal<string | undefined>(undefined)
   const [showMore, setShowMore] = createSignal(false)
   const backHandler = { current: undefined as (() => void) | undefined }
@@ -71,7 +73,9 @@ export const SettingsProvidersV2: Component<{
     const connectedIDs = new Set(connected().map((p) => p.id))
     const popularIDs = new Set(popular().map((p) => p.id))
     const items = Array.from(providers.all().values())
-      .filter((p) => !connectedIDs.has(p.id) && !popularIDs.has(p.id) && p.id !== CUSTOM_ID)
+      .filter(
+        (p) => !connectedIDs.has(p.id) && !popularIDs.has(p.id) && p.id !== CUSTOM_ID && p.id !== CUSTOM_ANTHROPIC_ID,
+      )
     items.sort((a, b) => a.name.localeCompare(b.name))
     return items
   })
@@ -103,7 +107,7 @@ export const SettingsProvidersV2: Component<{
   const isConfigCustom = (providerID: string) => {
     const provider = serverSync().data.config.provider?.[providerID]
     if (!provider) return false
-    if (provider.npm !== "@ai-sdk/openai-compatible") return false
+    if (provider.npm !== "@ai-sdk/openai-compatible" && provider.npm !== "@ai-sdk/anthropic") return false
     if (!provider.models || Object.keys(provider.models).length === 0) return false
     return true
   }
@@ -179,8 +183,25 @@ export const SettingsProvidersV2: Component<{
             />
             <h2 class="settings-v2-tab-title">
               <Switch>
-                <Match when={editingCustom() === true}>{language.t("provider.custom.title")}</Match>
-                <Match when={typeof editingCustom() === "string"}>{language.t("common.edit")}</Match>
+                <Match
+                  when={
+                    editingCustom() === true ||
+                    (typeof editingCustom() === "object" && !(editingCustom() as { id?: string })?.id)
+                  }
+                >
+                  {typeof editingCustom() === "object" &&
+                  (editingCustom() as { format?: "openai" | "anthropic" })?.format === "anthropic"
+                    ? language.t("provider.custom.anthropic.title")
+                    : language.t("provider.custom.openai.title")}
+                </Match>
+                <Match
+                  when={
+                    typeof editingCustom() === "string" ||
+                    (typeof editingCustom() === "object" && (editingCustom() as { id?: string })?.id)
+                  }
+                >
+                  {language.t("common.edit")}
+                </Match>
                 <Match when={connectingProvider()}>
                   {(id) => {
                     const p = providers.all().get(id()) ?? serverSync().data.provider.all.get(id())
@@ -196,10 +217,18 @@ export const SettingsProvidersV2: Component<{
       <div class="settings-v2-tab-body settings-v2-providers">
         <Switch>
           <Match when={editingCustom()}>
-            <CustomProviderForm
-              providerID={typeof editingCustom() === "string" ? (editingCustom() as string) : undefined}
-              onSuccess={() => setEditingCustom(false)}
-            />
+            {(current) => {
+              const val = current()
+              const providerID = typeof val === "string" ? val : typeof val === "object" ? val.id : undefined
+              const format = typeof val === "object" ? val.format : undefined
+              return (
+                <CustomProviderForm
+                  providerID={providerID}
+                  format={format}
+                  onSuccess={() => setEditingCustom(false)}
+                />
+              )
+            }}
           </Match>
           <Match when={connectingProvider()}>
             {(providerID) => (
@@ -248,14 +277,18 @@ export const SettingsProvidersV2: Component<{
                         >
                           <div class="flex items-center gap-2">
                             <Show when={item.id in (serverSync().data.config.provider ?? {})}>
-                              <ButtonV2
-                                size="normal"
-                                variant="ghost-muted"
-                                icon="edit"
-                                onClick={() => setEditingCustom(item.id)}
-                              >
-                                {language.t("common.edit")}
-                              </ButtonV2>
+                                <ButtonV2
+                                  size="normal"
+                                  variant="ghost-muted"
+                                  icon="edit"
+                                  onClick={() => {
+                                    const isAnthropic =
+                                      serverSync().data.config.provider?.[item.id]?.npm === "@ai-sdk/anthropic"
+                                    setEditingCustom({ id: item.id, format: isAnthropic ? "anthropic" : "openai" })
+                                  }}
+                                >
+                                  {language.t("common.edit")}
+                                </ButtonV2>
                             </Show>
                             <ButtonV2
                               size="normal"
@@ -314,11 +347,11 @@ export const SettingsProvidersV2: Component<{
                       />
                       <div class="settings-v2-provider-copy">
                         <div class="settings-v2-provider-main">
-                          <span class="settings-v2-provider-name">{language.t("provider.custom.title")}</span>
+                          <span class="settings-v2-provider-name">{language.t("provider.custom.openai.title")}</span>
                           <Tag>{language.t("settings.providers.tag.custom")}</Tag>
                         </div>
                         <p class="settings-v2-provider-description">
-                          {language.t("settings.providers.custom.description")}
+                          {language.t("provider.custom.openai.description")}
                         </p>
                       </div>
                     </div>
@@ -326,7 +359,35 @@ export const SettingsProvidersV2: Component<{
                       size="normal"
                       variant="neutral"
                       icon="plus"
-                      onClick={() => setEditingCustom(true)}
+                      onClick={() => setEditingCustom({ format: "openai" })}
+                    >
+                      {language.t("common.connect")}
+                    </ButtonV2>
+                  </div>
+
+                  <div class="settings-v2-provider-row" data-component="custom-anthropic-provider-section">
+                    <div class="settings-v2-provider-lead">
+                      <ProviderIcon
+                        id="synthetic"
+                        width={PROVIDER_ICON_SIZE}
+                        height={PROVIDER_ICON_SIZE}
+                        class="settings-v2-provider-icon shrink-0"
+                      />
+                      <div class="settings-v2-provider-copy">
+                        <div class="settings-v2-provider-main">
+                          <span class="settings-v2-provider-name">{language.t("provider.custom.anthropic.title")}</span>
+                          <Tag>{language.t("settings.providers.tag.custom")}</Tag>
+                        </div>
+                        <p class="settings-v2-provider-description">
+                          {language.t("provider.custom.anthropic.description")}
+                        </p>
+                      </div>
+                    </div>
+                    <ButtonV2
+                      size="normal"
+                      variant="neutral"
+                      icon="plus"
+                      onClick={() => setEditingCustom({ format: "anthropic" })}
                     >
                       {language.t("common.connect")}
                     </ButtonV2>

@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test"
-import { createUpdaterController, type UpdaterBackend, type UpdaterReadyRecord } from "./updater-controller"
+import {
+  createUpdaterController,
+  type UpdaterBackend,
+  type UpdaterReadyRecord,
+  type UpdaterState,
+} from "./updater-controller"
 
 function setup(input?: { currentVersion?: string; ready?: UpdaterReadyRecord }) {
   const calls: string[] = []
@@ -74,6 +79,62 @@ describe("updater controller", () => {
     await Promise.all([app.controller.check(), app.controller.check(), app.controller.check()])
 
     expect(app.calls).toEqual(["check", "download"])
+  })
+
+  test("publishes download progress and tears down the progress listener", async () => {
+    const calls: string[] = []
+    const states: UpdaterState[] = []
+    let resolveDownload: (() => void) | undefined
+    let resolveDownloadStarted: (() => void) | undefined
+    let emitProgress: ((progress: { percent?: number }) => void) | undefined
+    let progressUnsubscribed = false
+    const downloadStarted = new Promise<void>((resolve) => {
+      resolveDownloadStarted = resolve
+    })
+    const controller = createUpdaterController({
+      enabled: true,
+      currentVersion: "1.0.0",
+      backend: {
+        checkForUpdates: async () => {
+          calls.push("check")
+          return { isUpdateAvailable: true, updateInfo: { version: "2.0.0" } }
+        },
+        downloadUpdate: async () => {
+          calls.push("download")
+          resolveDownloadStarted?.()
+          await new Promise<void>((resolve) => {
+            resolveDownload = resolve
+          })
+        },
+        onDownloadProgress(listener) {
+          emitProgress = listener
+          return () => {
+            progressUnsubscribed = true
+          }
+        },
+        quitAndInstall() {
+          calls.push("install")
+        },
+      },
+      persistence: { get: () => undefined, set() {}, clear() {} },
+      stop: async () => {},
+    })
+    controller.subscribe((state) => states.push(state))
+
+    const check = controller.check()
+    await downloadStarted
+    emitProgress?.({ percent: 42.5 })
+    emitProgress?.({ percent: -10 })
+    emitProgress?.({ percent: 150 })
+    resolveDownload?.()
+    await check
+
+    expect(calls).toEqual(["check", "download"])
+    expect(states).toContainEqual({ status: "downloading", version: "2.0.0", percent: 42.5 })
+    expect(states).toContainEqual({ status: "downloading", version: "2.0.0", percent: 0 })
+    expect(states).toContainEqual({ status: "downloading", version: "2.0.0", percent: 100 })
+    expect(progressUnsubscribed).toBe(true)
+    expect(controller.getState()).toEqual({ status: "ready", version: "2.0.0" })
   })
 
   test("returns to ready when quitAndInstall returns without exiting", async () => {

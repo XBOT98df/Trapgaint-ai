@@ -77,4 +77,38 @@ describe("validateCustomProvider", () => {
       value: undefined,
     })
   })
+
+  test("builds anthropic config payload when format is anthropic", () => {
+    const result = validateCustomProvider({
+      form: {
+        format: "anthropic",
+        providerID: "custom-anthropic",
+        name: "Custom Anthropic",
+        baseURL: "https://api.anthropic.com/v1",
+        apiKey: "secret-key",
+        models: [{ row: "m0", id: "claude-3-7-sonnet", name: "Claude 3.7 Sonnet", err: {} }],
+        headers: [],
+        err: {},
+      },
+      t,
+      disabledProviders: [],
+      existingProviderIDs: new Set(),
+    })
+
+    expect(result.result).toEqual({
+      providerID: "custom-anthropic",
+      name: "Custom Anthropic",
+      key: "secret-key",
+      config: {
+        npm: "@ai-sdk/anthropic",
+        name: "Custom Anthropic",
+        options: {
+          baseURL: "https://api.anthropic.com/v1",
+        },
+        models: {
+          "claude-3-7-sonnet": { name: "Claude 3.7 Sonnet" },
+        },
+      },
+    })
+  })
 })

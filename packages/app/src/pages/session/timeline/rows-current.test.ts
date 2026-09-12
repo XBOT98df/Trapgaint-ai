@@ -253,7 +253,7 @@ describe("a compaction divider that is still running", () => {
       type: "assistant",
       agent: "compaction",
       model: { id: "model", providerID: "provider" },
-      content: [],
+      content: [{ type: "text", text: "private streamed summary" }],
       time: completed === undefined ? { created: 3 } : { created: 3, completed },
     },
   ]
@@ -262,6 +262,23 @@ describe("a compaction divider that is still running", () => {
     const dividers = compact(summarizing())
 
     expect(dividers.map((row) => [row.label, row.pending])).toEqual([["compaction", true]])
+  })
+
+  test("does not render the private summary while the compaction model streams", () => {
+    const source = summarizing()
+    const normalized = normalizeSessionMessages("ses_1", source)
+    const messages = new Map(normalized.messages.map((message) => [message.id, message]))
+    const rows = Timeline.constructSessionMessageRows(
+      source,
+      (messageID) => messages.get(messageID),
+      (messageID) => normalized.parts.get(messageID) ?? [],
+      true,
+      "busy",
+      true,
+      normalized.messages.filter((message) => message.role === "user"),
+    ).rows
+
+    expect(rows.map((row) => row._tag)).toEqual(["UserMessage", "TurnDivider"])
   })
 
   test("is pending before the summary message exists at all", () => {

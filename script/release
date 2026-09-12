@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 
-BUMP_TYPE=${1:-patch}
+set -euo pipefail
 
-gh workflow run publish.yml -f bump="$BUMP_TYPE"
+if [ "$#" -ne 0 ]; then
+  printf 'Usage: script/release (bump packages/desktop/package.json before releasing)\n' >&2
+  exit 2
+fi
+
+gh workflow run release.yml --repo XBOT98df/Trapgaint-ai

@@ -3,11 +3,18 @@ import type { UpdaterState } from "@trapgaint-ai/app/updater"
 export type { UpdaterState } from "@trapgaint-ai/app/updater"
 
 export type UpdaterReadyRecord = { version: string }
+export type UpdaterDownloadProgress = { percent?: number }
 
 export type UpdaterBackend = {
   checkForUpdates(): Promise<{ isUpdateAvailable?: boolean; updateInfo?: { version?: string } } | null | undefined>
   downloadUpdate(): Promise<unknown>
+  onDownloadProgress?: (listener: (progress: UpdaterDownloadProgress) => void) => () => void
   quitAndInstall(): void
+}
+
+function normalizePercent(percent: unknown) {
+  if (typeof percent !== "number" || !Number.isFinite(percent)) return
+  return Math.max(0, Math.min(100, percent))
 }
 
 type UpdaterPersistence = {
@@ -50,7 +57,13 @@ export function createUpdaterController(input: {
       }
 
       transition({ status: "downloading", version })
-      await input.backend.downloadUpdate()
+      const unsubscribeProgress = input.backend.onDownloadProgress?.((progress) => {
+        const percent = normalizePercent(progress.percent)
+        if (percent === undefined) return
+        if (state.status !== "downloading" || state.version !== version) return
+        transition({ status: "downloading", version, percent })
+      })
+      await input.backend.downloadUpdate().finally(() => unsubscribeProgress?.())
       await input.persistence.set({ version })
       return transition({ status: "ready", version })
     })()

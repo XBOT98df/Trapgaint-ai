@@ -42,7 +42,10 @@ const result = await Bun.build({
   plugins: [plugin, mockBunPlugin],
   external: ["node-gyp", "electron", "jsonc-parser"],
   format: "esm",
-  minify: false,
+  // Distributed desktop bundles must not include source maps or readable source-path banners.
+  // Minification reduces accidental disclosure; it is not a confidentiality boundary.
+  minify: true,
+  sourcemap: "none",
   splitting: false,
   target: "node",
   outdir: "dist/node",

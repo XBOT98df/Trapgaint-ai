@@ -5,6 +5,7 @@ import {
   createSignal,
   on,
   onCleanup,
+  onMount,
   Show,
   Suspense,
   type ParentProps,
@@ -18,15 +19,17 @@ import { TabsInfoPopup } from "@/components/help-button"
 import { ShellLoading } from "@/components/shell-loading"
 import { Titlebar, type TitlebarUpdate } from "@/components/titlebar"
 import { useLayout } from "@/context/layout"
+import { useLanguage } from "@/context/language"
 import { usePlatform } from "@/context/platform"
 import { useSettings } from "@/context/settings"
-import { setV2Toast, ToastRegion } from "@/utils/toast"
+import { dismissToast, setV2Toast, showToast, ToastRegion } from "@/utils/toast"
 
 export default function NewLayout(props: ParentProps) {
   const platform = usePlatform()
   const layout = useLayout()
   const location = useLocation()
   const settings = useSettings()
+  const language = useLanguage()
   const [state, setState] = createStore({ debugTools: true })
 
   createEffect(() => setV2Toast(true))
@@ -177,14 +180,16 @@ export default function NewLayout(props: ParentProps) {
     }
   })
 
+  const updateVersion = () => {
+    const state = platform.updater?.state()
+    if (state?.status !== "ready") return
+    return state.version
+  }
+  const installUpdate = () => void platform.updater?.install()
   const update: TitlebarUpdate = {
-    version: () => {
-      const state = platform.updater?.state()
-      if (state?.status !== "ready") return
-      return state.version
-    },
+    version: updateVersion,
     installing: () => platform.updater?.state().status === "installing",
-    install: () => void platform.updater?.install(),
+    install: installUpdate,
   }
 
   return (
@@ -298,6 +303,9 @@ export default function NewLayout(props: ParentProps) {
                 : undefined
             }
           />
+          <Show when={updateVersion() !== undefined}>
+            <UpdateAvailableToast version={updateVersion() ?? ""} install={installUpdate} language={language} />
+          </Show>
           {/* Fallback rather than nothing, which is what this boundary used to render. Everything
               below it — the routed page, its header, its composer, the rail — is removed from the DOM
               for as long as anything inside suspends, and <main> paints its own near-black, so an
@@ -314,4 +322,38 @@ export default function NewLayout(props: ParentProps) {
       </div>
     </div>
   )
+}
+
+function UpdateAvailableToast(props: {
+  version: string
+  install: () => void
+  language: ReturnType<typeof useLanguage>
+}) {
+  let toastId: number | undefined
+
+  onMount(() => {
+    toastId = showToast({
+      persistent: true,
+      icon: "download",
+      title: props.language.t("toast.update.title"),
+      description: props.language.t("toast.update.description", { version: props.version }),
+      actions: [
+        {
+          label: props.language.t("toast.update.action.installRestart"),
+          onClick: props.install,
+        },
+        {
+          label: props.language.t("toast.update.action.notYet"),
+          onClick: "dismiss",
+        },
+      ],
+    })
+  })
+
+  onCleanup(() => {
+    if (toastId === undefined) return
+    dismissToast(toastId)
+  })
+
+  return null
 }

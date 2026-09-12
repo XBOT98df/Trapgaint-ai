@@ -12,11 +12,12 @@ import { ExternalLink } from "@/components/external-link"
 import { useServerSDK } from "@/context/server-sdk"
 import { useServerSync } from "@/context/server-sync"
 import { useLanguage } from "@/context/language"
-import { type FormState, headerRow, modelRow, validateCustomProvider } from "./dialog-custom-provider-form"
+import { type CustomProviderFormat, type FormState, headerRow, modelRow, validateCustomProvider } from "./dialog-custom-provider-form"
 
 type Props = {
   onBack: () => void
   providerID?: string
+  format?: CustomProviderFormat
 }
 
 export function DialogCustomProvider(props: Props) {
@@ -36,18 +37,27 @@ export function DialogCustomProvider(props: Props) {
       }
       transition
     >
-      <CustomProviderForm providerID={props.providerID} />
+      <CustomProviderForm providerID={props.providerID} format={props.format} />
     </Dialog>
   )
 }
 
-export function CustomProviderForm(props: { autofocus?: boolean; providerID?: string; onSuccess?: () => void } = {}) {
+export function CustomProviderForm(
+  props: {
+    autofocus?: boolean
+    providerID?: string
+    format?: CustomProviderFormat
+    onSuccess?: () => void
+  } = {},
+) {
   const dialog = useDialog()
   const serverSync = useServerSync()
   const serverSDK = useServerSDK()
   const language = useLanguage()
 
   const initialConfig = props.providerID ? serverSync().data.config.provider?.[props.providerID] : undefined
+  const initialFormat: CustomProviderFormat =
+    props.format ?? (initialConfig?.npm === "@ai-sdk/anthropic" ? "anthropic" : "openai")
   const initialModels = initialConfig?.models
     ? Object.entries(initialConfig.models).map(([id, model]) => {
         const row = modelRow()
@@ -67,6 +77,7 @@ export function CustomProviderForm(props: { autofocus?: boolean; providerID?: st
     : [headerRow()]
 
   const [form, setForm] = createStore<FormState>({
+    format: initialFormat,
     providerID: props.providerID ?? "",
     name: initialConfig?.name ?? "",
     baseURL: initialConfig?.options?.baseURL ?? "",
@@ -208,15 +219,40 @@ export function CustomProviderForm(props: { autofocus?: boolean; providerID?: st
     <div class="flex flex-col gap-6 px-2.5 pb-3">
       <div class="px-2.5 flex gap-4 items-center">
         <ProviderIcon id="synthetic" class="size-5 shrink-0 icon-strong-base" />
-        <div class="text-16-medium text-text-strong">{language.t("provider.custom.title")}</div>
+        <div class="text-16-medium text-text-strong">
+          {form.format === "anthropic"
+            ? language.t("provider.custom.anthropic.title")
+            : language.t("provider.custom.openai.title")}
+        </div>
       </div>
 
       <form onSubmit={save} class="px-2.5 pb-6 flex flex-col gap-6">
         <div class="flex flex-col gap-4">
+          <div class="flex flex-col gap-1.5">
+            <label class="text-12-medium text-text-weak">{language.t("provider.custom.format.label")}</label>
+            <div class="flex gap-2">
+              <Button
+                type="button"
+                size="small"
+                variant={form.format === "openai" ? "primary" : "ghost"}
+                onClick={() => setForm("format", "openai")}
+              >
+                {language.t("provider.custom.format.openai")}
+              </Button>
+              <Button
+                type="button"
+                size="small"
+                variant={form.format === "anthropic" ? "primary" : "ghost"}
+                onClick={() => setForm("format", "anthropic")}
+              >
+                {language.t("provider.custom.format.anthropic")}
+              </Button>
+            </div>
+          </div>
           <TextField
             autofocus={props.autofocus ?? true}
             label={language.t("provider.custom.field.providerID.label")}
-            placeholder={language.t("provider.custom.field.providerID.placeholder")}
+            placeholder={form.format === "anthropic" ? "my-anthropic-provider" : language.t("provider.custom.field.providerID.placeholder")}
             description={language.t("provider.custom.field.providerID.description")}
             value={form.providerID}
             onChange={(v) => setField("providerID", v)}
@@ -225,7 +261,7 @@ export function CustomProviderForm(props: { autofocus?: boolean; providerID?: st
           />
           <TextField
             label={language.t("provider.custom.field.name.label")}
-            placeholder={language.t("provider.custom.field.name.placeholder")}
+            placeholder={form.format === "anthropic" ? "My Anthropic Provider" : language.t("provider.custom.field.name.placeholder")}
             value={form.name}
             onChange={(v) => setField("name", v)}
             validationState={form.err.name ? "invalid" : undefined}
@@ -233,7 +269,7 @@ export function CustomProviderForm(props: { autofocus?: boolean; providerID?: st
           />
           <TextField
             label={language.t("provider.custom.field.baseURL.label")}
-            placeholder={language.t("provider.custom.field.baseURL.placeholder")}
+            placeholder={form.format === "anthropic" ? "https://api.anthropic.com/v1" : language.t("provider.custom.field.baseURL.placeholder")}
             value={form.baseURL}
             onChange={(v) => setField("baseURL", v)}
             validationState={form.err.baseURL ? "invalid" : undefined}
@@ -257,7 +293,7 @@ export function CustomProviderForm(props: { autofocus?: boolean; providerID?: st
                   <TextField
                     label={language.t("provider.custom.models.id.label")}
                     hideLabel
-                    placeholder={language.t("provider.custom.models.id.placeholder")}
+                    placeholder={form.format === "anthropic" ? "claude-3-7-sonnet-20250219" : language.t("provider.custom.models.id.placeholder")}
                     value={m.id}
                     onChange={(v) => setModel(i(), "id", v)}
                     validationState={m.err.id ? "invalid" : undefined}

@@ -1458,7 +1458,13 @@ const layer = Layer.effect(
               api: {
                 id: apiID,
                 npm: apiNpm,
-                url: model.provider?.api ?? provider?.api ?? existingModel?.api.url ?? modelsDev[providerID]?.api ?? "",
+                url:
+                  model.provider?.api ??
+                  provider?.api ??
+                  (typeof provider.options?.baseURL === "string" ? provider.options.baseURL : undefined) ??
+                  existingModel?.api.url ??
+                  modelsDev[providerID]?.api ??
+                  "",
               },
               status: model.status ?? existingModel?.status ?? "active",
               name,
@@ -1724,7 +1730,11 @@ const layer = Layer.effect(
         })
 
         if (baseURL !== undefined) options["baseURL"] = baseURL
-        if (options["apiKey"] === undefined && provider.key) options["apiKey"] = provider.key
+        if (options["apiKey"] == null && provider.key) options["apiKey"] = provider.key
+        // Provider SDKs may read their standard process environment when apiKey is omitted.
+        // A custom endpoint must never inherit credentials intended for the official service.
+        if (model.api.npm === "@ai-sdk/anthropic" && model.providerID !== "anthropic" && options["apiKey"] == null)
+          options["apiKey"] = ""
         if (model.headers)
           options["headers"] = {
             ...options["headers"],

@@ -64,12 +64,29 @@ const getBase = (appId: string): Configuration => ({
   extraMetadata: {
     desktopName: `${appId}.desktop`,
   },
-  files: ["out/**/*", "resources/**/*", "!**/*.map", "!**/*.ts", "!**/*.tsx"],
+  // ASAR is an archive, not encryption. Ship runtime assets only; never source/debug material.
+  asar: true,
+  files: [
+    "out/**/*",
+    "resources/icons/**/*",
+    "resources/*.metainfo.xml",
+    "resources/entitlements.plist",
+    "resources/linux/*.desktop",
+    "!**/*.{map,ts,tsx,mts,cts,jsx,swift,c,cc,cpp,cxx,h,hpp,m,mm,rs,py,pdb,o,obj,a,pem,key,p12,pfx}",
+    "!**/*.map",
+    "!**/*.ts",
+    "!**/*.tsx",
+    "!**/*.dSYM{,/**/*}",
+    "!**/.{git,github,workbuddy-ai}{,/**/*}",
+    "!**/.env{,.*}",
+    "!**/.npmrc",
+  ],
   extraResources: [
     {
       from: "native/",
       to: "native/",
-      filter: ["index.js", "index.d.ts", "build/Release/mac_window.node", "swift-build/**"],
+      // No declarations or Swift build tree (sources, objects, module/debug files).
+      filter: ["index.js", "build/Release/mac_window.node"],
     },
   ],
   mac: {

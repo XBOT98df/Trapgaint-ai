@@ -124,7 +124,14 @@ export namespace Timeline {
     const latestError = assistantMessages.at(-1)?.error
     const error = latestError?.name === "MessageAbortedError" ? undefined : latestError
 
-    const assistantPartRefs = assistantMessages.flatMap((message, messageIndex) =>
+    // A compaction assistant streams the private summary that will become the new context
+    // checkpoint. It is not a user-facing reply, so keep it out of the transcript while still
+    // using its completion timestamp below to settle the compaction divider. Any real continuation
+    // assistant parented to the same synthetic turn remains visible.
+    const visibleAssistantMessages = compaction
+      ? assistantMessages.filter((message) => message.agent !== "compaction")
+      : assistantMessages
+    const assistantPartRefs = visibleAssistantMessages.flatMap((message, messageIndex) =>
       getMessageParts(message.id)
         .filter((part) => renderable(part, showReasoning))
         .map((part) => ({ messageID: message.id, messageIndex, part })),
@@ -227,7 +234,7 @@ export namespace Timeline {
     // — for as long as it runs, the way Claude Code reports what it is doing
     // next. It used to appear only before the turn had said anything, so the orb
     // blinked out the moment the first call landed and the turn ran on silently.
-    if (isActive && status === "busy" && !error) {
+    if (isActive && status === "busy" && !error && !compaction) {
       const parts = assistantMessages.flatMap((message) => getMessageParts(message.id))
       const heading = parts
         .map((part) => (part.type === "reasoning" && part.text ? reasoningHeading(part.text) : undefined))

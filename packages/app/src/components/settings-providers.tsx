@@ -89,7 +89,7 @@ const SettingsProvidersContent: Component<{ onBack?: () => void }> = (props) => 
   const isConfigCustom = (providerID: string) => {
     const provider = serverSync().data.config.provider?.[providerID]
     if (!provider) return false
-    if (provider.npm !== "@ai-sdk/openai-compatible") return false
+    if (provider.npm !== "@ai-sdk/openai-compatible" && provider.npm !== "@ai-sdk/anthropic") return false
     if (!provider.models || Object.keys(provider.models).length === 0) return false
     return true
   }
@@ -213,18 +213,15 @@ const SettingsProvidersContent: Component<{ onBack?: () => void }> = (props) => 
             </For>
 
             <Show when={protocol() === "v1"}>
-              <div
-                class="flex items-center justify-between gap-4 min-h-16 border-b border-border-weak-base last:border-none flex-wrap py-3"
-                data-component="custom-provider-section"
-              >
+              <div class="flex items-center justify-between py-3 border-b border-border-base-subtle">
                 <div class="flex flex-col min-w-0">
                   <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <ProviderIcon id="synthetic" class="size-5 shrink-0 icon-strong-base" />
-                    <span class="text-14-medium text-text-strong">{language.t("provider.custom.title")}</span>
+                    <span class="text-14-medium text-text-strong">{language.t("provider.custom.openai.title")}</span>
                     <Tag>{language.t("settings.providers.tag.custom")}</Tag>
                   </div>
                   <span class="text-12-regular text-text-weak pl-8">
-                    {language.t("settings.providers.custom.description")}
+                    {language.t("provider.custom.openai.description")}
                   </span>
                 </div>
                 <Button
@@ -232,7 +229,30 @@ const SettingsProvidersContent: Component<{ onBack?: () => void }> = (props) => 
                   variant="secondary"
                   icon="plus-small"
                   onClick={() => {
-                    dialog.show(() => <DialogCustomProvider onBack={dialog.close} />)
+                    dialog.show(() => <DialogCustomProvider onBack={dialog.close} format="openai" />)
+                  }}
+                >
+                  {language.t("common.connect")}
+                </Button>
+              </div>
+
+              <div class="flex items-center justify-between py-3 border-b border-border-base-subtle">
+                <div class="flex flex-col min-w-0">
+                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <ProviderIcon id="synthetic" class="size-5 shrink-0 icon-strong-base" />
+                    <span class="text-14-medium text-text-strong">{language.t("provider.custom.anthropic.title")}</span>
+                    <Tag>{language.t("settings.providers.tag.custom")}</Tag>
+                  </div>
+                  <span class="text-12-regular text-text-weak pl-8">
+                    {language.t("provider.custom.anthropic.description")}
+                  </span>
+                </div>
+                <Button
+                  size="large"
+                  variant="secondary"
+                  icon="plus-small"
+                  onClick={() => {
+                    dialog.show(() => <DialogCustomProvider onBack={dialog.close} format="anthropic" />)
                   }}
                 >
                   {language.t("common.connect")}
