@@ -1,14 +1,16 @@
 import { ButtonV2 } from "@trapgaint-ai/ui/v2/button-v2"
 import { Tag } from "@trapgaint-ai/ui/v2/badge-v2"
+import { TextInputV2 } from "@trapgaint-ai/ui/v2/text-input-v2"
 import { useDialog } from "@trapgaint-ai/ui/context/dialog"
 import { ProviderIcon, inferProviderIcon } from "@trapgaint-ai/ui/provider-icon"
+import { Icon } from "@trapgaint-ai/ui/icon"
 import { showToast } from "@/utils/toast"
 import { popularProviders, useProviders } from "@/hooks/use-providers"
-import { createMemo, createSignal, type Accessor, type Component, For, Show } from "solid-js"
+import { createMemo, createSignal, type Accessor, type Component, For, Show, Switch, Match } from "solid-js"
 import { useLanguage } from "@/context/language"
 import { useServerProtocol, useServerSDK } from "@/context/server-sdk"
 import { useServerSync } from "@/context/server-sync"
-import { DialogConnectProvider, useProviderConnectController } from "../dialog-connect-provider"
+import { ProviderConnection, CUSTOM_ID } from "../dialog-connect-provider"
 import { CustomProviderForm } from "../dialog-custom-provider"
 import { SettingsListV2 } from "./parts/list"
 import "./settings-v2.css"
@@ -37,13 +39,20 @@ export const SettingsProvidersV2: Component<{
   const protocol = useServerProtocol()
   const serverSync = useServerSync()
   const providers = useProviders(props.directory)
-  const providerConnect = useProviderConnectController({ onBack: props.onBack })
 
   const [editingCustom, setEditingCustom] = createSignal<string | boolean>(false)
+  const [connectingProvider, setConnectingProvider] = createSignal<string | undefined>(undefined)
+  const [showMore, setShowMore] = createSignal(false)
+  const [searchQuery, setSearchQuery] = createSignal("")
+  const backHandler = { current: undefined as (() => void) | undefined }
 
   const connect = (provider?: string) => {
-    providerConnect.select(provider)
-    void dialog.show(() => <DialogConnectProvider directory={props.directory} controller={providerConnect} />)
+    if (provider) {
+      backHandler.current = undefined
+      setConnectingProvider(provider)
+      return
+    }
+    setShowMore(true)
   }
 
   const connected = createMemo(() => {
@@ -59,6 +68,21 @@ export const SettingsProvidersV2: Component<{
       .slice()
     items.sort((a, b) => popularProviders.indexOf(a.id) - popularProviders.indexOf(b.id))
     return items
+  })
+
+  const other = createMemo(() => {
+    const connectedIDs = new Set(connected().map((p) => p.id))
+    const popularIDs = new Set(popular().map((p) => p.id))
+    const items = Array.from(providers.all().values())
+      .filter((p) => !connectedIDs.has(p.id) && !popularIDs.has(p.id) && p.id !== CUSTOM_ID)
+    items.sort((a, b) => a.name.localeCompare(b.name))
+    return items
+  })
+
+  const filteredOther = createMemo(() => {
+    const query = searchQuery().trim().toLowerCase()
+    if (!query) return other()
+    return other().filter((item) => `${item.id} ${item.name}`.toLowerCase().includes(query))
   })
 
   const source = (item: ProviderItem): ProviderSource | undefined => {
@@ -145,7 +169,7 @@ export const SettingsProvidersV2: Component<{
     <>
       <div class="settings-v2-tab-header">
         <Show
-          when={editingCustom()}
+          when={editingCustom() || connectingProvider()}
           fallback={<h2 class="settings-v2-tab-title">{language.t("settings.providers.title")}</h2>}
         >
           <div class="flex items-center gap-2">
@@ -153,23 +177,52 @@ export const SettingsProvidersV2: Component<{
               size="normal"
               variant="ghost-muted"
               icon="arrow-left"
-              onClick={() => setEditingCustom(false)}
+              onClick={() => {
+                if (backHandler.current) {
+                  backHandler.current()
+                } else {
+                  setEditingCustom(false)
+                  setConnectingProvider(undefined)
+                }
+              }}
             />
             <h2 class="settings-v2-tab-title">
-              {editingCustom() === true ? language.t("provider.custom.title") : language.t("common.edit")}
+              <Switch>
+                <Match when={editingCustom() === true}>{language.t("provider.custom.title")}</Match>
+                <Match when={typeof editingCustom() === "string"}>{language.t("common.edit")}</Match>
+                <Match when={connectingProvider()}>
+                  {(id) => {
+                    const p = providers.all().get(id()) ?? serverSync().data.provider.all.get(id())
+                    return language.t("provider.connect.title", { provider: p?.name ?? id() })
+                  }}
+                </Match>
+              </Switch>
             </h2>
           </div>
         </Show>
       </div>
 
       <div class="settings-v2-tab-body settings-v2-providers">
-        <Show when={!editingCustom()} fallback={
-          <CustomProviderForm
-            providerID={typeof editingCustom() === "string" ? (editingCustom() as string) : undefined}
-            onSuccess={() => setEditingCustom(false)}
-          />
-        }>
-          <>
+        <Switch>
+          <Match when={editingCustom()}>
+            <CustomProviderForm
+              providerID={typeof editingCustom() === "string" ? (editingCustom() as string) : undefined}
+              onSuccess={() => setEditingCustom(false)}
+            />
+          </Match>
+          <Match when={connectingProvider()}>
+            {(providerID) => (
+              <ProviderConnection
+                provider={providerID()}
+                directory={props.directory}
+                hideHeader
+                onBack={() => setConnectingProvider(undefined)}
+                setBack={(handler) => (backHandler.current = handler)}
+                onComplete={() => setConnectingProvider(undefined)}
+              />
+            )}
+          </Match>
+          <Match when={true}>
             <div class="settings-v2-section" data-component="connected-providers-section">
               <h3 class="settings-v2-section-title">{language.t("settings.providers.section.connected")}</h3>
               <SettingsListV2>
@@ -290,12 +343,74 @@ export const SettingsProvidersV2: Component<{
                 </Show>
               </SettingsListV2>
 
-              <button type="button" class="settings-v2-providers-view-all" onClick={() => connect()}>
-                {language.t("dialog.provider.viewAll")}
-              </button>
+              <Show when={!showMore() && other().length > 0}>
+                <button type="button" class="settings-v2-providers-view-all" onClick={() => connect()}>
+                  {language.t("dialog.provider.viewAll")}
+                </button>
+              </Show>
             </div>
-          </>
-        </Show>
+
+            <Show when={showMore() && other().length > 0}>
+              <div class="settings-v2-section">
+                <div class="flex items-center justify-between pb-2">
+                  <h3 class="settings-v2-section-title">{language.t("dialog.provider.group.other")}</h3>
+                  <button
+                    type="button"
+                    class="text-xs font-[530] text-v2-text-text-muted hover:text-v2-text-text-base cursor-pointer"
+                    onClick={() => {
+                      setShowMore(false)
+                      setSearchQuery("")
+                    }}
+                  >
+                    {language.t("ui.common.showLess") ?? "Show less"}
+                  </button>
+                </div>
+
+                <div class="mb-3">
+                  <TextInputV2
+                    type="search"
+                    class="!w-full"
+                    leadingIcon={<Icon name="magnifying-glass" size="small" />}
+                    placeholder={language.t("dialog.provider.search.placeholder")}
+                    value={searchQuery()}
+                    onInput={(e) => setSearchQuery(e.currentTarget.value)}
+                  />
+                </div>
+
+                <SettingsListV2>
+                  <For each={filteredOther()}>
+                    {(item) => (
+                      <div class="settings-v2-provider-row">
+                        <div class="settings-v2-provider-lead">
+                          <ProviderIcon
+                            id={item.id}
+                            width={PROVIDER_ICON_SIZE}
+                            height={PROVIDER_ICON_SIZE}
+                            class="settings-v2-provider-icon shrink-0"
+                          />
+                          <div class="settings-v2-provider-copy">
+                            <div class="settings-v2-provider-main">
+                              <span class="settings-v2-provider-name">{item.name}</span>
+                            </div>
+                            <Show when={note(item.id)}>
+                              {(key) => <p class="settings-v2-provider-description">{language.t(key())}</p>}
+                            </Show>
+                          </div>
+                        </div>
+                        <ButtonV2 size="normal" variant="neutral" icon="plus" onClick={() => connect(item.id)}>
+                          {language.t("common.connect")}
+                        </ButtonV2>
+                      </div>
+                    )}
+                  </For>
+                  <Show when={filteredOther().length === 0}>
+                    <div class="settings-v2-provider-empty">{language.t("dialog.provider.empty")}</div>
+                  </Show>
+                </SettingsListV2>
+              </div>
+            </Show>
+          </Match>
+        </Switch>
       </div>
     </>
   )

@@ -38,7 +38,7 @@ import { popularProviders, useProviders } from "@/hooks/use-providers"
 import { CustomProviderForm } from "./dialog-custom-provider"
 import { decode64 } from "@/utils/base64"
 
-const CUSTOM_ID = "_custom"
+export const CUSTOM_ID = "_custom"
 type ConnectMethod = Extract<IntegrationMethod, { type: "key" | "oauth" }>
 
 export function useProviderConnectController(options: { onBack?: () => void } = {}) {
@@ -296,7 +296,7 @@ function ProviderPickerV2(props: {
         />
       </div>
       <div class="relative min-h-0 flex-1">
-        <div class="flex size-full min-h-0 flex-col gap-4 overflow-y-auto pb-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div class="flex size-full min-h-0 flex-col gap-4 overflow-y-auto pb-12 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <For
             each={[
               { title: language.t("dialog.provider.group.popular"), items: popular },
@@ -353,11 +353,13 @@ function ProviderPickerV2(props: {
   )
 }
 
-function ProviderConnection(props: {
+export function ProviderConnection(props: {
   provider: string
   directory?: Accessor<string | undefined>
   onBack: () => void
-  setBack: (handler: () => void) => void
+  setBack?: (handler: () => void) => void
+  onComplete?: () => void
+  hideHeader?: boolean
 }) {
   const dialog = useDialog()
   const serverSync = useServerSync()
@@ -690,7 +692,11 @@ function ProviderConnection(props: {
     await serverSync()
       .refreshProviders()
       .catch(() => undefined)
-    dialog.close()
+    if (props.onComplete) {
+      props.onComplete()
+    } else {
+      dialog.close()
+    }
     showToast({
       variant: "success",
       icon: "circle-check",
@@ -707,7 +713,7 @@ function ProviderConnection(props: {
     props.onBack()
   }
 
-  props.setBack(goBack)
+  props.setBack?.(goBack)
 
   function MethodSelection() {
     if (newLayout())
@@ -1049,26 +1055,28 @@ function ProviderConnection(props: {
 
   return (
     <div class={newLayout() ? "flex min-h-0 flex-1 flex-col" : "flex flex-col gap-6 px-2.5 pb-3"}>
-      <div class={newLayout() ? "flex h-10 shrink-0 items-start gap-2 px-3" : "flex items-center gap-4 px-2.5"}>
-        <ProviderIcon
-          id={props.provider}
-          class={newLayout() ? "mt-0.5 size-4 shrink-0 text-v2-icon-icon-base" : "size-5 shrink-0 icon-strong-base"}
-        />
-        <div
-          class={
-            newLayout()
-              ? "text-[15px] font-[530] leading-5 tracking-[-0.13px] text-v2-text-text-base"
-              : "text-16-medium text-text-strong"
-          }
-        >
-          <Switch>
-            <Match when={props.provider === "anthropic" && method()?.label?.toLowerCase().includes("max")}>
-              {language.t("provider.connect.title.anthropicProMax")}
-            </Match>
-            <Match when={true}>{language.t("provider.connect.title", { provider: provider().name })}</Match>
-          </Switch>
+      <Show when={!props.hideHeader}>
+        <div class={newLayout() ? "flex h-10 shrink-0 items-start gap-2 px-3" : "flex items-center gap-4 px-2.5"}>
+          <ProviderIcon
+            id={props.provider}
+            class={newLayout() ? "mt-0.5 size-4 shrink-0 text-v2-icon-icon-base" : "size-5 shrink-0 icon-strong-base"}
+          />
+          <div
+            class={
+              newLayout()
+                ? "text-[15px] font-[530] leading-5 tracking-[-0.13px] text-v2-text-text-base"
+                : "text-16-medium text-text-strong"
+            }
+          >
+            <Switch>
+              <Match when={props.provider === "anthropic" && method()?.label?.toLowerCase().includes("max")}>
+                {language.t("provider.connect.title.anthropicProMax")}
+              </Match>
+              <Match when={true}>{language.t("provider.connect.title", { provider: provider().name })}</Match>
+            </Switch>
+          </div>
         </div>
-      </div>
+      </Show>
       <div class={newLayout() ? "flex min-h-0 flex-1 flex-col" : "flex flex-col gap-6 px-2.5 pb-10"}>
         <div
           onKeyDown={handleKey}

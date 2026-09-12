@@ -1106,6 +1106,13 @@ export default function LegacyLayout(props: ParentProps) {
 
   function connectProvider() {
     const run = ++dialogRun
+    if (settings.general.newLayoutDesigns()) {
+      void import("@/components/settings-v2").then((x) => {
+        if (dialogDead || dialogRun !== run) return
+        dialog.show(() => <x.DialogSettings defaultValue="providers" />)
+      })
+      return
+    }
     void import("@/components/dialog-connect-provider").then((x) => {
       if (dialogDead || dialogRun !== run) return
       void dialog.show(() => <x.DialogConnectProvider />)
