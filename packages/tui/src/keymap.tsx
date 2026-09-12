@@ -12,6 +12,7 @@ import {
   formatCommandBindings as formatCommandBindingsExtra,
   formatKeySequence as formatKeySequenceExtra,
 } from "@opentui/keymap/extras"
+import { createDefaultOpenTuiKeymap } from "@opentui/keymap/opentui"
 import { KeymapProvider, useKeymap, useKeymapSelector, useBindings } from "@opentui/keymap/solid"
 import { createMemo, type Accessor } from "solid-js"
 import { useTuiConfig } from "./config"
@@ -29,6 +30,11 @@ export const useTrapgaintKeymap = useKeymap
 export { useBindings, useKeymapSelector }
 
 export type OpenTuiKeymap = ReturnType<typeof useKeymap>
+
+export function createTrapgaintKeymap(renderer: CliRenderer): OpenTuiKeymap {
+  return createDefaultOpenTuiKeymap(renderer)
+}
+
 type TrapgaintModeStack = ReturnType<typeof createTrapgaintModeStack>
 type CommandSlashEntry = {
   display: string

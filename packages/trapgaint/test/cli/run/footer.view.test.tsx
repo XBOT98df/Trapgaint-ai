@@ -3,7 +3,7 @@ import { expect, test } from "bun:test"
 import { BoxRenderable, RGBA, type RootRenderable } from "@opentui/core"
 import { testRender, useRenderer } from "@opentui/solid"
 import { createSignal } from "solid-js"
-import { createDefaultOpenTuiKeymap } from "@opentui/keymap/opentui"
+import { createTrapgaintKeymap } from "@trapgaint-ai/tui/keymap"
 import type { QuestionRequest } from "@trapgaint-ai/sdk/v2"
 import { TrapgaintKeymapProvider, registerTrapgaintKeymap } from "@trapgaint-ai/tui/keymap"
 import {
@@ -178,7 +178,7 @@ async function renderFooter(
 
   function Harness() {
     const renderer = useRenderer()
-    const keymap = createDefaultOpenTuiKeymap(renderer)
+    const keymap = createTrapgaintKeymap(renderer)
     offKeymap = registerTrapgaintKeymap(keymap, renderer, config)
 
     return (
@@ -961,7 +961,7 @@ test("direct footer shows editable prompts and additional queued work while runn
   let offKeymap: (() => void) | undefined
   function Harness() {
     const renderer = useRenderer()
-    const keymap = createDefaultOpenTuiKeymap(renderer)
+    const keymap = createTrapgaintKeymap(renderer)
     offKeymap = registerTrapgaintKeymap(keymap, renderer, tuiConfig)
 
     return (
@@ -1231,7 +1231,7 @@ test.skip("direct custom answer submits through keymap return binding", async ()
 
   function Harness() {
     const renderer = useRenderer()
-    const keymap = createDefaultOpenTuiKeymap(renderer)
+    const keymap = createTrapgaintKeymap(renderer)
     off = registerTrapgaintKeymap(keymap, renderer, tuiConfig)
 
     return (
@@ -1281,7 +1281,7 @@ test("direct permission rejection submits through keymap return binding", async 
 
   function Harness() {
     const renderer = useRenderer()
-    const keymap = createDefaultOpenTuiKeymap(renderer)
+    const keymap = createTrapgaintKeymap(renderer)
     off = registerTrapgaintKeymap(keymap, renderer, tuiConfig)
 
     return (
