@@ -1,9 +1,7 @@
 import { ButtonV2 } from "@trapgaint-ai/ui/v2/button-v2"
 import { Tag } from "@trapgaint-ai/ui/v2/badge-v2"
-import { TextInputV2 } from "@trapgaint-ai/ui/v2/text-input-v2"
 import { useDialog } from "@trapgaint-ai/ui/context/dialog"
 import { ProviderIcon, inferProviderIcon } from "@trapgaint-ai/ui/provider-icon"
-import { Icon } from "@trapgaint-ai/ui/icon"
 import { showToast } from "@/utils/toast"
 import { popularProviders, useProviders } from "@/hooks/use-providers"
 import { createMemo, createSignal, type Accessor, type Component, For, Show, Switch, Match } from "solid-js"
@@ -43,7 +41,6 @@ export const SettingsProvidersV2: Component<{
   const [editingCustom, setEditingCustom] = createSignal<string | boolean>(false)
   const [connectingProvider, setConnectingProvider] = createSignal<string | undefined>(undefined)
   const [showMore, setShowMore] = createSignal(false)
-  const [searchQuery, setSearchQuery] = createSignal("")
   const backHandler = { current: undefined as (() => void) | undefined }
 
   const connect = (provider?: string) => {
@@ -77,12 +74,6 @@ export const SettingsProvidersV2: Component<{
       .filter((p) => !connectedIDs.has(p.id) && !popularIDs.has(p.id) && p.id !== CUSTOM_ID)
     items.sort((a, b) => a.name.localeCompare(b.name))
     return items
-  })
-
-  const filteredOther = createMemo(() => {
-    const query = searchQuery().trim().toLowerCase()
-    if (!query) return other()
-    return other().filter((item) => `${item.id} ${item.name}`.toLowerCase().includes(query))
   })
 
   const source = (item: ProviderItem): ProviderSource | undefined => {
@@ -357,28 +348,14 @@ export const SettingsProvidersV2: Component<{
                   <button
                     type="button"
                     class="text-xs font-[530] text-v2-text-text-muted hover:text-v2-text-text-base cursor-pointer"
-                    onClick={() => {
-                      setShowMore(false)
-                      setSearchQuery("")
-                    }}
+                    onClick={() => setShowMore(false)}
                   >
                     {language.t("ui.common.showLess") ?? "Show less"}
                   </button>
                 </div>
 
-                <div class="mb-3">
-                  <TextInputV2
-                    type="search"
-                    class="!w-full"
-                    leadingIcon={<Icon name="magnifying-glass" size="small" />}
-                    placeholder={language.t("dialog.provider.search.placeholder")}
-                    value={searchQuery()}
-                    onInput={(e) => setSearchQuery(e.currentTarget.value)}
-                  />
-                </div>
-
                 <SettingsListV2>
-                  <For each={filteredOther()}>
+                  <For each={other()}>
                     {(item) => (
                       <div class="settings-v2-provider-row">
                         <div class="settings-v2-provider-lead">
@@ -403,9 +380,6 @@ export const SettingsProvidersV2: Component<{
                       </div>
                     )}
                   </For>
-                  <Show when={filteredOther().length === 0}>
-                    <div class="settings-v2-provider-empty">{language.t("dialog.provider.empty")}</div>
-                  </Show>
                 </SettingsListV2>
               </div>
             </Show>
