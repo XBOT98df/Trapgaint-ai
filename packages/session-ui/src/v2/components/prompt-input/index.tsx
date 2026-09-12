@@ -112,7 +112,7 @@ export function PromptInputV2(props: PromptInputV2Props) {
       <form
         data-component="prompt-input-v2"
         data-dock-border-underlay={props.borderUnderlay ? "v2" : undefined}
-        class="group/prompt-input relative min-h-[96px] w-full overflow-clip bg-v2-background-bg-layer-01 border border-v2-border-border-base"
+        class="group/prompt-input relative min-h-[96px] w-full overflow-clip bg-transparent border border-v2-border-border-base"
         classList={{
           "rounded-[10px]": !props.borderUnderlay,
           "rounded-t-[10px] rounded-b-none": props.borderUnderlay,

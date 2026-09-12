@@ -2,6 +2,7 @@ import { Component, createMemo, createSignal, Show, startTransition } from "soli
 import { createMediaQuery } from "@solid-primitives/media"
 import { Dialog, DialogHeader } from "@trapgaint-ai/ui/v2/dialog-v2"
 import { TabsV2 } from "@trapgaint-ai/ui/v2/tabs-v2"
+import { ButtonV2 } from "@trapgaint-ai/ui/v2/button-v2"
 import { Icon } from "@trapgaint-ai/ui/icon"
 import { useLanguage } from "@/context/language"
 import { usePlatform } from "@/context/platform"
@@ -66,6 +67,18 @@ export const DialogSettings: Component<{
             <div class="settings-v2-nav">
               <div class="settings-v2-nav-sections">
                 <div class="settings-v2-nav-section pt-8">
+                  <Show when={!compact()}>
+                    <div class="mb-3 px-1">
+                      <ButtonV2
+                        size="normal"
+                        variant="ghost-muted"
+                        icon="arrow-left"
+                        onClick={() => dialog.close()}
+                      >
+                        {language.t("common.back")}
+                      </ButtonV2>
+                    </div>
+                  </Show>
                   <div class="settings-v2-nav-items">
                     <TabsV2.Trigger value="providers">
                       <Icon name="providers" />

@@ -248,12 +248,17 @@
 [data-component="dialog-v2"][data-variant="settings"] {
   align-items: stretch;
   justify-content: stretch;
+  padding: 0 !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
   
   [data-slot="dialog-container"] {
     width: 100vw !important;
     height: 100vh !important;
-    max-width: 100vw;
-    max-height: 100vh;
+    max-width: 100vw !important;
+    max-height: 100vh !important;
+    border-radius: 0 !important;
+    border: none !important;
     animation: dialog-v2-settings-hide 150ms ease-in forwards;
   }
   
@@ -269,10 +274,14 @@
   }
 }
 
-/* Hide the overlay backdrop when v2 settings is open */
+/* Hide the overlay backdrop and sidebar when v2 settings is open */
 body:has([data-component="dialog-v2"][data-variant="settings"]) [data-component="dialog-overlay"] {
   background-color: transparent !important;
   pointer-events: none !important;
+}
+
+body:has([data-component="dialog-v2"][data-variant="settings"]) [data-component="sidebar"] {
+  display: none !important;
 }
 
 @keyframes dialog-v2-settings-show {

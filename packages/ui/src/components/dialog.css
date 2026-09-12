@@ -237,3 +237,14 @@ body:has(.settings-dialog) [data-component="dialog-overlay"] {
     transform: scale(0.98);
   }
 }
+
+[data-component="dialog"][data-variant="settings"],
+[data-component="dialog"]:has(.settings-dialog) {
+  padding: 0 !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+body:has([data-component="dialog"]:has(.settings-dialog)) [data-component="sidebar"] {
+  display: none !important;
+}
