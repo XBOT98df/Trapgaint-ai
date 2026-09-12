@@ -37,6 +37,12 @@ const channel = (() => {
 })()
 
 const unsigned = process.env.TRAPGAINT_UNSIGNED === "true"
+const publisher = (channel: "beta" | "latest") => ({
+  provider: "github" as const,
+  owner: "XBOT98df",
+  repo: "Trapgaint-updates",
+  channel,
+})
 
 const APP_IDS = {
   dev: "ai.trapgaint.desktop.dev",
@@ -58,7 +64,7 @@ const getBase = (appId: string): Configuration => ({
   extraMetadata: {
     desktopName: `${appId}.desktop`,
   },
-  files: ["out/**/*", "resources/**/*"],
+  files: ["out/**/*", "resources/**/*", "!**/*.map", "!**/*.ts", "!**/*.tsx"],
   extraResources: [
     {
       from: "native/",
@@ -132,7 +138,7 @@ function getConfig() {
         appId,
         productName: "TrapGaint Beta",
         protocols: { name: "TrapGaint Beta", schemes: ["trapgaint"] },
-        publish: { provider: "github", owner: "trapgaint-ai", repo: "trapgaint-beta", channel: "latest" },
+        publish: publisher("beta"),
         deb: { fpm: [metainfoFpm(appId)] },
         rpm: { packageName: "trapgaint-beta", fpm: [metainfoFpm(appId)] },
       }
@@ -143,7 +149,7 @@ function getConfig() {
         appId,
         productName: "TrapGaint",
         protocols: { name: "TrapGaint", schemes: ["trapgaint"] },
-        publish: { provider: "github", owner: "trapgaint-ai", repo: "trapgaint", channel: "latest" },
+        publish: publisher("latest"),
         deb: { fpm: [metainfoFpm(appId), legacyDesktopEntryFpm] },
         rpm: { packageName: "trapgaint", fpm: [metainfoFpm(appId), legacyDesktopEntryFpm] },
       }
