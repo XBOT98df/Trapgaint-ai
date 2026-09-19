@@ -13,6 +13,7 @@ type DayData = {
   count: number
   level: 0 | 1 | 2 | 3 | 4
   isFuture: boolean
+  isToday: boolean
   isTopActive: boolean
   isBottomActive: boolean
   isLeftActive: boolean
@@ -55,6 +56,7 @@ export function CodingActivityGraph() {
 
     const today = new Date()
     today.setHours(23, 59, 59, 999)
+    const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`
 
     // End on the Saturday of the current week
     const end = new Date(today)
@@ -110,6 +112,7 @@ export function CodingActivityGraph() {
           count,
           level,
           isFuture,
+          isToday: key === todayKey,
           isTopActive: false,
           isBottomActive: false,
           isLeftActive: false,
@@ -229,13 +232,19 @@ export function CodingActivityGraph() {
                           d="M17,22H7c-0.556,0-1.066-0.307-1.326-0.798l-4.5-8.5c-0.232-0.439-0.232-0.964,0-1.403l4.5-8.5C5.934,2.307,6.444,2,7,2h10c0.556,0,1.066,0.307,1.326,0.798l4.5,8.5c0.232,0.439,0.232,0.964,0,1.403l-4.5,8.5C18.066,21.693,17.556,22,17,22z"
                           classList={{
                             "fill-transparent stroke-v2-border-border-muted/20": day.isFuture,
-                            "fill-transparent stroke-v2-border-border-muted/50 group-hover:stroke-v2-border-border-strong": !day.isFuture && day.level === 0,
-                            "fill-[#FE7BBF] stroke-transparent": day.level === 1,
-                            "fill-[#EC2B7A] stroke-transparent": day.level === 2,
-                            "fill-[#A8D419] stroke-transparent": day.level === 3,
-                            "fill-[#CEFF32] stroke-transparent": day.level === 4,
+                            // The active (today) empty hex wears a darker, always-on
+                            // outline so it stands out against the faint grid.
+                            "fill-transparent stroke-v2-text-text-muted": !day.isFuture && day.level === 0 && day.isToday,
+                            "fill-transparent stroke-v2-border-border-muted/50 group-hover:stroke-v2-border-border-strong": !day.isFuture && day.level === 0 && !day.isToday,
+                            // A filled today hex keeps its colour but gains the same outline ring.
+                            "fill-[#FE7BBF]": day.level === 1,
+                            "fill-[#EC2B7A]": day.level === 2,
+                            "fill-[#A8D419]": day.level === 3,
+                            "fill-[#CEFF32]": day.level === 4,
+                            "stroke-transparent": day.level > 0 && !day.isToday,
+                            "stroke-v2-text-text-muted": day.level > 0 && day.isToday,
                           }}
-                          stroke-width="1"
+                          stroke-width={day.isToday ? "1.5" : "1"}
                           vector-effect="non-scaling-stroke"
                         />
                         {/* Glass sheen overlay, only on filled hexes */}
