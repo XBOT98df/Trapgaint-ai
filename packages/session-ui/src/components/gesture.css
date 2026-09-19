@@ -1,0 +1,253 @@
+/* Hand gestures inside a response.
+
+   The vocabulary and the guard live in `@trapgaint-ai/ui/context/gestures`; the markdown
+   parser turns `:thumbs-up:` into an empty span and this file gives that span its picture.
+   Background rather than <img> or inline <svg> on purpose: the rendered HTML goes through
+   DOMPurify, which strips a data: URI off a src and drops the gradients out of an inline
+   svg, and neither can touch a stylesheet.
+
+   The icon is sized in em so it rides whatever text it sits in — prose, a list item, a
+   heading — and the negative baseline shift sets it on the line rather than above it. */
+
+[data-gesture] {
+  display: inline-block;
+  width: 1.25em;
+  height: 1.25em;
+  vertical-align: -0.28em;
+  margin-inline: 0.06em;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  /* Nothing inside the span, so a selection or a copy of the line skips it silently. */
+  user-select: none;
+}
+
+[data-color-scheme="light"] [data-gesture],
+:root[data-color-scheme="light"] [data-gesture],
+[data-theme="light"] [data-gesture] {
+  filter: invert(0.85) brightness(0.2);
+}
+
+/* ── the set ──
+   One rule per file in `../assets/gestures`, keyed by the same name the shortcode uses.
+   `gesture.test.ts` fails if a file, a rule or a registry entry goes missing. */
+
+[data-gesture="call-me"] {
+  background-image: url("../assets/gestures/call-me.svg");
+}
+
+[data-gesture="charity"] {
+  background-image: url("../assets/gestures/charity.svg");
+}
+
+[data-gesture="charity-alt"] {
+  background-image: url("../assets/gestures/charity-alt.svg");
+}
+
+[data-gesture="clenched-fist"] {
+  background-image: url("../assets/gestures/clenched-fist.svg");
+}
+
+[data-gesture="do-not-touch"] {
+  background-image: url("../assets/gestures/do-not-touch.svg");
+}
+
+[data-gesture="easy"] {
+  background-image: url("../assets/gestures/easy.svg");
+}
+
+[data-gesture="finger-up"] {
+  background-image: url("../assets/gestures/finger-up.svg");
+}
+
+[data-gesture="fingerprint"] {
+  background-image: url("../assets/gestures/fingerprint.svg");
+}
+
+[data-gesture="fingers-crossed"] {
+  background-image: url("../assets/gestures/fingers-crossed.svg");
+}
+
+[data-gesture="fist"] {
+  background-image: url("../assets/gestures/fist.svg");
+}
+
+[data-gesture="foam-fingers"] {
+  background-image: url("../assets/gestures/foam-fingers.svg");
+}
+
+[data-gesture="four-fingers"] {
+  background-image: url("../assets/gestures/four-fingers.svg");
+}
+
+[data-gesture="grab"] {
+  background-image: url("../assets/gestures/grab.svg");
+}
+
+[data-gesture="hand"] {
+  background-image: url("../assets/gestures/hand.svg");
+}
+
+[data-gesture="hand-down"] {
+  background-image: url("../assets/gestures/hand-down.svg");
+}
+
+[data-gesture="hand-drag"] {
+  background-image: url("../assets/gestures/hand-drag.svg");
+}
+
+[data-gesture="hand-left"] {
+  background-image: url("../assets/gestures/hand-left.svg");
+}
+
+[data-gesture="hand-right"] {
+  background-image: url("../assets/gestures/hand-right.svg");
+}
+
+[data-gesture="hand-side-view"] {
+  background-image: url("../assets/gestures/hand-side-view.svg");
+}
+
+[data-gesture="hand-up"] {
+  background-image: url("../assets/gestures/hand-up.svg");
+}
+
+[data-gesture="hand-with-smartphone"] {
+  background-image: url("../assets/gestures/hand-with-smartphone.svg");
+}
+
+[data-gesture="handshake"] {
+  background-image: url("../assets/gestures/handshake.svg");
+}
+
+[data-gesture="handshake-heart"] {
+  background-image: url("../assets/gestures/handshake-heart.svg");
+}
+
+[data-gesture="hang-10"] {
+  background-image: url("../assets/gestures/hang-10.svg");
+}
+
+[data-gesture="helping-hand"] {
+  background-image: url("../assets/gestures/helping-hand.svg");
+}
+
+[data-gesture="helpline"] {
+  background-image: url("../assets/gestures/helpline.svg");
+}
+
+[data-gesture="high-five"] {
+  background-image: url("../assets/gestures/high-five.svg");
+}
+
+[data-gesture="like"] {
+  background-image: url("../assets/gestures/like.svg");
+}
+
+[data-gesture="lizard"] {
+  background-image: url("../assets/gestures/lizard.svg");
+}
+
+[data-gesture="ok-hand"] {
+  background-image: url("../assets/gestures/ok-hand.svg");
+}
+
+[data-gesture="one-finger"] {
+  background-image: url("../assets/gestures/one-finger.svg");
+}
+
+[data-gesture="palm-up-hand"] {
+  background-image: url("../assets/gestures/palm-up-hand.svg");
+}
+
+[data-gesture="peace"] {
+  background-image: url("../assets/gestures/peace.svg");
+}
+
+[data-gesture="pray"] {
+  background-image: url("../assets/gestures/pray.svg");
+}
+
+[data-gesture="promise"] {
+  background-image: url("../assets/gestures/promise.svg");
+}
+
+[data-gesture="punch"] {
+  background-image: url("../assets/gestures/punch.svg");
+}
+
+[data-gesture="refusing"] {
+  background-image: url("../assets/gestures/refusing.svg");
+}
+
+[data-gesture="reminder"] {
+  background-image: url("../assets/gestures/reminder.svg");
+}
+
+[data-gesture="rock"] {
+  background-image: url("../assets/gestures/rock.svg");
+}
+
+[data-gesture="scissors"] {
+  background-image: url("../assets/gestures/scissors.svg");
+}
+
+[data-gesture="scout"] {
+  background-image: url("../assets/gestures/scout.svg");
+}
+
+[data-gesture="sign-language"] {
+  background-image: url("../assets/gestures/sign-language.svg");
+}
+
+[data-gesture="sign-language-h"] {
+  background-image: url("../assets/gestures/sign-language-h.svg");
+}
+
+[data-gesture="sign-language-i"] {
+  background-image: url("../assets/gestures/sign-language-i.svg");
+}
+
+[data-gesture="so-so"] {
+  background-image: url("../assets/gestures/so-so.svg");
+}
+
+[data-gesture="spock"] {
+  background-image: url("../assets/gestures/spock.svg");
+}
+
+[data-gesture="stop-gesture"] {
+  background-image: url("../assets/gestures/stop-gesture.svg");
+}
+
+[data-gesture="take-it-easy"] {
+  background-image: url("../assets/gestures/take-it-easy.svg");
+}
+
+[data-gesture="three-fingers"] {
+  background-image: url("../assets/gestures/three-fingers.svg");
+}
+
+[data-gesture="thumbs-down"] {
+  background-image: url("../assets/gestures/thumbs-down.svg");
+}
+
+[data-gesture="thumbs-up"] {
+  background-image: url("../assets/gestures/thumbs-up.svg");
+}
+
+[data-gesture="thumbs-up-down"] {
+  background-image: url("../assets/gestures/thumbs-up-down.svg");
+}
+
+[data-gesture="two-fingers"] {
+  background-image: url("../assets/gestures/two-fingers.svg");
+}
+
+[data-gesture="two-hands"] {
+  background-image: url("../assets/gestures/two-hands.svg");
+}
+
+[data-gesture="two-hands-alt"] {
+  background-image: url("../assets/gestures/two-hands-alt.svg");
+}

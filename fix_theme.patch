@@ -1,0 +1,43 @@
+--- packages/app/src/components/settings-v2/customization.tsx
++++ packages/app/src/components/settings-v2/customization.tsx
+@@ -95,12 +95,28 @@
+                 onClick={() => theme.setColorScheme(scheme)}
+               >
+                 <span class="settings-v2-theme-preview" aria-hidden="true">
+-                  <span />
+-                  <span>
+-                    <i />
+-                    <i />
+-                    <i />
+-                  </span>
++                  <Show when={scheme === "system"}>
++                    <div class="settings-v2-theme-preview-layer" data-theme="light">
++                      <span />
++                      <span>
++                        <i />
++                        <i />
++                        <i />
++                      </span>
++                    </div>
++                    <div class="settings-v2-theme-preview-layer" data-theme="dark">
++                      <span />
++                      <span>
++                        <i />
++                        <i />
++                        <i />
++                      </span>
++                    </div>
++                  </Show>
++                  <Show when={scheme !== "system"}>
++                    <div class="settings-v2-theme-preview-layer" data-theme={scheme}>
++                      <span />
++                      <span>
++                        <i />
++                        <i />
++                        <i />
++                      </span>
++                    </div>
++                  </Show>
+                 </span>
+                 <span>{language.t(`theme.scheme.${scheme}`)}</span>
+               </button>

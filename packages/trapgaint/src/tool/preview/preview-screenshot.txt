@@ -1,0 +1,5 @@
+Screenshot the preview page. Returns a compressed JPEG.
+
+Good for layout and general appearance, and for showing the user what a change looks like. Do NOT rely on it to verify colours, font sizes, or precise spacing — JPEG compression and scaling both distort them. Use preview_inspect for exact CSS values and preview_snapshot for exact text.
+
+`scale` shrinks the image without disturbing the emulated viewport; leave it at 1 unless the page is large and you only need the gist.

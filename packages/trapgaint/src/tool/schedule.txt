@@ -1,0 +1,17 @@
+Schedules a prompt to be sent back to this session later — on a recurring cron schedule, or once at a future moment.
+
+Use it when the user asks for something to happen repeatedly ("check the build every 15 minutes", "every weekday at 9") or at a specific later time ("remind me in an hour", "run the smoke test tonight"), rather than once right now.
+
+action="create" needs `cron` and `prompt`.
+
+- `cron` is a standard 5-field expression in local time: minute hour day-of-month month day-of-week. `*/15 * * * *` is every 15 minutes, `0 9 * * 1-5` is 9am on weekdays, `30 14 5 3 *` is March 5th at 2:30pm. Names work for months and days (`0 9 * * mon`). There is no seconds field and no `@daily` shorthand.
+- `once: true` fires at the next match and then deletes the schedule. Use it for one-off reminders: pin the day and month so it cannot fire again by accident.
+- `prompt` arrives as a message in this session with no memory of this turn, so write it to stand alone: say what to do, where to look, and what "done" means.
+
+Prefer minutes that are not :00 or :30 when the user's request is approximate — "every morning around 9" is better as `57 8 * * *` than `0 9 * * *`. Use the exact time when they name one.
+
+action="list" shows this project's schedules, when each fires next, and when each last fired. action="delete" takes an id from that list.
+
+What this does not do: a schedule only fires while the app is running. Nothing re-arms it in the background, so a schedule created in an earlier run comes back to life the first time any session in the project calls this tool — `list` is enough. A fire whose moment passed more than five minutes ago is skipped rather than replayed, so a laptop that slept through the night does not wake up to twelve queued prompts. Say this plainly when the user asks for something to run overnight or daily.
+
+When a schedule fires while the session is mid-turn, the prompt is queued behind that turn instead of interrupting it.

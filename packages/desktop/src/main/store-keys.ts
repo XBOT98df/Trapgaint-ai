@@ -1,0 +1,7 @@
+export const SETTINGS_STORE = "trapgaint.settings"
+export const DEFAULT_SERVER_URL_KEY = "defaultServerUrl"
+export const OLD_LAYOUT_ELIGIBLE_KEY = "oldLayoutEligible"
+export const WSL_SERVERS_KEY = "wslServers"
+export const PINCH_ZOOM_ENABLED_KEY = "pinchZoomEnabled"
+export const COLOR_SCHEME_KEY = "colorScheme"
+export const WINDOW_IDS_KEY = "windowIds"

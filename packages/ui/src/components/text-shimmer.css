@@ -1,0 +1,195 @@
+[data-component="text-shimmer"] {
+  --text-shimmer-step: 50ms;
+  --text-shimmer-duration: 2000ms;
+  --text-shimmer-swap: 280ms;
+  --text-shimmer-index: 0;
+  --text-shimmer-angle: 90deg;
+  --text-shimmer-spread: 4ch;
+  --text-shimmer-size: 300%;
+  /* The v2 ramp is driven by [data-color-scheme] on the tree, so it follows the
+     app's own theme instead of the OS setting the legacy tokens read; the legacy
+     names stay as the fallback for trees that predate it. The shimmer span paints
+     its glyphs out of this colour alone — its own `color` is transparent under
+     background-clip, so currentColor is no help here. */
+  --text-shimmer-peak-color: var(--v2-text-text-contrast, var(--text-strong));
+  /* While the sweep is running the line itself sits back a step, so the band
+     reads as a light passing over it rather than a faint wobble in one grey. */
+  --text-shimmer-rest-color: var(--v2-text-text-faint, var(--text-weak));
+  --text-shimmer-sweep: linear-gradient(
+    var(--text-shimmer-angle),
+    transparent calc(50% - var(--text-shimmer-spread)),
+    var(--text-shimmer-peak-color) 50%,
+    transparent calc(50% + var(--text-shimmer-spread))
+  );
+
+  --text-shimmer-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --text-shimmer-motion-dur-in: 420ms;
+  --text-shimmer-motion-dur-out: 340ms;
+  --text-shimmer-motion-travel: 4px;
+  --text-shimmer-motion-blur: 1.5px;
+
+  display: inline-flex;
+  align-items: baseline;
+  vertical-align: baseline;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  transition: width var(--text-shimmer-motion-dur-in) var(--text-shimmer-motion-ease);
+}
+
+[data-component="text-shimmer"] [data-slot="text-shimmer-track"] {
+  display: inline-grid;
+  grid-template-columns: 1fr;
+  align-items: baseline;
+  position: relative;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  width: 100%;
+}
+
+[data-component="text-shimmer"] [data-slot="text-shimmer-item"] {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: baseline;
+  white-space: pre;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  will-change: transform, opacity, filter;
+  transition-property: opacity, transform, filter;
+  transition-timing-function: var(--text-shimmer-motion-ease);
+}
+
+[data-component="text-shimmer"] [data-slot="text-shimmer-item"][data-state="entering"] {
+  opacity: 1;
+  transform: translateY(0);
+  filter: blur(0);
+  transition-duration: var(--text-shimmer-motion-dur-in);
+}
+
+[data-component="text-shimmer"] [data-slot="text-shimmer-item"][data-state="leaving"] {
+  opacity: 0;
+  transform: translateY(calc(var(--text-shimmer-motion-travel) * -1));
+  filter: blur(var(--text-shimmer-motion-blur));
+  pointer-events: none;
+  transition-duration: var(--text-shimmer-motion-dur-out);
+}
+
+[data-component="text-shimmer"][data-swapping="true"] [data-slot="text-shimmer-item"][data-state="entering"] {
+  opacity: 0;
+  transform: translateY(var(--text-shimmer-motion-travel));
+  filter: blur(var(--text-shimmer-motion-blur));
+  transition-duration: 0ms !important;
+}
+
+[data-component="text-shimmer"][data-swapping="true"] [data-slot="text-shimmer-item"][data-state="leaving"] {
+  opacity: 1;
+  transform: translateY(0);
+  filter: blur(0);
+  transition-duration: 0ms !important;
+}
+
+[data-component="text-shimmer"] [data-slot="text-shimmer-char"] {
+  display: inline-grid;
+  white-space: pre;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+}
+
+[data-component="text-shimmer"] [data-slot="text-shimmer-char-base"],
+[data-component="text-shimmer"] [data-slot="text-shimmer-char-shimmer"] {
+  grid-area: 1 / 1;
+  white-space: pre;
+  transition: opacity var(--text-shimmer-swap) ease-out;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+}
+
+/* The line itself is always drawn by the base span, in whatever colour the row
+   it sits in uses. That is the whole fix: the sweep used to *replace* the text
+   with a gradient, so any letter the gradient had gone transparent under simply
+   vanished — a running tool read as half a word blinking rather than a lit one. */
+[data-component="text-shimmer"] [data-slot="text-shimmer-char-base"] {
+  color: inherit;
+  opacity: 1;
+  transition:
+    opacity var(--text-shimmer-swap) ease-out,
+    color var(--text-shimmer-swap) ease-out;
+}
+
+[data-component="text-shimmer"][data-active="true"] [data-slot="text-shimmer-char-base"] {
+  color: var(--text-shimmer-rest-color);
+}
+
+[data-component="text-shimmer"] [data-slot="text-shimmer-char-shimmer"] {
+  color: var(--text-shimmer-peak-color);
+  opacity: 0;
+  pointer-events: none;
+}
+
+[data-component="text-shimmer"][data-active="true"] [data-slot="text-shimmer-char-shimmer"] {
+  opacity: 1;
+}
+
+[data-component="text-shimmer"] [data-slot="text-shimmer-char-shimmer"][data-run="true"] {
+  animation-name: text-shimmer-sweep;
+  animation-duration: var(--text-shimmer-duration);
+  animation-iteration-count: infinite;
+  animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  animation-fill-mode: both;
+  animation-delay: calc(var(--text-shimmer-step) * var(--text-shimmer-index) * -1);
+  will-change: background-position;
+}
+
+@keyframes text-shimmer-sweep {
+  0% {
+    background-position: 100% 0;
+  }
+
+  100% {
+    background-position: 0% 0;
+  }
+}
+
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  /* One layer, and only the highlight in it: the band rides over the base span
+     and everything outside it stays transparent, letting the resting colour
+     through. */
+  [data-component="text-shimmer"] [data-slot="text-shimmer-char-shimmer"] {
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    background-image: var(--text-shimmer-sweep);
+    background-size: var(--text-shimmer-size) 100%;
+    background-position: 100% 0;
+    background-repeat: no-repeat;
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-component="text-shimmer"],
+  [data-component="text-shimmer"] [data-slot="text-shimmer-item"],
+  [data-component="text-shimmer"] [data-slot="text-shimmer-track"],
+  [data-component="text-shimmer"] [data-slot="text-shimmer-char-base"],
+  [data-component="text-shimmer"] [data-slot="text-shimmer-char-shimmer"] {
+    transition-duration: 0ms !important;
+    transform: none !important;
+    filter: none !important;
+  }
+
+  /* Nothing moves, so the highlight would sit frozen over part of the word.
+     Drop it and leave the plain line. */
+  [data-component="text-shimmer"] [data-slot="text-shimmer-char-shimmer"] {
+    animation: none !important;
+    background-image: none;
+    opacity: 0 !important;
+  }
+
+  [data-component="text-shimmer"] [data-slot="text-shimmer-char-base"] {
+    opacity: 1 !important;
+  }
+}

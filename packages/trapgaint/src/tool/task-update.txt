@@ -1,0 +1,7 @@
+Changes a task on this project's shared board — its status, its text, its owner, or how it relates to other tasks.
+
+Claim a task by setting `owner` and `status: "in_progress"`. Release it by passing an empty `owner`.
+
+Only mark a task `completed` when the work is actually done: tests passing, implementation whole, no unresolved errors. If you are blocked, leave it `in_progress` and file the blocker as its own task, then point at it with `addBlockedBy`. Dependencies are recorded on both tasks, so `addBlocks: ["4"]` also makes #4 blocked by this one. When you complete a task, the output names anything that just became startable.
+
+`status: "deleted"` removes the task for good and strips it out of every other task's dependencies. Use it for tasks filed in error or made irrelevant, not for work you abandoned — that is what leaving it pending is for.

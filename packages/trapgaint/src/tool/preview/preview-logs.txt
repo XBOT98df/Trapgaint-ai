@@ -1,0 +1,5 @@
+Read the dev server's own stdout and stderr — build errors, compile failures, request logs, and anything the server prints.
+
+Use it when the page is blank or stale: a bundler that failed to compile usually says so here and nowhere else. `level: "error"` narrows to stderr and lines that read like errors; `search` filters to lines containing a string.
+
+Returns nothing for an attached preview, since this session did not start that server.

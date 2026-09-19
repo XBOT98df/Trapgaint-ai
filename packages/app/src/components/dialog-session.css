@@ -1,0 +1,375 @@
+[data-component="directory-session-layout"] {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+}
+
+[data-component="directory-session-layout"][data-file-viewer-open="true"] {
+  grid-template-columns: minmax(0, 1fr) 376px;
+}
+
+/* A fixed second column is most of a phone: it leaves the session it opened out of about
+   fifteen pixels. Below the row's breakpoint it takes half the width instead, and no more. */
+@media (max-width: 767px) {
+  [data-component="directory-session-layout"][data-file-viewer-open="true"] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 50%);
+  }
+}
+
+[data-slot="directory-session-content"] {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Floating subagent window — identical to background tasks (session-window.css) */
+[data-component="dialog-session-panel"] {
+  position: fixed;
+  inset-block: 8px;
+  inset-inline-end: 8px;
+  inset-inline-start: auto;
+  min-height: 0;
+  width: 380px;
+  max-width: calc(100vw - 32px);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--v2-background-bg-base);
+  border: 1px solid var(--v2-border-border-base);
+  border-radius: 12px;
+  box-shadow: var(--v2-elevation-raised);
+  animation: dialog-session-slide-in 0.2s ease-out;
+  transition: width 0.15s ease, inset-inline-start 0.15s ease;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+
+/* Header */
+[data-slot="dialog-session-header"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  flex-shrink: 0;
+}
+
+[data-slot="dialog-session-header-left"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+[data-slot="dialog-session-header-actions"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+[data-slot="dialog-session-title"] {
+  margin: 0;
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+  color: var(--v2-text-text-base);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-slot="dialog-session-btn"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  background: none;
+  color: var(--v2-text-text-muted);
+  cursor: pointer;
+  border-radius: 6px;
+  flex-shrink: 0;
+  padding: 0;
+  transition: background-color 0.1s ease, color 0.1s ease;
+}
+
+[data-slot="dialog-session-btn"]:hover {
+  background: var(--v2-overlay-simple-overlay-hover);
+  color: var(--v2-text-text-base);
+}
+
+/* Scrollable body */
+[data-slot="dialog-session-body"] {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding: 10px 14px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+[data-slot="dialog-session-body"]::-webkit-scrollbar {
+  display: none;
+}
+
+/* User prompt card styling inside the subagent panel matching reference design */
+[data-component="dialog-user-prompt"] {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+[data-slot="dialog-user-prompt-card"] {
+  width: 100%;
+  background: #1e1e20;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 16px;
+  box-sizing: border-box;
+  color: var(--v2-text-text-base, #e4e4e7);
+  font-size: 13.5px;
+  line-height: 1.55;
+  position: relative;
+}
+
+[data-slot="dialog-user-prompt-content"] {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  transition: max-height 0.2s ease;
+}
+
+[data-slot="dialog-user-prompt-content"][data-overflow="true"]:not([data-expanded="true"]) {
+  max-height: 195px;
+}
+
+[data-slot="dialog-user-prompt-content"][data-expanded="true"] {
+  max-height: none;
+}
+
+[data-slot="dialog-user-prompt-fade"] {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 64px;
+  background: linear-gradient(
+    to bottom,
+    rgba(30, 30, 32, 0) 0%,
+    rgba(30, 30, 32, 0.8) 50%,
+    #1e1e20 100%
+  );
+  pointer-events: none;
+  z-index: 2;
+}
+
+[data-slot="dialog-user-prompt-footer"] {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  position: relative;
+  z-index: 3;
+}
+
+[data-slot="dialog-user-prompt-toggle"] {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: #a1a1aa;
+  cursor: pointer;
+  outline: none;
+  transition: color 0.15s ease;
+}
+
+[data-slot="dialog-user-prompt-toggle"]:hover {
+  color: #ffffff;
+  text-decoration: underline;
+}
+
+/* Markdown typography inside user prompt card */
+[data-slot="dialog-user-prompt-card"] [data-component="markdown"] {
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--v2-text-text-base, #e4e4e7);
+}
+
+[data-slot="dialog-user-prompt-card"] [data-component="markdown"] p {
+  margin-top: 0;
+  margin-bottom: 0.75em;
+  color: inherit;
+  white-space: normal;
+  word-break: break-word;
+}
+
+[data-slot="dialog-user-prompt-card"] [data-component="markdown"] p:last-child {
+  margin-bottom: 0;
+}
+
+[data-slot="dialog-user-prompt-card"] [data-component="markdown"] ol,
+[data-slot="dialog-user-prompt-card"] [data-component="markdown"] ul {
+  padding-left: 1.3em;
+  margin-top: 0.5em;
+  margin-bottom: 0.75em;
+}
+
+[data-slot="dialog-user-prompt-card"] [data-component="markdown"] li {
+  margin-bottom: 0.35em;
+  color: inherit;
+}
+
+[data-slot="dialog-user-prompt-card"] [data-component="markdown"] li::marker {
+  color: #a1a1aa;
+}
+
+/* File paths styling - cyan-blue link style matching reference */
+[data-slot="dialog-user-prompt-card"] [data-component="markdown"] a,
+[data-slot="dialog-user-prompt-card"] [data-component="markdown"] code[data-inline-code-kind="path"],
+[data-slot="dialog-user-prompt-card"] [data-component="markdown"] a.external-link {
+  color: #38bdf8 !important;
+  text-decoration: none !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  font-family: inherit !important;
+  word-break: break-all;
+}
+
+[data-slot="dialog-user-prompt-card"] [data-component="markdown"] a:hover,
+[data-slot="dialog-user-prompt-card"] [data-component="markdown"] a.external-link:hover {
+  text-decoration: underline !important;
+  color: #7dd3fc !important;
+}
+
+/* Plain inline code chips (like `id: string`) */
+[data-slot="dialog-user-prompt-card"] [data-component="markdown"] :not(pre) > code:not([data-inline-code-kind="path"]) {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 4px !important;
+  padding: 1.5px 6px !important;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace) !important;
+  font-size: 0.88em !important;
+  color: #e4e4e7 !important;
+  white-space: nowrap;
+}
+
+/* Fallback user message card styling inside the subagent panel */
+[data-component="dialog-session-panel"] [data-component="user-message"] {
+  align-items: stretch;
+  width: 100%;
+}
+
+[data-component="dialog-session-panel"] [data-slot="user-message-body"] {
+  width: 100%;
+  margin-inline-start: 0;
+}
+
+[data-component="dialog-session-panel"] [data-slot="user-message-text"] {
+  width: 100%;
+  max-width: 100%;
+  background: #1e1e20;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 16px;
+  color: var(--v2-text-text-base, #e4e4e7);
+  font-size: 13.5px;
+  line-height: 1.55;
+  box-sizing: border-box;
+}
+
+[data-component="dialog-session-panel"] [data-slot="user-message-copy-wrapper"] {
+  display: none !important;
+}
+
+/* Spinner */
+[data-slot="dialog-session-spinner"] {
+  display: flex;
+  align-items: center;
+  padding: 4px 4px;
+}
+
+.claude-spinner {
+  animation: claude-spin 1.2s linear infinite;
+  transform-origin: center;
+}
+
+@keyframes claude-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* A subagent's calls stack as bare rows, the same shape the transcript uses.
+   They used to sit in a bordered list under a "Commands N" header, with the
+   trigger forced to 40px — which left a one-line title floating off its own
+   baseline inside the box. */
+[data-component="dialog-session-tool-run"] {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+[data-component="dialog-session-tool-run"] [data-slot="collapsible-trigger"] {
+  min-height: 0;
+  height: auto;
+}
+
+/* Animations */
+@keyframes dialog-session-slide-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes dialog-session-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Empty state */
+[data-slot="dialog-session-empty"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 200px;
+  color: var(--v2-text-text-muted);
+  font-size: 13px;
+  font-weight: 440;
+}
+
+/* On a phone a 360px card pinned to both block edges is the screen, give or take a gutter, so it
+   stops at half of it — the conversation that spawned this subagent stays visible underneath, which
+   is the only thing that says which one it belongs to. Height is the axis the cap is spent on and
+   the body scrolls; width is only clamped to the viewport, since 360px is wider than the narrower
+   phones and half of one could not hold a line of a transcript. */
+@media (max-width: 767px) {
+  [data-component="dialog-session-panel"] {
+    max-width: calc(100vw - 16px);
+    max-height: calc(50dvh - 8px);
+  }
+}

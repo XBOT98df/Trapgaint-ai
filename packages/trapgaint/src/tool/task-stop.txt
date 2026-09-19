@@ -1,0 +1,9 @@
+Stops a subagent you launched, by the `task_id` the `task` tool gave you.
+
+The task is interrupted where it stands: work it has already done to the filesystem stays done, and anything it was in the middle of does not finish. Whatever it had produced is returned so the interruption is not silent.
+
+Use this when a task is no longer worth finishing — its work has been superseded, it is heading the wrong way, or you are about to do the same work yourself. Stopping a task you are simply tired of waiting for usually costs more than letting it land.
+
+A stopped task keeps its session, so `task({ task_id })` picks the work back up with everything it had already learned instead of starting over.
+
+Only tasks in this session's own subtree can be stopped.

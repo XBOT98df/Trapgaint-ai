@@ -1,0 +1,5 @@
+Lists this project's shared task board.
+
+Each row is `#id [status] subject`, with the owner and any unresolved blockers. The trailer names the tasks that are unclaimed and unblocked — those are the ones you can start on right now.
+
+Check this before filing a new task, so the board does not collect three descriptions of the same work. Filter with `status` ("open" is everything not completed) or `owner`.

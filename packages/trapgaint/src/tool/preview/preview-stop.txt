@@ -1,0 +1,5 @@
+Stop a preview: closes the browser page and terminates the dev server it started.
+
+Takes the `serverId` from preview_start. An attached preview (a configuration with a `url` and no command) only loses its page — the server it pointed at keeps running, since this session did not start it.
+
+Stop previews you are done with. They hold a dev server and a browser open until the session ends.

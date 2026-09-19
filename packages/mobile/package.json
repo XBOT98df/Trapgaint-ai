@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json.schemastore.org/package.json",
+  "name": "@trapgaint-ai/mobile",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "license": "PROPRIETARY",
+  "scripts": {
+    "typecheck": "tsgo -b",
+    "test": "bun test src scripts",
+    "prebuild": "bun ./scripts/prebuild.ts",
+    "build": "bun ./scripts/prebuild.ts && vite build",
+    "dev": "vite",
+    "runtime": "bun ./scripts/stage-runtime.ts",
+    "sync": "bun run build && cap sync android",
+    "open:android": "cap open android",
+    "android": "bun ./scripts/android.ts"
+  },
+  "dependencies": {
+    "@capacitor/android": "7.0.0",
+    "@capacitor/app": "7.0.0",
+    "@capacitor/browser": "7.0.0",
+    "@capacitor/core": "7.0.0",
+    "@capacitor/local-notifications": "7.0.0",
+    "@capacitor/preferences": "7.0.0",
+    "@capacitor/status-bar": "7.0.0",
+    "solid-js": "catalog:"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "7.0.0",
+    "@trapgaint-ai/app": "workspace:*",
+    "@trapgaint-ai/ui": "workspace:*",
+    "@solidjs/router": "0.15.4",
+    "@tsconfig/bun": "1.0.9",
+    "@types/bun": "catalog:",
+    "@types/node": "catalog:",
+    "@typescript/native-preview": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
+  }
+}

@@ -1,0 +1,76 @@
+Use this tool proactively when you're about to start a non-trivial implementation task. Getting user sign-off on your approach before writing code prevents wasted effort and ensures alignment. This tool switches you into the plan agent, where you explore the codebase and design an implementation approach for user approval.
+
+If the user explicitly mentions wanting a plan, or says "plan this", ALWAYS call this tool first.
+
+This tool asks the user whether to switch to the plan agent. It does not edit anything itself.
+
+## When to Use This Tool
+
+Prefer using this tool for implementation tasks unless they're simple. Use it when ANY of these apply:
+
+1. New feature implementation — adding meaningful new functionality.
+   - "Add a logout button" — where does it go, what happens on click?
+   - "Add form validation" — what rules, what error messages?
+
+2. Multiple valid approaches — the task can be solved several ways.
+   - "Add caching to the API" — Redis vs in-memory vs file-based.
+   - "Improve performance" — many optimization strategies possible.
+
+3. Code modifications that change existing behavior or structure.
+   - "Update the login flow" — what exactly changes?
+   - "Refactor this component" — what's the target architecture?
+
+4. Architectural decisions — choosing between patterns or technologies.
+   - "Add real-time updates" — WebSockets vs SSE vs polling.
+
+5. Multi-file changes — the task will likely touch more than 2-3 files.
+   - "Refactor the authentication system"
+   - "Add a new API endpoint with tests"
+
+6. Unclear requirements — you need to explore before understanding scope.
+   - "Make the app faster" — need to profile and find bottlenecks first.
+   - "Fix the bug in checkout" — need to investigate the root cause.
+
+7. User preferences matter — if you would otherwise use the question tool to
+   clarify the overall approach, use this tool instead so you can explore first,
+   then present options with context.
+
+## When NOT to Use This Tool
+
+Only skip planning for genuinely simple tasks:
+- Single-line or few-line fixes (typos, obvious bugs, small tweaks).
+- Adding a single function with clear requirements.
+- Tasks where the user gave specific, detailed instructions.
+- Pure research/exploration (use the task tool with an explore/read-only agent).
+- When the user explicitly wants immediate implementation ("just do it", "let's start").
+
+## What Happens After You Call This
+
+If the user approves, you switch to the plan agent and should:
+1. Thoroughly explore the codebase to understand existing patterns.
+2. Identify similar features and architectural approaches.
+3. Consider multiple approaches and their trade-offs.
+4. Use the question tool if you need to clarify the approach.
+5. Write a concrete implementation plan to the plan file.
+6. Call plan_exit when the plan is ready for approval.
+
+In the plan agent you MUST NOT edit files (except the plan file). It is a
+read-only exploration and planning phase.
+
+## Examples
+
+GOOD — call this tool:
+- "Add user authentication to the app" — session vs JWT, token storage, middleware.
+- "Optimize the database queries" — need to profile first, high impact.
+- "Implement dark mode" — theme-system decision, affects many components.
+- "Update the error handling in the API" — multi-file, approach worth approving.
+
+BAD — don't call this tool:
+- "Fix the typo in the README" — straightforward.
+- "Add a console.log to debug this function" — obvious.
+- "What files handle routing?" — research task, just answer it.
+
+## Important
+
+- This tool REQUIRES user approval — they consent before you switch agents.
+- If unsure, err on the side of planning: alignment up front beats rework.

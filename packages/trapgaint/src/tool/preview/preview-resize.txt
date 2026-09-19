@@ -1,0 +1,9 @@
+Emulate a viewport size to test responsive layout and dark mode.
+
+Presets: `mobile` (375x812), `tablet` (768x1024), or `desktop`, which clears the size emulation and returns the page to the host window's own size. A custom size needs both `width` and `height`.
+
+The emulated size is sticky: it survives reloads and navigation until you call this again with preset `desktop`. Reset it when you finish testing, or every later screenshot silently shows a phone.
+
+`colorScheme` (`light` / `dark`) emulates `prefers-color-scheme` separately — preset `desktop` does not clear it, so pass it explicitly to change it back.
+
+Any width under 768 also emulates the device, not just the box: Android user agent, 5 touch points, and mouse-to-touch translation, which means hover states stop firing. Reload the page after switching so load-time device checks run again.

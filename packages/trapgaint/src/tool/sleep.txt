@@ -1,0 +1,15 @@
+Waits for a fixed number of seconds before returning.
+
+Use it when something outside this session needs wall-clock time and there is nothing useful to do in
+the meantime: a dev server finishing its first build, a deploy settling, a file watcher rebuilding, a
+rate limit cooling off, a background job you started with another tool.
+
+Rules:
+- Poll, don't guess. Sleep in short steps and re-check the real signal (read the log, curl the port,
+  list the file) after each one. A long blind sleep is worse than three short ones with a check
+  between them.
+- Never use it to "wait for" work you could just do. If the next step is yours to take, take it.
+- Never use it as a retry loop for a failing command. Two failures mean the approach is wrong, not
+  that it needs more time.
+- It cannot be used to schedule anything. Nothing runs while it waits, and it returns as soon as the
+  time is up or the turn is cancelled.

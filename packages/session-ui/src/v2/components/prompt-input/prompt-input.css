@@ -1,0 +1,16 @@
+/* Keeps the contenteditable editor from collapsing when empty. A zero-width
+   space is injected via `content` so the caret keeps a line box to sit on.
+   This lives in CSS rather than a Tailwind arbitrary value because the `\200B`
+   escape is not representable in a TSX attribute without tripping the parser's
+   octal-escape diagnostic. */
+[data-component="prompt-input"]:empty::before {
+  content: "\200b";
+}
+
+/* The composer's own hairline, a shade dimmer than the shared dock ring. The dock
+   default paints the raised elevation whose 0.5px ring is ~16% white, which reads too
+   bright on the black theme; this overrides just the composer pill to a muted border
+   (~8%) so the outline is present but quiet. More specific than the dock rule, so it wins. */
+[data-component="prompt-input-v2"][data-dock-border-underlay="v2"] {
+  --dock-shell-visual-shadow: 0 0 0 0.5px var(--v2-border-border-muted);
+}

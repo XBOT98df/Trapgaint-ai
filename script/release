@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+if [ "$#" -ne 0 ]; then
+  printf 'Usage: script/release (bump packages/desktop/package.json before releasing)\n' >&2
+  exit 2
+fi
+
+gh workflow run release.yml --repo XBOT98df/Trapgaint-ai

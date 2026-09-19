@@ -1,0 +1,5 @@
+Click an element in the preview by CSS selector, e.g. `button.primary`, `#submit`, `[data-testid="save"]`.
+
+Dispatches real mouse events at the element's position after scrolling it into view, so components that open on `mousedown` or listen for pointer events respond the way they do for a person. Set `doubleClick` for a double click.
+
+Follow it with preview_snapshot to confirm what changed, and preview_console_logs if you expect a handler to log or throw.

@@ -1,0 +1,7 @@
+Reads one resource from a connected MCP server.
+
+- `server` is the server name as `list_mcp_resources` reports it, and `uri` is the resource URI exactly as listed.
+- To read a template, substitute its `{placeholder}` segments first; the URI you pass has to be concrete.
+- Text contents come back as text. Binary contents are reported by type and size rather than dumped, since base64 in the transcript helps nobody.
+
+Call `list_mcp_resources` first if you do not already know the URI. Guessing a URI wastes a round trip.

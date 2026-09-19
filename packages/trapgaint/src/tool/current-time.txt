@@ -1,0 +1,13 @@
+Return the current date and time, and how long this session has been running.
+
+The date in your system prompt was written when the session started. A long session outlives it: a run that began yesterday evening still claims yesterday's date, and anything you reason about relative to "now" -- log timestamps, cache ages, a deadline the user mentioned, whether a certificate has expired -- is measured from a date that has moved.
+
+Call this when the answer depends on the actual time rather than on the date you were given:
+- Reading timestamps out of logs, git history, or an API response and deciding what is recent.
+- Writing a date into a file, changelog, or commit message.
+- Working out how long something took, or how long you have been at it.
+- The user says "today", "this morning", "in an hour" and you need to resolve it.
+
+Do not call it as a preamble to unrelated work, and do not call it twice in a turn -- time barely moves between two tool calls.
+
+Pass `timezone` with an IANA name (for example `America/New_York`, `Asia/Kolkata`, `UTC`) to also get the time there. Without it you get the machine's local time and UTC, which is what you want by default.

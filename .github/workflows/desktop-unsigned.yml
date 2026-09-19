@@ -1,0 +1,77 @@
+name: Desktop Unsigned Build
+run-name: "Unsigned desktop build ${{ github.sha }}"
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-14
+            platform: --mac --arm64
+            target: mac-arm64
+            resources: packages/desktop/dist/mac-arm64/TrapGaint Dev.app/Contents/Resources
+            artifact: packages/desktop/dist/*.dmg
+          - os: windows-latest
+            platform: --win
+            target: win-x64
+            resources: packages/desktop/dist/win-unpacked/resources
+            artifact: packages/desktop/dist/*.exe
+    runs-on: ${{ matrix.os }}
+    env:
+      TRAPGAINT_CHANNEL: dev
+      TRAPGAINT_UNSIGNED: "true"
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            bun install --linker hoisted --force --backend=copyfile
+          else
+            bun install
+          fi
+
+      - name: Build renderer and package installer
+        working-directory: packages/desktop
+        shell: bash
+        run: |
+          bun run build
+          bunx electron-builder ${{ matrix.platform }} --publish never --config electron-builder.config.ts
+
+      - name: Reject source leakage across all packaged resources
+        shell: bash
+        run: python script/verify-release.py resources '${{ matrix.resources }}'
+
+      - name: Upload unsigned installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-unsigned-${{ matrix.target }}
+          path: ${{ matrix.artifact }}
+          if-no-files-found: error
+          retention-days: 14

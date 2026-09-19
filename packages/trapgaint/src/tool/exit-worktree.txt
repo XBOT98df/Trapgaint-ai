@@ -1,0 +1,8 @@
+Finishes with a worktree created by `enter_worktree`.
+
+- `action: "keep"` leaves the directory and its branch on disk. Use this when the work should survive — someone still has to merge or review it.
+- `action: "remove"` deletes the worktree directory and stops tracking it. Use this when the work is done and merged, or abandoned.
+
+A remove refuses to run when the worktree has uncommitted changes or commits that are not on the default branch, and tells you what it found. Only pass `force: true` after the user has been told what would be lost and has agreed to lose it — deleting unmerged work is not reversible.
+
+Pass the `directory` this tool reported when the worktree was created.

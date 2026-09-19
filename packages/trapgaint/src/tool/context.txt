@@ -1,0 +1,23 @@
+Reports how much of the context window this session has left before it is compacted.
+
+Use it when you are about to do something that could flood the window and you want to decide how to
+pace it: reading a very large file, pasting a long build log, fanning out to several subagents, or
+choosing between finishing inline and handing work off. It is also the honest way to answer the user
+when they ask how much room is left.
+
+What comes back:
+- the model's context window, and the usable budget (the window minus the reservation kept free for
+  the reply and for compaction)
+- tokens used by the last completed step, and what remains of the usable budget
+- percent used, and whether compaction is close or already due
+- with `breakdown: true`, an estimate of which parts of the transcript are the heaviest, so you can
+  see whether the weight is in tool output, file reads, or your own messages
+
+Notes:
+- Used tokens come from the provider's own accounting for the last completed step, so they lag by
+  whatever you have said or called since then; treat the number as the state at the start of this
+  turn, not to the token.
+- The breakdown is estimated from transcript text length, not tokenized. Use it to rank consumers,
+  not to do arithmetic against the exact totals.
+- Checking this does not change anything. If the answer is "not much room", act on it: delegate the
+  wide reading to a subagent, read narrower ranges, or say what you are dropping.

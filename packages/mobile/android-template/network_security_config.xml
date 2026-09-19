@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copy this to android/app/src/main/res/xml/network_security_config.xml after `cap add android`,
+  and point the manifest at it:
+
+    <application android:networkSecurityConfig="@xml/network_security_config" ...>
+
+  capacitor.config.ts serves the UI from http://localhost and the embedded server listens on
+  http://127.0.0.1:<port>, so cleartext has to be permitted — but only for those two names.
+  base-config keeps Android's default (cleartext forbidden) for every other destination, so a
+  compromised page still cannot downgrade a real network request.
+-->
+<network-security-config>
+  <base-config cleartextTrafficPermitted="false">
+    <trust-anchors>
+      <certificates src="system" />
+    </trust-anchors>
+  </base-config>
+  <domain-config cleartextTrafficPermitted="true">
+    <domain includeSubdomains="false">localhost</domain>
+    <domain includeSubdomains="false">127.0.0.1</domain>
+  </domain-config>
+</network-security-config>

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en" style="background-color: var(--v2-background-bg-deep, #fafafa)">
+  <head>
+    <meta charset="utf-8" />
+    <!-- interactive-widget=resizes-content keeps the prompt input above the on-screen keyboard
+         instead of letting the keyboard cover it, and viewport-fit=cover lets the shell paint
+         behind the system bars while src/styles.css pads the app back out of them. -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, interactive-widget=resizes-content, viewport-fit=cover"
+    />
+    <title>TrapGaint</title>
+    <link rel="icon" type="image/png" href="/favicon-96x96-v3.png" sizes="96x96" />
+    <link rel="icon" type="image/svg+xml" href="/Trapgaint.svg" />
+    <meta name="theme-color" content="#fafafa" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <!-- Inlined by the theme-preload plugin in packages/app/vite.js, which matches this exact
+         tag, so the first paint already has the stored theme. -->
+    <script id="oc-theme-preload-script" src="/oc-theme-preload.js"></script>
+  </head>
+  <body class="antialiased overscroll-none text-12-regular overflow-hidden bg-v2-background-bg-deep">
+    <div id="root" class="flex flex-col h-dvh bg-v2-background-bg-deep"></div>
+    <script src="/src/index.tsx" type="module"></script>
+  </body>
+</html>

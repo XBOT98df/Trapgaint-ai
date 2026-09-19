@@ -1,0 +1,9 @@
+Ask the user to widen what you are allowed to do, instead of waiting to be stopped mid-task.
+
+- Use it when you can already see that the work ahead needs something this session will stop you on: pushing a branch, writing outside the working directory, reaching the network, running a command class you have been asked about before. Asking once up front beats being interrupted three commands later.
+- Each entry is a prompt the user has to read and answer, so ask for what the task in front of you actually needs and nothing more. A long speculative list is how a request gets refused wholesale.
+- `permission` is named after the capability, not the wording of your command: "bash" for running commands, "edit" for changing files, "read" for reading them, "webfetch" for the network, or the id of any other tool. `patterns` narrows it -- "git push *" rather than all of bash, "src/**" rather than every file. Omit `patterns` only when you genuinely need the whole permission.
+- `reason` is shown to the user with the request. One concrete line ("to push the branch this PR needs") gets a yes far more often than no reason at all.
+- The result says exactly what happened to each entry: granted, declined by the user, or denied by their config. A denial in config cannot be granted from here -- stop asking and work around it.
+- A grant only outlives this call when the user chooses the always option, so a later call may still ask. That is normal; it is not a reason to call this tool again.
+- Nothing here is a substitute for doing the work. Do not call it in place of trying, do not call it twice for the same thing, and never describe a permission as granted before this tool says so.

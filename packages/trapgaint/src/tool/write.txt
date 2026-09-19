@@ -1,0 +1,10 @@
+Writes a file to the local filesystem.
+
+Usage:
+- This tool will overwrite the existing file if there is one at the provided path.
+- If this is an existing file, you MUST use the Read tool first to read the file's contents. This tool will fail if you did not read the file first.
+- ALWAYS prefer editing existing files in the codebase. NEVER write new files unless explicitly required.
+- Prefer the `Edit` tool for modifying an existing file -- it only sends the diff, so it is faster and far less error-prone than resending the whole file. Only use this tool to create a new file or to completely rewrite one.
+- IMPORTANT: If the content exceeds 150 lines, do NOT write it all at once. Write only the first 50 lines with this tool, then append the rest with `Edit` in chunks of no more than 50 lines each. When you intend to append, end the written content with a short unique placeholder line and use it as the `oldString` anchor for the next chunk; drop the placeholder on the final chunk.
+- NEVER proactively create documentation files (*.md) or README files. Only create documentation files if explicitly requested by the User.
+- Only use emojis if the user explicitly requests it. Avoid writing emojis to files unless asked.

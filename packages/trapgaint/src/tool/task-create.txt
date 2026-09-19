@@ -1,0 +1,13 @@
+Files a task on this project's shared board and returns its id.
+
+The board is not your personal todo list — `todowrite` is that, and it disappears with the session. Board tasks persist and every session working in this project sees the same set, so this is where work goes when it has to outlive the conversation or be picked up by someone else.
+
+Use it when:
+
+- A task is worth doing but not now, and forgetting it would be a real loss.
+- Work needs to be split into pieces that different sessions or subagents can claim.
+- Something you found is out of scope for what you were asked to do.
+
+Write the description so a reader with none of this conversation's context can act on it: name files, name the failure, say what "done" looks like.
+
+New tasks start `pending` with no owner. Use `task_update` to claim one, to set dependencies between tasks, or to close one out.

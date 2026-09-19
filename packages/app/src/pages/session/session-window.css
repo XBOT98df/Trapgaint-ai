@@ -1,0 +1,202 @@
+/* The frame every right-hand window wears.
+
+   It is the same chrome as the subagent panel (`dialog-session.css`): a rounded card
+   with a gutter around it, lifted off the page grey, rather than a pane welded to the
+   transcript's edge. One rail icon, one of these.
+
+   Like the subagent panel it measures its 8px gutter from the app frame, not from
+   below the titlebar, so it stands a head taller than the row it lives in and rises
+   into the band. `main` carries `contain: strict`, which makes it the containing block
+   for these fixed insets, so `inset-inline-end: 8px` is 8px from the app's right edge
+   and the sidebar never enters the arithmetic. The left edge is the one thing the flow
+   can't supply: it comes from the width the chat panel reserved.
+
+   Rising into that band costs one thing: the window's OS drag region is worked out from
+   the geometry of whatever asked to be draggable, without regard for what is painted on
+   top, so the titlebar's full-width drag rect still claims the top 28px of this card —
+   the very strip its head sits in. `app-region: no-drag` cuts the card back out of it;
+   without this, a press on the head's buttons drags the desktop window instead of
+   pressing them, which is worst at the two top corners where those buttons live. */
+[data-component="session-window"] {
+  position: fixed;
+  inset-block: 8px;
+  inset-inline-end: 8px;
+  inset-inline-start: calc(var(--session-panel-width, 0px) + 8px);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--v2-background-bg-base);
+  border: 1px solid var(--v2-border-border-base);
+  border-radius: 12px;
+  box-shadow: var(--v2-elevation-raised);
+  animation: session-window-slide-in 0.2s ease-out;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+[data-component="session-window"][data-window="tasks"] {
+  inset-inline-start: auto;
+  width: 380px;
+  max-width: calc(100vw - 32px);
+  transition: width 0.15s ease, inset-inline-start 0.15s ease;
+}
+
+[data-component="session-window"][data-window="tasks"] [data-slot="session-window-head"] {
+  background: transparent;
+  border-bottom: none;
+}
+
+[data-component="session-window"][data-window="tasks"],
+[data-component="session-window"][data-window="tasks"] *,
+[data-component="session-window"][data-window="tasks"] [data-slot="session-window-body"],
+[data-component="session-window"][data-window="tasks"] [data-slot="session-window-body"] * {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+[data-component="session-window"][data-window="tasks"]::-webkit-scrollbar,
+[data-component="session-window"][data-window="tasks"] *::-webkit-scrollbar,
+[data-component="session-window"][data-window="tasks"] [data-slot="session-window-body"]::-webkit-scrollbar,
+[data-component="session-window"][data-window="tasks"] [data-slot="session-window-body"] *::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
+}
+
+[data-component="session-window"][data-window="tasks"][data-maximized="true"] {
+  inset-inline-start: calc(var(--session-panel-width, 0px) + 8px);
+  width: auto;
+}
+
+/* Below the row's breakpoint the panels stack, and a window pinned to the frame
+   would cover the transcript instead of sitting under it. So it becomes an ordinary
+   item in that column, and it takes half of it: the conversation stays on screen
+   above the diff or the terminal, which is the point of opening one next to a
+   conversation at all, and the head still carries the button that closes it.
+   `calc(50% - 16px)` rather than `50%` because the 8px gutter above and below is
+   outside the basis — spending it here is what makes the card's outer box exactly
+   half the row. It arrives from below, the way a phone expects something that
+   covers part of what it was showing. */
+@media (max-width: 767px) {
+  [data-component="session-window"] {
+    position: relative;
+    inset: auto;
+    flex: 0 0 calc(50% - 16px);
+    min-width: 0;
+    min-height: 0;
+    margin: 8px;
+    animation-name: session-window-rise;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-component="session-window"] {
+    animation: none;
+  }
+}
+
+[data-slot="session-window-head"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  flex-shrink: 0;
+  padding-inline: 12px 6px;
+  background: transparent;
+  border-bottom: none;
+}
+
+[data-slot="session-window-title"] {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 530;
+  font-size: 13px;
+  line-height: 16px;
+  letter-spacing: -0.04px;
+  color: var(--v2-text-text-base);
+}
+
+[data-slot="session-window-title"]:has([data-component="select-v2-root"]) {
+  overflow: visible;
+}
+
+[data-slot="session-window-actions"] {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+[data-slot="session-window-action"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: none;
+  border-radius: 4px;
+  color: var(--v2-text-text-muted);
+  cursor: pointer;
+}
+
+[data-slot="session-window-action"]:hover {
+  background: var(--v2-overlay-simple-overlay-hover);
+  color: var(--v2-text-text-base);
+}
+
+/* A touchscreen has no hover, so on a phone this pair of buttons had no pressed state at
+   all — and on a phone one of them is the only way to give the conversation the whole
+   screen back, since the titlebar's rail hides while a window is open. So: a thumb's
+   target rather than a pointer's, and a state that answers the tap. */
+@media (max-width: 767px) {
+  [data-slot="session-window-action"] {
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    color: var(--v2-text-text-base);
+  }
+
+  [data-slot="session-window-head"] {
+    height: 44px;
+  }
+}
+
+[data-slot="session-window-action"]:active {
+  background: var(--v2-overlay-simple-overlay-hover);
+  color: var(--v2-text-text-base);
+}
+
+[data-slot="session-window-body"] {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+@keyframes session-window-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes session-window-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

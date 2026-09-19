@@ -1,0 +1,3 @@
+Reads one task off this project's shared board in full: its description, owner, status, and both directions of its dependencies.
+
+`task_list` gives you the one-line version. Come here before starting work on a task — the description is where the context lives, and the blocked-by list tells you whether it is actually startable yet.

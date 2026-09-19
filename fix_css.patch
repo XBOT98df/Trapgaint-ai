@@ -1,0 +1,86 @@
+--- packages/app/src/components/settings-v2/settings-v2.css
++++ packages/app/src/components/settings-v2/settings-v2.css
+@@ -1076,55 +1076,46 @@
+ }
+ .settings-v2-theme-preview {
+-  display: flex;
++  position: relative;
+   width: 100%;
+   height: 100px;
+   border: 2px solid var(--v2-border-border-base);
+   border-radius: 10px;
+   overflow: hidden;
+-  background: #f4f4f5;
+-  padding: 10px;
+-  gap: 8px;
++}
++.settings-v2-theme-preview-layer {
++  position: absolute;
++  inset: 0;
++  display: flex;
++  padding: 10px;
++  gap: 8px;
++  background: #f4f4f5;
++}
++.settings-v2-theme-preview-layer[data-theme="dark"] {
++  background: #18181b;
++}
++.settings-v2-theme-preview:has(> [data-theme="dark"]:nth-child(2)) > [data-theme="dark"] {
++  clip-path: inset(0 0 0 50%);
+ }
+-.settings-v2-theme-preview > span:first-child {
++.settings-v2-theme-preview-layer > span:first-child {
+   width: 25%;
+   background: #e4e4e7;
+   border-radius: 3px;
+ }
+-.settings-v2-theme-preview > span:last-child {
++.settings-v2-theme-preview-layer[data-theme="dark"] > span:first-child {
++  background: #27272a;
++}
++.settings-v2-theme-preview-layer > span:last-child {
+   flex: 1;
+   display: flex;
+   flex-direction: column;
+   gap: 6px;
+   padding: 10px;
+   border-radius: 3px;
+   background: white;
+ }
+-.settings-v2-theme-preview i {
++.settings-v2-theme-preview-layer[data-theme="dark"] > span:last-child {
++  background: #27272a;
++}
++.settings-v2-theme-preview-layer i {
+   height: 4px;
+   border-radius: 3px;
+   background: #d4d4d8;
+ }
+-.settings-v2-theme-preview i:last-child {
++.settings-v2-theme-preview-layer[data-theme="dark"] i:not(:last-child) {
++  background: #52525b;
++}
++.settings-v2-theme-preview-layer i:last-child {
+   width: 40%;
+   background: var(--color-accent, #2563eb);
+   margin-top: auto;
+   height: 8px;
+ }
+-.settings-v2-theme-card[data-scheme="dark"] .settings-v2-theme-preview {
+-  background: #18181b;
+-}
+-.settings-v2-theme-card[data-scheme="dark"] .settings-v2-theme-preview > span {
+-  background: #27272a;
+-}
+-.settings-v2-theme-card[data-scheme="dark"] .settings-v2-theme-preview i:not(:last-child) {
+-  background: #52525b;
+-}
+-.settings-v2-theme-card[data-scheme="system"] .settings-v2-theme-preview {
+-  background: linear-gradient(90deg, #f4f4f5 50%, #18181b 50%);
+-}
+-.settings-v2-theme-card[data-scheme="system"] .settings-v2-theme-preview > span:last-child {
+-  background: linear-gradient(90deg, #fff 30%, #27272a 30%);
+-}
+ .settings-v2-theme-card[aria-pressed="true"] .settings-v2-theme-preview {
+   border-color: var(--v2-text-text-base);
+ }

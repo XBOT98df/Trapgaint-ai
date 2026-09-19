@@ -1,0 +1,12 @@
+Sends a message to a subagent this session launched, addressed by the `task_id` the `task` tool returned or by enough of its title to be unambiguous.
+
+The message arrives as a turn in that subagent's own session, so it keeps everything it already knows — its files read, its findings, its half-formed conclusions. That is the difference between this and launching a new task: a new task starts from nothing.
+
+Use it to redirect work in flight ("stop on the parser, the bug is in the lexer"), to hand over a fact it could not have known, or to ask a finished subagent a follow-up question about what it found.
+
+Delivery is asynchronous either way, and the reply comes back to you on its own — do not poll for it:
+
+- If the subagent is still working, the message is queued and lands when it finishes its current turn, so nothing races.
+- If it has already finished, it is resumed from its transcript to answer.
+
+You can only message your own subagents. There is no way to reach a sibling, a parent, or someone else's session.

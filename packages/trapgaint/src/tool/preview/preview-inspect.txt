@@ -1,0 +1,7 @@
+Inspect one element by CSS selector. Returns its tag, id, class list, text, bounding box, and computed styles.
+
+This is the accurate way to check visual properties — colours, fonts, spacing, dimensions. It reports what the browser actually computed, which a screenshot cannot show you and a class name cannot promise once a theme, media query, or cascade layer is in play.
+
+`styles` picks which properties to return; omit it for a general set (display, position, colour, background, font, margin, padding, border, size). Pass CSS property names as they appear in CSS (`background-color`, not `backgroundColor`).
+
+`count` in the result tells you how many elements matched — if it is more than 1, the selector is ambiguous and you are seeing the first.

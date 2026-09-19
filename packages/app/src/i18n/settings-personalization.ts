@@ -1,0 +1,33 @@
+export const SETTINGS_PERSONALIZATION_ENGLISH = {
+  "settings.personalization.description": "Shape how your agent responds to you.",
+  "settings.personalization.enabled": "Enable personalization",
+  "settings.personalization.enabled.description":
+    "Preferences are saved on this device and sent as context with regular messages. Changes apply to your next message.",
+  "settings.personalization.about": "About you",
+  "settings.personalization.nickname": "Nickname",
+  "settings.personalization.nickname.placeholder": "What should the agent call you?",
+  "settings.personalization.occupation": "Occupation",
+  "settings.personalization.occupation.placeholder": "What do you do?",
+  "settings.personalization.more": "More about you",
+  "settings.personalization.more.placeholder": "Interests, experience, or preferences the agent should consider…",
+  "settings.personalization.style": "Base style and tone",
+  "settings.personalization.style.description": "Choose the tone for responses.",
+  "settings.personalization.style.default": "Default",
+  "settings.personalization.style.friendly": "Friendly",
+  "settings.personalization.style.pragmatic": "Pragmatic",
+  "settings.personalization.style.professional": "Professional",
+  "settings.personalization.detail": "Response detail",
+  "settings.personalization.detail.description": "Choose how much explanation you usually want.",
+  "settings.personalization.detail.default": "Model default",
+  "settings.personalization.detail.concise": "Concise",
+  "settings.personalization.detail.detailed": "Detailed",
+  "settings.personalization.instructions": "Custom instructions",
+  "settings.personalization.instructions.description": "Tell your agent what to keep in mind when responding.",
+  "settings.personalization.instructions.placeholder":
+    "For example: explain technical decisions, prefer TypeScript, and keep progress updates short.",
+  "settings.personalization.saved": "Changes save automatically",
+  "settings.personalization.reset": "Clear personalization",
+  "settings.personalization.reset.description": "Remove your saved profile and custom instructions from this device.",
+  "settings.personalization.confirm":
+    "Clear your personalization preferences? This removes your profile and custom instructions.",
+} as const

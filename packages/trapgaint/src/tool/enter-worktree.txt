@@ -1,0 +1,10 @@
+Creates a git worktree for this project and returns its path: a second checkout of the same repository on a branch of its own, so work can happen there without touching the files anyone is looking at.
+
+Use it when a change should be built in isolation — a risky refactor, a second attempt at something, or work that must not disturb the current checkout.
+
+Two things to know before you call it:
+
+- Your working directory does not move. The worktree is a separate path, and it is outside the project, so you have to pass that path explicitly — `cd` into it in shell commands, and use absolute paths under it for reads and edits. Reading and writing outside the project may ask the user for permission the first time.
+- The branch is created for you and starts at the current HEAD. Commits you make there are not on the original branch until someone merges them.
+
+Call `exit_worktree` when you are done to keep or delete it.

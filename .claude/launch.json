@@ -1,0 +1,27 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "storybook",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": ["--cwd", "packages/storybook", "storybook", "--no-open", "--disable-telemetry"],
+      "port": 6006
+    },
+    {
+      "name": "app",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": ["--cwd=/Users/trapgaint/Downloads/Trapgaint-ai-dev/packages/app", "run", "dev", "--port", "5199", "--strictPort"],
+      "port": 5199
+    },
+    {
+      "name": "opaque",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-I",
+        "-c",
+        "import os, functools, http.server, socketserver; d = '/tmp/claude/opaque-preview'; os.chdir(d); socketserver.TCPServer.allow_reuse_address = True; socketserver.TCPServer(('127.0.0.1', 4322), functools.partial(http.server.SimpleHTTPRequestHandler, directory=d)).serve_forever()"
+      ],
+      "port": 4322
+    }
+  ]
+}
