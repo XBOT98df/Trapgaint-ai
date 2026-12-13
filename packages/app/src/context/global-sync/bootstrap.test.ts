@@ -76,6 +76,57 @@ function directoryState() {
 }
 
 describe("bootstrapDirectory", () => {
+  test("a stale question list cannot restore a resolved request or drop a new one", async () => {
+    const [store, setStore] = directoryState()
+    setStore("session", [{ id: "session", directory: "/project" } as State["session"][number]])
+    const question = (id: string) => ({ id, sessionID: "session", questions: [] })
+    const previous = question("previous")
+    const next = question("next")
+    setStore("question", "session", [previous])
+    const done = Promise.withResolvers<void>()
+    await bootstrapDirectory({
+      directory: "/project",
+      scope: ServerScope.local,
+      mcp: false,
+      global: {
+        config: {},
+        path: store.path,
+        project: [{ id: "project", worktree: "/project" } as Project],
+        provider,
+      },
+      sdk: {} as TrapgaintClient,
+      api: {
+        ...api,
+        question: {
+          ...api.question,
+          request: {
+            async list() {
+              setStore("question", "session", [next])
+              return {
+                location: { directory: "/project", project: { id: "project", directory: "/project" } },
+                data: [previous, question("another")],
+              }
+            },
+          },
+        },
+      },
+      store,
+      setStore: new Proxy(setStore, {
+        apply(target, owner, args) {
+          Reflect.apply(target, owner, args)
+          if (store.status === "complete") done.resolve()
+        },
+      }),
+      vcsCache: { setStore() {} } as unknown as VcsCache,
+      loadSessions() {},
+      translate: (key) => key,
+      queryClient: new QueryClient(),
+      protocol: Promise.resolve("v2"),
+    })
+    await done.promise
+    expect(store.question.session.map((item) => item.id)).toEqual(["another", "next"])
+  })
+
   test("uses legacy MCP endpoints while refreshing a v1 directory", async () => {
     const legacyConfigReads: string[] = []
     const mcpReads: string[] = []

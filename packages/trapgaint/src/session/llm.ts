@@ -28,6 +28,7 @@ import * as Option from "effect/Option"
 import * as OtelTracer from "@effect/opentelemetry/Tracer"
 import { LLMAISDK } from "./llm/ai-sdk"
 import { LLMNativeRuntime } from "./llm/native-runtime"
+import { toolCorrection } from "../tool/tool-match"
 import { LLMRequestPrep } from "./llm/request"
 
 export const OUTPUT_TOKEN_MAX = ProviderTransform.OUTPUT_TOKEN_MAX
@@ -294,18 +295,22 @@ const live: Layer.Layer<
           // Copilot returns the authoritative billed amount only in provider-specific response fields.
           includeRawChunks: input.model.providerID.includes("github-copilot"),
           async experimental_repairToolCall(failed) {
-            const lower = failed.toolCall.toolName.toLowerCase()
-            if (lower !== failed.toolCall.toolName && prepared.tools[lower]) {
+            const name = failed.toolCall.toolName
+            const names = Object.keys(prepared.tools)
+            const matches = names.filter(
+              (key) => key.toLowerCase() === name.toLowerCase() && key !== "invalid" && key !== "_noop",
+            )
+            if (!Object.hasOwn(prepared.tools, name) && matches.length === 1) {
               return {
                 ...failed.toolCall,
-                toolName: lower,
+                toolName: matches[0]!,
               }
             }
             return {
               ...failed.toolCall,
               input: JSON.stringify({
-                tool: failed.toolCall.toolName,
-                error: failed.error.message,
+                tool: name,
+                error: [failed.error.message, toolCorrection(name, names)].join("\n"),
               }),
               toolName: "invalid",
             }

@@ -1,4 +1,5 @@
 import { DESKTOP_NATIVE_KEYS } from "./desktop-native"
+import { withWorkbench } from "./workbench"
 
 const desktop = [
   "TrapGaint",
@@ -93,8 +94,11 @@ const desktop = [
   "Odabrani prilozi premašuju ograničenje od {{limit}} MB",
 ]
 
-export const dict = {
-  ...Object.fromEntries(DESKTOP_NATIVE_KEYS.map((key, index) => [key, desktop[index]])),
+export const dict = withWorkbench({
+  "workbench.customize.add": "Dodati",
+  "workbench.sidebar.error": "Greška",
+  "workbench.sidebar.showLess": "Prikaži manje",
+  ...Object.fromEntries(desktop.map((label, index) => [DESKTOP_NATIVE_KEYS[index], label])),
   "command.category.suggested": "Predloženo",
   "command.category.view": "Prikaz",
   "command.category.project": "Projekt",
@@ -1188,4 +1192,4 @@ export const dict = {
   "provider.custom.format.openai": "OpenAI-compatible",
   "provider.custom.format.anthropic": "Anthropic-compatible",
   "settings.providers.customAnthropic.description": "Add an Anthropic-compatible provider by base URL.",
-}
+})

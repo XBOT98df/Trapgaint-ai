@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="dark" data-theme="dark" style="background-color: var(--background-base)">
+<html lang="en" class="dark" data-platform="desktop" style="background-color: #080808">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -11,14 +11,40 @@
     <meta name="theme-color" content="#080808" />
     <meta property="og:image" content="./social-share.png" />
     <meta property="twitter:image" content="./social-share.png" />
+    <!-- The launch mark paints before the renderer modules load. -->
+    <style>
+      #desktop-launch {
+        position: fixed;
+        inset: 0;
+        z-index: 10000;
+        display: grid;
+        place-items: center;
+        background: #080808;
+        pointer-events: none;
+      }
+      [data-color-scheme="light"] #desktop-launch {
+        background: #fafafa;
+      }
+      [data-color-scheme="light"] #desktop-launch img {
+        filter: invert(1);
+      }
+      @media (scripting: none) {
+        #desktop-launch {
+          display: none;
+        }
+      }
+    </style>
     <script id="oc-theme-preload-script" src="./oc-theme-preload.js"></script>
     <!-- Classic script on purpose: it has to outlive a module-graph evaluation failure, which is
          what leaves #root empty and the window black with nothing to report it. -->
     <script id="oc-boot-recovery-script" src="./boot-recovery.js"></script>
   </head>
-  <body class="antialiased overscroll-none text-12-regular overflow-hidden bg-[#080808]">
+  <body class="antialiased overscroll-none text-12-regular overflow-hidden bg-v2-background-bg-deep">
     <noscript>You need to enable JavaScript to run this app.</noscript>
     <div id="root" class="flex flex-col h-dvh"></div>
+    <div id="desktop-launch" aria-hidden="true">
+      <img src="./Trapgaint.svg" alt="" width="96" height="96" />
+    </div>
     <script src="./index.tsx" type="module"></script>
   </body>
 </html>

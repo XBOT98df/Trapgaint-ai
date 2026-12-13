@@ -10,6 +10,18 @@ const fromConfig = (input: Record<string, unknown>) =>
 const readFlags = RuntimeFlags.Service.useSync((flags) => flags)
 
 describe("RuntimeFlags", () => {
+  it.effect("an explicit opt-out keeps large app catalogs eager", () =>
+    Effect.gen(function* () {
+      const defaults = yield* readFlags.pipe(Effect.provide(fromConfig({})))
+      expect(defaults.autoDeferTools).toBe(true)
+      const disabled = yield* readFlags.pipe(
+        Effect.provide(fromConfig({ TRAPGAINT_EXPERIMENTAL: "true", TRAPGAINT_EXPERIMENTAL_DEFERRED_TOOLS: "false" })),
+      )
+      expect(disabled.experimentalDeferredTools).toBe(false)
+      expect(disabled.autoDeferTools).toBe(false)
+    }),
+  )
+
   it.effect("layer defaults autoShare to false", () =>
     Effect.gen(function* () {
       const flags = yield* readFlags.pipe(Effect.provide(fromConfig({})))

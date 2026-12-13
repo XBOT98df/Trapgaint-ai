@@ -1,4 +1,5 @@
 import copy
+import hashlib
 import importlib.util
 import io
 import json
@@ -38,7 +39,7 @@ def snapshot():
          {"ref": "refs/tags/v1.0.6", "object": {"type": "commit", "sha": guard.PUBLIC_COMMIT}}],
         {"sha": guard.PUBLIC_COMMIT, "parents": []},
         {"truncated": False, "tree": [{"path": "README.md", "type": "blob", "mode": "100644"}]},
-        [{"tag_name": "v1.0.6", "assets": [{"name": name, "state": "uploaded", "size": 1} for name in guard.ASSETS]}],
+        [{"tag_name": "v1.0.6", "assets": [{"name": name, "state": "uploaded", "size": 1} for name in guard.DESKTOP_ASSETS]}],
     ]
 
 
@@ -113,10 +114,28 @@ class PackageTests(unittest.TestCase):
             root = Path(tmp)
             for name in guard.ASSETS:
                 (root / name).write_bytes(b"asset")
-            self.assertEqual(len(guard.validate_assets(root)), 8)
+            self.assertEqual(len(guard.validate_assets(root)), 9)
+            (root / guard.APK).unlink()
+            with self.assertRaises(ValueError):
+                guard.validate_assets(root)
+            (root / guard.APK).write_bytes(b"asset")
             (root / "private-source.zip").write_bytes(b"source")
             with self.assertRaises(ValueError):
                 guard.validate_assets(root)
+
+    def test_published_digests_match_entire_release(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in guard.ASSETS:
+                (root / name).write_bytes(name.encode())
+            uploaded = [{"name": name, "digest": "sha256:" + hashlib.sha256(name.encode()).hexdigest()}
+                        for name in guard.ASSETS]
+            guard.verify_uploads(root, uploaded)
+            with self.assertRaises(ValueError):
+                guard.verify_uploads(root, uploaded[:-1])
+            (root / guard.APK).write_bytes(b"modified")
+            with self.assertRaises(ValueError):
+                guard.verify_uploads(root, uploaded)
 
     def test_empty_missing_and_linked_assets_fail(self):
         with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as tmp:
@@ -134,9 +153,84 @@ class PackageTests(unittest.TestCase):
                 guard.validate_assets(root)
 
 
+class AndroidTests(unittest.TestCase):
+    def test_only_stable_and_synchronized_versions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "desktop").mkdir()
+            (root / "mobile").mkdir()
+            (root / "desktop/package.json").write_text('{"version":"1.1.1"}')
+            mobile = root / "mobile/package.json"
+            mobile.write_text('{"version":"1.1.1","androidVersionCode":10}')
+            self.assertEqual(guard.release_version(root), ("1.1.1", 10))
+            for version, code in [("1.1.2", 10), ("1.1.1", 9), ("1.1.1", "10"), ("1.1.1", True)]:
+                mobile.write_text(json.dumps({"version": version, "androidVersionCode": code}))
+                with self.subTest(version=version, code=code), self.assertRaises(ValueError):
+                    guard.release_version(root)
+            for version in ["1.1.1-beta", "v1.1.1", "01.1.1", "1.1", "1.1.1\n", "1.1.1000000000"]:
+                with self.subTest(version=version), self.assertRaises(ValueError):
+                    guard.version_number(version)
+
+    def test_production_signer_required(self):
+        report = ("Verified using v2 scheme (APK Signature Scheme v2): true\nNumber of signers: 1\n"
+                  f"Signer #1 certificate SHA-256 digest: {guard.ANDROID_CERT}\n")
+        guard.check_android_signature(report)
+        for bad in [report.replace(guard.ANDROID_CERT, "f" * 64), report.replace("true", "false"),
+                    report.replace("signers: 1", "signers: 2"), report + report]:
+            with self.assertRaises(ValueError):
+                guard.check_android_signature(bad)
+
+    def test_badging_requires_production_package_and_arm64(self):
+        report = ("package: name='ai.trapgaint.mobile' versionCode='10' versionName='1.1.1' platformBuildVersionName='15'\n"
+                  "native-code: 'arm64-v8a'\n")
+        self.assertEqual(guard.android_identity(report), ("1.1.1", 10))
+        for bad in [report.replace(".mobile", ".mobile.dev"), report.replace("arm64-v8a", "x86"),
+                    report + "application-debuggable\n", report.replace("versionName", "invalid")]:
+            with self.assertRaises(ValueError):
+                guard.android_identity(bad)
+
+    def test_apk_contains_local_runtime_and_no_private_files(self):
+        files = dict.fromkeys(guard.ANDROID_FILES, b"runtime")
+        files["assets/capacitor.config.json"] = b'{"appId":"ai.trapgaint.mobile"}'
+
+        def inspect(payload):
+            stream = io.BytesIO()
+            with zipfile.ZipFile(stream, "w") as archive:
+                for name, data in payload.items():
+                    archive.writestr(name, data)
+            guard.inspect_zip(stream, android=True)
+
+        inspect(files)
+        with self.assertRaises(ValueError):
+            inspect({name: value for name, value in files.items() if name != "lib/arm64-v8a/libnode.so"})
+        for name in ["assets/key.jks", "assets/MainActivity.java", "assets/private.ts", "assets/config.keystore",
+                     "assets/public/page.js.map", "assets/.env", "assets/private.apk"]:
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                inspect({**files, name: b"source"})
+        with self.assertRaises(ValueError):
+            inspect({**files, "assets/capacitor.config.json": b'{"appId":"ai.trapgaint.mobile","server":{"url":"remote"}}'})
+
+
 class RepositoryTests(unittest.TestCase):
     def test_readme_only_snapshot_passes(self):
         guard.validate_public_snapshot(*snapshot())
+
+    def test_only_legacy_versions_can_omit_apk(self):
+        data = snapshot()
+        data[2].append({"ref": "refs/tags/v1.1.1", "object": {"type": "commit", "sha": guard.PUBLIC_COMMIT}})
+        current = copy.deepcopy(data[5][0])
+        current["tag_name"] = "v1.1.1"
+        data[5].append(current)
+        with self.assertRaises(ValueError):
+            guard.validate_public_snapshot(*data)
+        current["assets"].append({"name": guard.APK, "size": 1, "state": "uploaded"})
+        guard.validate_public_snapshot(*data, candidate="1.1.2")
+        for version in ["1.0.9", "1.1.1"]:
+            with self.subTest(version=version), self.assertRaises(ValueError):
+                guard.validate_public_snapshot(*data, candidate=version)
+        data[5][0]["assets"].append(current["assets"][-1])
+        with self.assertRaises(ValueError):
+            guard.validate_public_snapshot(*data)
 
     def test_source_must_be_private(self):
         data = snapshot()

@@ -131,6 +131,8 @@ const layer = Layer.effect(
             ...Object.fromEntries(whitelistedDirs.map((dir) => [dir, "allow"])),
           },
           question: "deny",
+          create_pdf: "deny",
+          set_alarm: "deny",
           plan_enter: "deny",
           plan_exit: "deny",
           // mirrors github.com/github/gitignore Node.gitignore pattern for .env files
@@ -153,6 +155,8 @@ const layer = Layer.effect(
               defaults,
               Permission.fromConfig({
                 question: "allow",
+                create_pdf: "allow",
+                set_alarm: "allow",
                 plan_enter: "allow",
               }),
               user,
@@ -207,6 +211,7 @@ const layer = Layer.effect(
               Permission.fromConfig({
                 "*": "deny",
                 grep: "allow",
+                workspace_search: "allow",
                 glob: "allow",
                 list: "allow",
                 bash: "allow",

@@ -821,7 +821,7 @@ function App(props: { onSnapshot?: () => Promise<string[]>; pluginHost: TuiPlugi
         name: "docs.open",
         title: "Open docs",
         run: () => {
-          open("https://trapgaint.studio/docs").catch(() => {})
+          open("https://trapgaint.bond/docs").catch(() => {})
           dialog.clear()
         },
         category: "System",

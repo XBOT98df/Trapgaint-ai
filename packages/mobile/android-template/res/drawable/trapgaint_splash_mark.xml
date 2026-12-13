@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android scales the drawable to 288dp. Keep the artwork at the WebView's 48dp size. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp"
+    android:viewportWidth="1254" android:viewportHeight="1254">
+    <group android:pivotX="627" android:pivotY="627"
+        android:scaleX="0.16666667" android:scaleY="0.16666667">
+        <!-- Simplified from app/public/Trapgaint.svg for the small launch size. -->
+        <path android:fillColor="@color/trapgaint_splash_ink" android:fillType="evenOdd"
+            android:pathData="M606,196 563,196 555,201 554,410 415,267 402,258 393,261 301,355 298,361 306,373 429,497 446,518 253,519 241,522 237,532 237,669 240,674 252,677 417,676 446,678 436,692 307,824 300,834 304,843 398,936 404,938 412,932 552,789 552,969 555,983 560,986 570,987 692,987 699,984 702,976 702,788 834,922 853,938 863,932 955,839 956,833 951,826 809,678 835,676 1000,677 1015,674 1018,669 1019,656 1018,528 1014,521 999,519 810,518 952,370 956,362 955,356 868,266 854,257 838,271 714,399 703,407 700,201 695,197 685,196Z M628,351 C614,516 534,589 381,597 C535,606 614,680 627,845 C639,689 727,605 876,597 C723,588 638,508 628,351Z" />
+    </group>
+</vector>

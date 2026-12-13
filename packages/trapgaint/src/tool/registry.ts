@@ -3,11 +3,13 @@ import { httpClient } from "@trapgaint-ai/core/effect/app-node-platform"
 import { Ripgrep } from "@trapgaint-ai/core/ripgrep"
 import { PlanEnterTool, PlanExitTool } from "./plan"
 import { Session } from "@/session/session"
+import { CreatePdfTool, SetAlarmTool } from "./device-actions"
 import { QuestionTool } from "./question"
 import { ShellTool } from "./shell"
 import { EditTool } from "./edit"
 import { GlobTool } from "./glob"
 import { GrepTool } from "./grep"
+import { WorkspaceSearchTool } from "./workspace-search"
 import { ReadTool } from "./read"
 import { TaskTool } from "./task"
 import { Database } from "@trapgaint-ai/core/database/database"
@@ -17,6 +19,7 @@ import { WriteTool } from "./write"
 import { InvalidTool } from "./invalid"
 import { SkillTool } from "./skill"
 import { ContextTool } from "./context"
+import { HistorySearchTool } from "./history-search"
 import { CurrentTimeTool } from "./current-time"
 import { SleepTool } from "./sleep"
 import { NotebookEditTool } from "./notebook"
@@ -130,6 +133,8 @@ export interface Interface {
     modelID: ModelV2.ID
     agent: Agent.Info
     permission?: PermissionV1.Ruleset
+    enabled?: Record<string, boolean>
+    remote?: Record<string, MCP.McpTool>
     /** Needed to tell which deferred tools this session has already fetched. */
     sessionID?: string
   }) => Effect.Effect<Tool.Def[]>
@@ -151,6 +156,8 @@ const layer = Layer.effect(
     const task = yield* TaskTool
     const read = yield* ReadTool
     const question = yield* QuestionTool
+    const pdf = yield* CreatePdfTool
+    const alarm = yield* SetAlarmTool
     const todo = yield* TodoWriteTool
     const lsptool = yield* LspTool
     const plan = yield* PlanExitTool
@@ -161,9 +168,11 @@ const layer = Layer.effect(
     const writetool = yield* WriteTool
     const edit = yield* EditTool
     const greptool = yield* GrepTool
+    const workspaceSearch = yield* WorkspaceSearchTool
     const patchtool = yield* ApplyPatchTool
     const skilltool = yield* SkillTool
     const contexttool = yield* ContextTool
+    const historySearch = yield* HistorySearchTool
     const currenttime = yield* CurrentTimeTool
     const sleeptool = yield* SleepTool
     const notebooktool = yield* NotebookEditTool
@@ -202,7 +211,7 @@ const layer = Layer.effect(
     // `catalog` is declared further down; the thunk defers the lookup until a
     // search actually runs, which is what lets the catalog include this tool's
     // own registry without the two constructing each other.
-    const searchtool = yield* makeToolSearch({ catalog: (agent) => catalog(agent) })
+    const searchtool = yield* makeToolSearch({ catalog: (ctx) => catalog(ctx) })
     const agent = yield* Agent.Service
     const codeMode = flags.experimentalCodeMode ? yield* Effect.promise(() => import("./code-mode")) : undefined
     const codeModeTool = codeMode ? yield* codeMode.CodeModeTool : undefined
@@ -308,7 +317,7 @@ const layer = Layer.effect(
         }
 
         yield* config.get()
-        const questionEnabled = ["app", "cli", "desktop"].includes(flags.client) || flags.enableQuestionTool
+        const questionEnabled = ["app", "cli", "desktop", "mobile"].includes(flags.client) || flags.enableQuestionTool
 
         const tool = yield* Effect.all({
           invalid: Tool.init(invalid),
@@ -316,6 +325,7 @@ const layer = Layer.effect(
           read: Tool.init(read),
           glob: Tool.init(globtool),
           grep: Tool.init(greptool),
+          workspace_search: Tool.init(workspaceSearch),
           edit: Tool.init(edit),
           write: Tool.init(writetool),
           task: Tool.init(task),
@@ -325,9 +335,12 @@ const layer = Layer.effect(
           skill: Tool.init(skilltool),
           patch: Tool.init(patchtool),
           question: Tool.init(question),
+          pdf: Tool.init(pdf),
+          alarm: Tool.init(alarm),
           lsp: Tool.init(lsptool),
           plan: Tool.init(plan),
           context: Tool.init(contexttool),
+          history_search: Tool.init(historySearch),
           current_time: Tool.init(currenttime),
           sleep: Tool.init(sleeptool),
           notebook: Tool.init(notebooktool),
@@ -373,10 +386,13 @@ const layer = Layer.effect(
           builtin: [
             tool.invalid,
             ...(questionEnabled ? [tool.question] : []),
+            ...(flags.client === "mobile" || flags.client === "desktop" ? [tool.pdf] : []),
+            ...(flags.client === "mobile" ? [tool.alarm] : []),
             tool.shell,
             tool.read,
             tool.glob,
             tool.grep,
+            tool.workspace_search,
             tool.edit,
             tool.write,
             tool.task,
@@ -386,6 +402,7 @@ const layer = Layer.effect(
             tool.skill,
             tool.patch,
             tool.context,
+            ...(["mobile", "desktop"].includes(flags.client) ? [tool.history_search] : []),
             tool.current_time,
             tool.sleep,
             tool.toolsearch,
@@ -403,9 +420,7 @@ const layer = Layer.effect(
             ...(flags.experimentalRequestPermissions ? [tool.request_permissions] : []),
             ...(flags.experimentalBackgroundSubagents ? [tool.task_stop] : []),
             ...(flags.experimentalWorktreeTools ? [tool.enter_worktree, tool.exit_worktree] : []),
-            ...(flags.experimentalTaskBoard
-              ? [tool.task_create, tool.task_get, tool.task_list, tool.task_update]
-              : []),
+            ...(flags.experimentalTaskBoard ? [tool.task_create, tool.task_get, tool.task_list, tool.task_update] : []),
             ...(flags.experimentalMemoryTool ? [tool.memory] : []),
             ...(flags.experimentalSendMessage ? [tool.send_message] : []),
             ...(flags.experimentalCompactTool ? [tool.new_context_window] : []),
@@ -445,72 +460,86 @@ const layer = Layer.effect(
       return (yield* all()).map((tool) => tool.id)
     })
 
-    /**
-     * Everything `tool_search` can find: local tools plus whatever the connected
-     * MCP servers expose, minus the ones this agent is flatly denied. MCP entries
-     * are marked deferred when their schemas are being withheld from the request,
-     * which is also what tells the search to activate them.
-     */
-    const catalog = Effect.fn("ToolRegistry.catalog")(function* (agentName: string) {
+    // Use the exact definitions from this turn, including plugin overrides. Re-entering
+    // registry.tools here would run definition hooks and query MCP again on every lookup.
+    const catalog = Effect.fn("ToolRegistry.catalog")(function* (ctx: Tool.Context) {
       const s = yield* InstanceState.get(state)
-      const info = yield* agents.get(agentName)
-      const local = Permission.visibleTools(
-        Object.fromEntries(
-          [...s.builtin, ...s.custom].map((item) => [item.id, item] as const),
-        ) as Record<string, Tool.Def>,
-        info.permission,
-      )
-
+      const ruleset = ctx.catalog?.ruleset ?? (yield* agents.get(ctx.agent)).permission
+      const enabled = ctx.catalog?.enabled
+      // The last definition with a given ID wins when SessionTools builds the request.
+      const local = new Map((ctx.catalog?.local ?? [...s.builtin, ...s.custom]).map((item) => [item.id, item]))
+      const disabled = Permission.disabled([...local.keys()], ruleset)
       const entries: CatalogEntry[] = []
-      const builtinIDs = new Set(s.builtin.map((item) => item.id))
-      for (const item of Object.values(local)) {
-        // Searching for the search tool is never the answer.
-        if (item.id === "tool_search") continue
+      const customIDs = new Set(s.custom.map((item) => item.id))
+      for (const item of local.values()) {
+        if (!searchable(item.id, enabled) || disabled.has(item.id)) continue
+        if (item.id === "workspace_search" && !canSearchWorkspace(ruleset, enabled)) continue
+        if (item.id === "execute" && !ctx.catalog) continue
         entries.push({
           name: item.id,
           description: item.description,
           parameters: ToolJsonSchema.fromTool(item),
-          source: builtinIDs.has(item.id) ? "builtin" : "custom",
+          source: customIDs.has(item.id) ? "custom" : "builtin",
           deferred: false,
         })
       }
 
-      const remote = Permission.visibleTools(yield* mcp.tools(), info.permission)
+      // Code mode exposes only the execute wrapper. Activating a raw MCP name
+      // would never make it callable on the next step.
+      if (flags.experimentalCodeMode) return entries
+      const remote = Permission.visibleTools(ctx.catalog?.remote ?? (yield* mcp.tools()), ruleset)
+      const defer = DeferredTools.shouldDefer(flags, remote, ruleset, enabled)
       for (const [name, entry] of Object.entries(remote)) {
+        if (!searchable(name, enabled)) continue
         entries.push({
           name,
           description: entry.def.description ?? "",
           parameters: (entry.def.inputSchema as JSONSchema7 | undefined) ?? { type: "object", properties: {} },
           source: "mcp",
-          deferred: flags.experimentalDeferredTools,
+          deferred: defer && !DeferredTools.isActivated(ctx.sessionID, name),
         })
       }
 
       return entries
     })
 
+    function canSearchWorkspace(ruleset: PermissionV1.Ruleset, enabled?: Record<string, boolean>) {
+      const required = ["glob", "grep", "workspace_search"]
+      return required.every((id) => enabled?.[id] !== false) && !Permission.disabled(required, ruleset).size
+    }
+
+    function searchable(name: string, enabled?: Record<string, boolean>) {
+      if (name === "tool_search" || name === InvalidTool.id || enabled?.[name] === false) return false
+      return name !== WebSearchTool.id || webSearchEnabled(flags)
+    }
+
     /**
      * Names the tools whose schemas are being held back, so the model knows they
      * exist without paying for their parameters. Recomputed per request because
      * a session activates more of them as it goes.
      */
-    const describeDeferred = Effect.fn("ToolRegistry.describeDeferred")(function* (input: {
-      agent: Agent.Info
-      permission?: PermissionV1.Ruleset
-      sessionID?: string
-    }) {
-      if (!flags.experimentalDeferredTools) return
+    const describeDeferred = Effect.fn("ToolRegistry.describeDeferred")(function* (
+      input: Parameters<Interface["tools"]>[0],
+    ) {
+      if (flags.experimentalCodeMode) return
+      if (!flags.experimentalDeferredTools && !["mobile", "desktop"].includes(flags.client)) return
       const ruleset = Permission.merge(input.agent.permission, input.permission ?? [])
-      const remote = Permission.visibleTools(yield* mcp.tools(), ruleset)
+      const remote = Permission.visibleTools(input.remote ?? (yield* mcp.tools()), ruleset)
+      if (!DeferredTools.shouldDefer(flags, remote, ruleset, input.enabled)) return
       const pending = Object.entries(remote)
+        .filter(([name]) => searchable(name, input.enabled))
         .filter(([name]) => !(input.sessionID && DeferredTools.isActivated(input.sessionID, name)))
-        .map(([name, entry]) => ({ name, description: (entry.def.description ?? "").split("\n")[0]?.trim() ?? "" }))
+        .map(([name, entry]) => ({
+          name,
+          description: (entry.def.description ?? "").split("\n", 1)[0]?.trim().slice(0, 100) ?? "",
+        }))
         .toSorted((a, b) => a.name.localeCompare(b.name))
       if (pending.length === 0) return
 
       return [
         `${pending.length} tool${pending.length === 1 ? "" : "s"} ${pending.length === 1 ? "is" : "are"} available by name only. Search for one to get its parameters:`,
-        ...pending.map((item) => `- ${item.name}${item.description ? `: ${item.description}` : ""}`),
+        ...pending.slice(0, 40).map((item) => `- ${item.name}${item.description ? `: ${item.description}` : ""}`),
+        ...(pending.length > 40 ? [`${pending.length - 40} more tools are searchable by keyword or exact name.`] : []),
       ].join("\n")
     })
 
@@ -534,18 +563,18 @@ const layer = Layer.effect(
         Permission.evaluate("task", "fork", agent.permission).action !== "deny"
           ? "- fork: A copy of you that already has this conversation in its context, with your agent, model, and tools. Use it when the work needs what you already know."
           : undefined
-      return ["Available agent types and the tools they have access to:", description, fork]
-        .filter(Boolean)
-        .join("\n")
+      return ["Available agent types and the tools they have access to:", description, fork].filter(Boolean).join("\n")
     })
 
-    const describeCodeMode = Effect.fn("ToolRegistry.describeCodeMode")(function* (input: {
-      agent: Agent.Info
-      permission?: PermissionV1.Ruleset
-    }) {
+    const describeCodeMode = Effect.fn("ToolRegistry.describeCodeMode")(function* (
+      input: Parameters<Interface["tools"]>[0],
+    ) {
       if (!codeMode) return
       const ruleset = Permission.merge(input.agent.permission, input.permission ?? [])
-      const tools = Permission.visibleTools(yield* mcp.tools(), ruleset)
+      const tools = Permission.visibleTools(input.remote ?? (yield* mcp.tools()), ruleset)
+      for (const name of Object.keys(tools)) {
+        if (input.enabled?.[name] === false) delete tools[name]
+      }
       if (Object.keys(tools).length === 0) return
       return codeMode.describeCatalog(tools, Object.keys(yield* mcp.clients()).map(McpCatalog.sanitize))
     })
@@ -560,6 +589,8 @@ const layer = Layer.effect(
        * prompt says which one fits which job.
        */
       const filtered = (yield* all()).filter((tool) => {
+        if (tool.id === "workspace_search")
+          return canSearchWorkspace(Permission.merge(input.agent.permission, input.permission ?? []), input.enabled)
         if (tool.id === WebSearchTool.id) return webSearchEnabled(flags)
         return true
       })

@@ -1,5 +1,199 @@
-/* Shell-specific corrections for an Android WebView. The app's own styles come in through
-   packages/app/src/index.css, which app.tsx imports. */
+@import "./workbench-chat.css";
+@import "./reply-reader.css";
+@import "./workbench-navigation.css";
+@import "./workbench-settings.css";
+@import "./cursor-home.css";
+
+html[data-native-mobile] {
+  --phone-canvas: var(--shell-bg-light);
+  --phone-splash: #787674;
+}
+
+html[data-native-mobile][data-color-scheme="dark"] {
+  --phone-canvas: var(--shell-bg-dark);
+  --phone-splash: #b8b6b2;
+}
+
+/* Keep the mark steady as Android hands off to the server and route loading screens. */
+html[data-native-mobile] [data-component="logo-splash"] {
+  --icon-strong-base: var(--phone-splash);
+  width: 48px;
+  height: 48px;
+  opacity: 1;
+  animation: none;
+}
+
+html[data-native-mobile] :is(body, #root) {
+  background-color: var(--phone-canvas);
+}
+
+/* Keep the update prompt legible above the fixed message field. */
+html[data-native-mobile] body[data-workbench-theme] .toast-v2-region:has([data-slot="toast-v2-actions"]) {
+  bottom: calc(76px + env(safe-area-inset-bottom)) !important;
+}
+
+html[data-native-mobile] body[data-workbench-theme] .toast-v2 {
+  background: var(--phone-group);
+  border-radius: var(--phone-radius);
+
+  [data-slot="toast-v2-actions"] [data-component="button-v2"] {
+    min-height: 40px;
+    padding-inline: 14px;
+    font: var(--phone-type-control);
+  }
+}
+
+/* These tokens also reach menus and dialogs mounted outside the workbench. */
+html[data-native-mobile] body[data-workbench-theme] {
+  --phone-inset: 16px;
+  --phone-radius: 16px;
+  --phone-sheet-radius: 24px;
+  --phone-group: #2b2a27;
+  --phone-control: #ffffff14;
+  --phone-control-text: #ffffffad;
+  --phone-placeholder: var(--wb-muted);
+  --phone-dot: #fff3;
+  --phone-dot-active: #5eb8ed;
+  --phone-dot-working: #83c8f0;
+  --phone-bubble: #ffffff13;
+  --phone-link: #7fbede;
+  --phone-field: var(--phone-control);
+  --phone-composer-shadow: inset 0 1px #ffffff16, 0 4px 12px #0002;
+  --phone-glass: linear-gradient(135deg, #ffffff1c, #ffffff09);
+  --phone-glass-edge: #ffffff1c;
+  --phone-glass-shadow: inset 0 1px #ffffff19, 0 2px 8px #0002;
+  --wb-font: "Manrope", system-ui, sans-serif;
+  --font-family-text: var(--wb-font);
+  --v2-font-family-sans: var(--wb-font);
+  --phone-type-title: 530 1.375rem/1.75rem var(--wb-font);
+  --phone-type-label: 500 1rem/1.375rem var(--wb-font);
+  --phone-type-body: 400 1rem/1.5rem var(--wb-font);
+  --phone-type-control: 400 0.9375rem/1.25rem var(--wb-font);
+  --phone-type-caption: 400 0.875rem/1.25rem var(--wb-font);
+  --wb-editor: var(--phone-canvas);
+  --wb-chrome: var(--wb-editor);
+  --wb-text: #f4f0e8;
+  --wb-muted: #ffffff94;
+  --wb-subtle: #ffffffa6;
+  --wb-line: #ffffff0e;
+  --wb-hover: var(--phone-control);
+  --wb-active: #ffffff1f;
+  --wb-focus: var(--phone-link);
+  --wb-input: var(--phone-field);
+  --wb-popover: var(--phone-group);
+  --wb-popover-border: var(--phone-glass-edge);
+  --wb-composer-surface: #ffffff0f;
+  --wb-composer-border: #ffffff0f;
+  --wb-composer-border-hover: #ffffff24;
+  --wb-sidebar-surface: var(--phone-group);
+}
+
+/* Resolve the saved UI font on body before passing it to shared controls and portals. */
+html[data-native-mobile] body[data-workbench-theme] > * {
+  --font-family-sans: var(--wb-font);
+}
+
+html[data-native-mobile] body[data-workbench-theme="light"] {
+  --phone-group: #fff;
+  --phone-control: #0000000a;
+  --phone-control-text: #00000094;
+  --phone-dot: #0003;
+  --phone-dot-active: #278dcc;
+  --phone-dot-working: #65afe0;
+  --phone-bubble: #f2f2f0e6;
+  --phone-link: #216b8c;
+  --phone-composer-shadow: inset 0 1px #fff9, 0 3px 12px #1f435b0e, 0 1px 2px #00000008;
+  --phone-glass: linear-gradient(135deg, #ffffff6b, #ffffff1a);
+  --phone-glass-edge: #ffffff6b;
+  --phone-glass-shadow: inset 0 1px #ffffff9e, 0 2px 8px #1f435b0e;
+  --wb-text: #1f211d;
+  --wb-muted: #00000094;
+  --wb-subtle: #000000a3;
+  --wb-line: #00000009;
+  --wb-active: #00000012;
+  --wb-composer-surface: #ffffffeb;
+  --wb-composer-border: #00000009;
+  --wb-composer-border-hover: #00000014;
+}
+
+html[data-native-mobile] [data-component="desktop-workbench"][data-platform="android"] {
+  .wb-mobile-bar {
+    min-height: 44px;
+    gap: 0;
+    padding-inline: calc(var(--phone-inset) - 6px);
+    border: 0;
+    background: var(--wb-editor);
+  }
+
+  .wb-mobile-bar .wb-action {
+    --wb-icon-size: 17px;
+    position: relative;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--phone-control-text);
+  }
+
+  .wb-mobile-bar .wb-action::before {
+    position: absolute;
+    inset: 6px;
+    pointer-events: none;
+    border: 1px solid var(--phone-glass-edge);
+    border-radius: 50%;
+    background: var(--phone-glass);
+    box-shadow: var(--phone-glass-shadow);
+    content: "";
+  }
+
+  .wb-mobile-bar .wb-action:is(:active, [aria-expanded="true"])::before {
+    background-color: var(--wb-active);
+  }
+
+  .wb-mobile-bar .wb-action > .wb-icon {
+    position: relative;
+    pointer-events: none;
+  }
+
+  .wb-mobile-bar:dir(rtl) [data-icon="back"] {
+    scale: -1 1;
+  }
+
+  .wb-mobile-title {
+    text-align: center;
+    font: var(--phone-type-label);
+    letter-spacing: -0.015em;
+  }
+
+  .wb-mobile-conversation {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    padding: 2px 6px;
+    text-align: center;
+  }
+
+  .wb-mobile-conversation :is(h1, p) {
+    overflow: hidden;
+    margin: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .wb-mobile-conversation h1 {
+    font: var(--phone-type-label);
+    letter-spacing: -0.015em;
+  }
+
+  .wb-mobile-conversation p {
+    color: var(--wb-muted);
+    font: var(--phone-type-caption);
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+  }
+}
 
 /* Under Android's edge-to-edge display the WebView spans the system bars. env(safe-area-inset-*)
    is 0 when the WebView is already inset, so padding here is right either way. */

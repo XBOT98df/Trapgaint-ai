@@ -80,6 +80,17 @@ describe("InstructionContext", () => {
           )
           expect(initialized.baseline).not.toContain("outside")
 
+          const personal = Global.personalInstructions(global)
+          yield* Effect.promise(async () => {
+            await fs.mkdir(path.dirname(personal), { recursive: true })
+            await fs.writeFile(personal, '{"baseStyleAndTone":"friendly"}')
+          })
+          expect(yield* SystemContext.reconcile(yield* load, initialized.snapshot)).toMatchObject({
+            _tag: "Updated",
+            text: expect.stringContaining(`Instructions from: ${personal}\n{"baseStyleAndTone":"friendly"}`),
+          })
+          yield* Effect.promise(() => fs.rm(personal))
+
           yield* Effect.promise(() => fs.writeFile(packageFile, "changed"))
           expect(yield* SystemContext.reconcile(yield* load, initialized.snapshot)).toMatchObject({
             _tag: "Updated",

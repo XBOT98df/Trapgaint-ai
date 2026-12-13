@@ -34,7 +34,13 @@ export class NotFoundError extends Schema.TaggedErrorClass<NotFoundError>()("Que
   requestID: QuestionID,
 }) {}
 
-interface PendingEntry {
+export type Input = {
+  sessionID: SessionID
+  questions: ReadonlyArray<Info>
+  tool?: Tool
+}
+
+export interface PendingEntry {
   info: Request
   deferred: Deferred.Deferred<ReadonlyArray<Answer>, RejectedError>
 }
@@ -46,11 +52,8 @@ interface State {
 // Service
 
 export interface Interface {
-  readonly ask: (input: {
-    sessionID: SessionID
-    questions: ReadonlyArray<Info>
-    tool?: Tool
-  }) => Effect.Effect<ReadonlyArray<Answer>, RejectedError>
+  readonly open: (input: Input) => Effect.Effect<PendingEntry>
+  readonly ask: (input: Input) => Effect.Effect<ReadonlyArray<Answer>, RejectedError>
   readonly reply: (input: {
     requestID: QuestionID
     answers: ReadonlyArray<Answer>
@@ -84,11 +87,7 @@ const layer = Layer.effect(
       }),
     )
 
-    const ask = Effect.fn("Question.ask")(function* (input: {
-      sessionID: SessionID
-      questions: ReadonlyArray<Info>
-      tool?: Tool
-    }) {
+    const open = Effect.fn("Question.open")(function* (input: Input) {
       const pending = (yield* InstanceState.get(state)).pending
       const id = QuestionID.ascending()
       yield* Effect.logInfo("asking", { id, questions: input.questions.length })
@@ -100,16 +99,11 @@ const layer = Layer.effect(
         questions: input.questions,
         tool: input.tool,
       }
-      pending.set(id, { info, deferred })
-      yield* events.publish(Event.Asked, info)
-
-      return yield* Effect.ensuring(
-        Deferred.await(deferred),
-        Effect.sync(() => {
-          pending.delete(id)
-        }),
-      )
-    })
+      const entry = { info, deferred }
+      pending.set(id, entry)
+      yield* events.publish(Event.Asked, info).pipe(Effect.onError(() => Effect.sync(() => pending.delete(id))))
+      return entry
+    }, Effect.uninterruptible)
 
     const reply = Effect.fn("Question.reply")(function* (input: {
       requestID: QuestionID
@@ -122,14 +116,15 @@ const layer = Layer.effect(
         return yield* new NotFoundError({ requestID: input.requestID })
       }
       pending.delete(input.requestID)
-      yield* Effect.logInfo("replied", { requestID: input.requestID, answers: input.answers })
-      yield* events.publish(Event.Replied, {
-        sessionID: existing.info.sessionID,
-        requestID: existing.info.id,
-        answers: input.answers.map((a) => [...a]),
-      })
-      yield* Deferred.succeed(existing.deferred, input.answers)
-    })
+      yield* Effect.logInfo("replied", { requestID: input.requestID })
+      yield* events
+        .publish(Event.Replied, {
+          sessionID: existing.info.sessionID,
+          requestID: existing.info.id,
+          answers: input.answers.map((a) => [...a]),
+        })
+        .pipe(Effect.ensuring(Deferred.succeed(existing.deferred, input.answers)))
+    }, Effect.uninterruptible)
 
     const reject = Effect.fn("Question.reject")(function* (requestID: QuestionID) {
       const pending = (yield* InstanceState.get(state)).pending
@@ -140,19 +135,27 @@ const layer = Layer.effect(
       }
       pending.delete(requestID)
       yield* Effect.logInfo("rejected", { requestID })
-      yield* events.publish(Event.Rejected, {
-        sessionID: existing.info.sessionID,
-        requestID: existing.info.id,
-      })
-      yield* Deferred.fail(existing.deferred, new RejectedError())
-    })
+      yield* events
+        .publish(Event.Rejected, {
+          sessionID: existing.info.sessionID,
+          requestID: existing.info.id,
+        })
+        .pipe(Effect.ensuring(Deferred.fail(existing.deferred, new RejectedError())))
+    }, Effect.uninterruptible)
+
+    const ask = (input: Input) =>
+      Effect.acquireUseRelease(
+        open(input),
+        (entry) => Deferred.await(entry.deferred),
+        (entry) => (Deferred.isDoneUnsafe(entry.deferred) ? Effect.void : reject(entry.info.id).pipe(Effect.ignore)),
+      ).pipe(Effect.withSpan("Question.ask"))
 
     const list = Effect.fn("Question.list")(function* () {
       const pending = (yield* InstanceState.get(state)).pending
       return Array.from(pending.values(), (x) => x.info)
     })
 
-    return Service.of({ ask, reply, reject, list })
+    return Service.of({ open, ask, reply, reject, list })
   }),
 )
 

@@ -81,6 +81,7 @@
     "@tanstack/solid-query": "5.91.4",
     "@tanstack/solid-virtual": "catalog:",
     "@thisbeyond/solid-dnd": "0.7.5",
+    "@vscode/codicons": "0.0.45",
     "diff": "catalog:",
     "effect": "catalog:",
     "fuzzysort": "catalog:",

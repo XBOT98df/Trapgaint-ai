@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import type { ToolPart } from "@trapgaint-ai/sdk/v2"
 import type { UiI18n } from "@trapgaint-ai/ui/context/i18n"
 import { dict as en } from "@trapgaint-ai/ui/i18n/en"
-import { toolGroupSummary } from "./tool-group-summary"
+import { completedToolEditChanges, toolGroupSummary } from "./tool-group-summary"
 
 const i18n = {
   t: (key: string, params?: Record<string, unknown>) => {
@@ -24,6 +24,29 @@ const edited = (file: string, additions: number, deletions: number) =>
     input: { filePath: file },
     metadata: { filediff: { file, additions, deletions } },
   })
+
+test("mobile review only links completed edits with a recorded change", () => {
+  const delta = { additions: 1, deletions: 1 }
+  const metadata = { filediff: { file: "notes.md", patch: "@@ -1 +1 @@\n-before\n+after", ...delta } }
+  expect(completedToolEditChanges(part("edit", { metadata }))).toEqual([delta])
+  expect(completedToolEditChanges(part("edit", { status: "error", metadata }))).toEqual([])
+  expect(completedToolEditChanges(part("read", { metadata }))).toEqual([])
+  expect(completedToolEditChanges(edited("notes.md", 1, 1))).toEqual([])
+  expect(
+    completedToolEditChanges(
+      part("edit", {
+        metadata: { filediff: { file: "notes.md", before: "before", after: "after", ...delta } },
+      }),
+    ),
+  ).toEqual([delta])
+  expect(
+    completedToolEditChanges(
+      part("apply_patch", {
+        metadata: { files: [{ filePath: "notes.md", type: "update", patch: metadata.filediff.patch, ...delta }] },
+      }),
+    ),
+  ).toEqual([delta])
+})
 
 const heading = (parts: ToolPart[], active = false) => {
   const summary = toolGroupSummary(parts, i18n, active)
@@ -50,6 +73,13 @@ describe("toolGroupSummary", () => {
     const parts = [part("bash"), part("read", { input: { filePath: "among_us.py" } }), edited("among_us.py", 21, 7)]
     expect(heading(parts)).toBe("Edited among_us.py")
     expect(toolGroupSummary(parts, i18n).changes).toEqual([{ additions: 21, deletions: 7 }])
+  })
+
+  test("an edit's absolute diff and relative input name one file", () => {
+    expect(heading([part("edit", {
+      input: { filePath: "note.txt" },
+      metadata: { filediff: { file: "/workspace/note.txt", additions: 1, deletions: 1 } },
+    })])).toBe("Edited note.txt")
   })
 
   test("several changed files are counted, and edits and writes count together", () => {

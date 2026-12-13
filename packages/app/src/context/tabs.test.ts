@@ -42,6 +42,31 @@ describe("tab migration", () => {
 })
 
 describe("tab memory", () => {
+  test("moves a live prompt between panes and disposes each owner once", () => {
+    createRoot((dispose) => {
+      const main = createTabMemory(getOwner())
+      const side = createTabMemory(getOwner())
+      const released: string[] = []
+      main.ensure("chat", "prompt", () => onCleanup(() => released.push("previous")))
+      main.ensure("chat", "selection", () => "file.ts")
+      const prompt = side.ensure("chat", "prompt", () => {
+        onCleanup(() => released.push("moved"))
+        return { text: "Unsent side draft" }
+      })
+
+      main.adopt("chat", side.take("chat"))
+      side.dispose()
+      expect(side.get("chat", "prompt")).toBeUndefined()
+      expect(main.get<typeof prompt>("chat", "prompt")).toBe(prompt)
+      expect(main.get<string>("chat", "selection")).toBe("file.ts")
+      expect(released).toEqual(["previous"])
+
+      main.dispose()
+      expect(released).toEqual(["previous", "moved"])
+      dispose()
+    })
+  })
+
   test("keeps state until its tab is removed", () => {
     createRoot((dispose) => {
       const memory = createTabMemory(getOwner())

@@ -195,6 +195,7 @@ export type PromptProjectController = ReturnType<typeof createPromptProjectContr
 export function PromptProjectSelector(props: {
   controller: PromptProjectController
   placement?: "bottom" | "bottom-start"
+  triggerLabel?: (name: string) => string
 }) {
   const [triggerReady, setTriggerReady] = createSignal(false)
   let contentRef: HTMLDivElement | undefined
@@ -287,7 +288,12 @@ export function PromptProjectSelector(props: {
         props.controller.setOpen(open)
       }}
     >
-      <DropdownMenu.Trigger as={ProjectTrigger} ref={setTriggerRef} controller={props.controller} />
+      <DropdownMenu.Trigger
+        as={ProjectTrigger}
+        ref={setTriggerRef}
+        controller={props.controller}
+        triggerLabel={props.triggerLabel}
+      />
       <DropdownMenu.Portal>
         <DropdownMenu.Content
           ref={contentRef}
@@ -435,13 +441,17 @@ export function PromptProjectAddButton(props: { controller: PromptProjectControl
   )
 }
 
-function ProjectTrigger(props: ComponentProps<"button"> & { controller: PromptProjectController }) {
-  const [local, rest] = splitProps(props, ["controller", "class", "classList", "onClick", "onKeyDown"])
+function ProjectTrigger(
+  props: ComponentProps<"button"> & { controller: PromptProjectController; triggerLabel?: (name: string) => string },
+) {
+  const [local, rest] = splitProps(props, ["controller", "triggerLabel", "class", "classList", "onClick", "onKeyDown"])
   const project = () => local.controller.selected()
+  const name = () => (project() ? displayName(project()!) : local.controller.labels.new())
   return (
     <button
       {...rest}
       data-action="prompt-project"
+      aria-label={local.triggerLabel?.(name())}
       type="button"
       class="flex h-7 min-w-0 max-w-[203px] items-center gap-1.5 rounded-sm px-1.5 transition-colors focus-visible:bg-v2-overlay-simple-overlay-hover focus-visible:outline-none"
       classList={{
@@ -472,9 +482,7 @@ function ProjectTrigger(props: ComponentProps<"button"> & { controller: PromptPr
           />
         )}
       </Show>
-      <span class="min-w-0 truncate leading-5">
-        {project() ? displayName(project()!) : local.controller.labels.new()}
-      </span>
+      <span class="min-w-0 truncate leading-5">{name()}</span>
       <Icon name="chevron-down" size="small" class="shrink-0 text-v2-icon-icon-muted" />
     </button>
   )

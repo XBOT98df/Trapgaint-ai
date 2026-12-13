@@ -1,5 +1,5 @@
 import type { Message, Session, Part, SnapshotFileDiff, SessionStatus, Provider } from "@trapgaint-ai/sdk/v2"
-import type { FileDiffInfo } from "@trapgaint-ai/client/promise"
+import type { FileDiffInfo, SessionMessageInfo } from "@trapgaint-ai/client/promise"
 import { createSimpleContext } from "@trapgaint-ai/ui/context"
 import { PreloadMultiFileDiffResult } from "@pierre/diffs/ssr"
 
@@ -29,6 +29,9 @@ type Data = {
   }
   message: {
     [sessionID: string]: Message[]
+  }
+  session_message?: {
+    [sessionID: string]: SessionMessageInfo[]
   }
   part: {
     [messageID: string]: Part[]

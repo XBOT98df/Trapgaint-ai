@@ -6,8 +6,9 @@ import { Switch } from "@trapgaint-ai/ui/v2/switch-v2"
 import { TextInputV2 } from "@trapgaint-ai/ui/v2/text-input-v2"
 import { useDialog } from "@trapgaint-ai/ui/context/dialog"
 import { useLanguage } from "@/context/language"
-import { usePlatform } from "@/context/platform"
+import { isAgentWorkbench, isDesktopWorkbench, usePlatform } from "@/context/platform"
 import { useUpdaterAction } from "../updater-action"
+import { SettingsChangelog } from "../settings-changelog"
 import { useSettings } from "@/context/settings"
 import { ExternalLink } from "../external-link"
 import { SettingsListV2 } from "./parts/list"
@@ -81,7 +82,10 @@ const PermissionScopeSetting: Component<{ controller: PermissionScopeController 
           checked={props.controller.accepting()}
           disabled={!props.controller.enabled()}
           onChange={props.controller.set}
-        />
+          hideLabel
+        >
+          {language.t("command.permissions.autoaccept.enable")}
+        </Switch>
       </div>
     </SettingsRowV2>
   )
@@ -89,6 +93,7 @@ const PermissionScopeSetting: Component<{ controller: PermissionScopeController 
 
 const ShellSetting: Component<{ controller: ShellSettingsController }> = (props) => {
   const language = useLanguage()
+  const workbench = isAgentWorkbench(usePlatform())
   const options = createMemo(() =>
     createShellOptions({
       shells: props.controller.shells(),
@@ -103,6 +108,8 @@ const ShellSetting: Component<{ controller: ShellSettingsController }> = (props)
       <SelectV2
         appearance="inline"
         data-action="settings-shell"
+        modal={workbench}
+        aria-label={language.t("settings.general.row.shell.title")}
         options={options()}
         current={options().find((option) => option.value === props.controller.current()) ?? options()[0]}
         placement="bottom-end"
@@ -119,11 +126,15 @@ const ShellSetting: Component<{ controller: ShellSettingsController }> = (props)
   )
 }
 
-const AppearanceSection: Component<{ controller: AppearanceSettingsController }> = (props) => {
+const AppearanceSection: Component<{ standalone?: boolean }> = (props) => {
+  const controller = createAppearanceSettingsController()
   const language = useLanguage()
+  const workbench = isAgentWorkbench(usePlatform())
   return (
     <div class="settings-v2-section">
-      <h3 class="settings-v2-section-title">{language.t("settings.general.section.appearance")}</h3>
+      <Show when={!props.standalone}>
+        <h3 class="settings-v2-section-title">{language.t("settings.general.section.appearance")}</h3>
+      </Show>
       <SettingsListV2>
         <SettingsRowV2
           title={language.t("settings.general.row.colorScheme.title")}
@@ -132,8 +143,10 @@ const AppearanceSection: Component<{ controller: AppearanceSettingsController }>
           <SelectV2
             appearance="inline"
             data-action="settings-color-scheme"
+            aria-label={language.t("settings.general.row.colorScheme.title")}
+            modal={workbench}
             options={schemeOptions}
-            current={schemeOptions.find((option) => option === props.controller.scheme.current())}
+            current={schemeOptions.find((option) => option === controller.scheme.current())}
             placement="bottom-end"
             gutter={6}
             label={(option) => {
@@ -141,7 +154,7 @@ const AppearanceSection: Component<{ controller: AppearanceSettingsController }>
               if (option === "light") return language.t("theme.scheme.light")
               return language.t("theme.scheme.dark")
             }}
-            onSelect={(option) => option && props.controller.scheme.select(option)}
+            onSelect={(option) => option && controller.scheme.select(option)}
           />
         </SettingsRowV2>
 
@@ -150,7 +163,7 @@ const AppearanceSection: Component<{ controller: AppearanceSettingsController }>
           description={
             <>
               {language.t("settings.general.row.theme.description")}{" "}
-              <ExternalLink class="settings-v2-link" href="https://trapgaint.studio/docs/themes/">
+              <ExternalLink class="settings-v2-link" href="https://trapgaint.bond/docs/themes">
                 {language.t("common.learnMore")}
               </ExternalLink>
             </>
@@ -159,19 +172,21 @@ const AppearanceSection: Component<{ controller: AppearanceSettingsController }>
           <SelectV2
             appearance="inline"
             data-action="settings-theme"
-            options={props.controller.theme.options()}
-            current={props.controller.theme.current()}
+            aria-label={language.t("settings.general.row.theme.title")}
+            modal={workbench}
+            options={controller.theme.options()}
+            current={controller.theme.current()}
             placement="bottom-end"
             gutter={6}
             value={(option) => option.id}
             label={(option) => option.name}
-            onSelect={props.controller.theme.select}
+            onSelect={controller.theme.select}
           />
         </SettingsRowV2>
 
-        <FontSetting kind="ui" fonts={props.controller.fonts} />
-        <FontSetting kind="code" fonts={props.controller.fonts} />
-        <FontSetting kind="terminal" fonts={props.controller.fonts} />
+        <FontSetting kind="ui" fonts={controller.fonts} />
+        <FontSetting kind="code" fonts={controller.fonts} />
+        <FontSetting kind="terminal" fonts={controller.fonts} />
       </SettingsListV2>
     </div>
   )
@@ -205,15 +220,16 @@ const FontSetting: Component<{
   )
 }
 
-const SoundsSection: Component<{ controller: SoundSettingsController }> = (props) => {
+function SoundsSection() {
+  const controller = createSoundSettingsController()
   const language = useLanguage()
   return (
     <div class="settings-v2-section">
       <h3 class="settings-v2-section-title">{language.t("settings.general.section.sounds")}</h3>
       <SettingsListV2>
-        <SoundSetting kind="agent" channel={props.controller.agent} />
-        <SoundSetting kind="permissions" channel={props.controller.permissions} />
-        <SoundSetting kind="errors" channel={props.controller.errors} />
+        <SoundSetting kind="agent" channel={controller.agent} />
+        <SoundSetting kind="permissions" channel={controller.permissions} />
+        <SoundSetting kind="errors" channel={controller.errors} />
       </SettingsListV2>
     </div>
   )
@@ -225,11 +241,14 @@ const SoundSetting: Component<{
 }> = (props) => {
   const language = useLanguage()
   const config = () => soundSettings[props.kind]
+  const workbench = isAgentWorkbench(usePlatform())
   return (
     <SettingsRowV2 title={language.t(config().title)} description={language.t(config().description)}>
       <SelectV2
         appearance="inline"
         data-action={config().action}
+        modal={workbench}
+        aria-label={language.t(config().title)}
         options={soundOptions}
         current={props.channel.current()}
         value={(option) => option.id}
@@ -245,6 +264,7 @@ const SoundSetting: Component<{
 
 const LanguageSetting = () => {
   const language = useLanguage()
+  const workbench = isAgentWorkbench(usePlatform())
   const options = createMemo(() =>
     language.locales.map((locale) => ({
       value: locale,
@@ -259,6 +279,8 @@ const LanguageSetting = () => {
       <SelectV2
         appearance="inline"
         data-action="settings-language"
+        modal={workbench}
+        aria-label={language.t("settings.general.row.language.title")}
         options={options()}
         placement="bottom-end"
         gutter={6}
@@ -268,6 +290,92 @@ const LanguageSetting = () => {
         onSelect={(option) => option && language.setLocale(option.value)}
       />
     </SettingsRowV2>
+  )
+}
+
+function NotificationsSection() {
+  const language = useLanguage()
+  const settings = useSettings()
+  return (
+    <div class="settings-v2-section">
+      <h3 class="settings-v2-section-title">{language.t("settings.general.section.notifications")}</h3>
+
+      <SettingsListV2>
+        <SettingsRowV2
+          title={language.t("settings.general.notifications.agent.title")}
+          description={language.t("settings.general.notifications.agent.description")}
+        >
+          <div data-action="settings-notifications-agent">
+            <Switch
+              hideLabel
+              checked={settings.notifications.agent()}
+              onChange={(checked) => settings.notifications.setAgent(checked)}
+            >
+              {language.t("settings.general.notifications.agent.title")}
+            </Switch>
+          </div>
+        </SettingsRowV2>
+
+        <SettingsRowV2
+          title={language.t("settings.general.notifications.permissions.title")}
+          description={language.t("settings.general.notifications.permissions.description")}
+        >
+          <div data-action="settings-notifications-permissions">
+            <Switch
+              hideLabel
+              checked={settings.notifications.permissions()}
+              onChange={(checked) => settings.notifications.setPermissions(checked)}
+            >
+              {language.t("settings.general.notifications.permissions.title")}
+            </Switch>
+          </div>
+        </SettingsRowV2>
+
+        <SettingsRowV2
+          title={language.t("settings.general.notifications.errors.title")}
+          description={language.t("settings.general.notifications.errors.description")}
+        >
+          <div data-action="settings-notifications-errors">
+            <Switch
+              hideLabel
+              checked={settings.notifications.errors()}
+              onChange={(checked) => settings.notifications.setErrors(checked)}
+            >
+              {language.t("settings.general.notifications.errors.title")}
+            </Switch>
+          </div>
+        </SettingsRowV2>
+      </SettingsListV2>
+    </div>
+  )
+}
+
+export function SettingsNotificationsV2() {
+  const language = useLanguage()
+  return (
+    <>
+      <div class="settings-v2-tab-header">
+        <h2 class="settings-v2-tab-title">{language.t("workbench.settings.notifications")}</h2>
+      </div>
+      <div class="settings-v2-tab-body">
+        <NotificationsSection />
+        <SoundsSection />
+      </div>
+    </>
+  )
+}
+
+export function SettingsAppearanceV2() {
+  const language = useLanguage()
+  return (
+    <>
+      <div class="settings-v2-tab-header">
+        <h2 class="settings-v2-tab-title">{language.t("settings.general.section.appearance")}</h2>
+      </div>
+      <div class="settings-v2-tab-body">
+        <AppearanceSection standalone />
+      </div>
+    </>
   )
 }
 
@@ -282,12 +390,11 @@ export const SettingsGeneralV2: Component<{
   const updater = useUpdaterAction()
   const permissionScope = createPermissionScopeController(() => props.sessionID)
   const shell = createShellSettingsController()
-  const appearance = createAppearanceSettingsController()
-  const sounds = createSoundSettingsController()
-  const desktop = createMemo(() => platform.platform === "desktop")
+  const workbench = isAgentWorkbench(platform)
+  const desktop = isDesktopWorkbench(platform)
 
   const [pinchZoom, { mutate: setPinchZoom }] = createResource(
-    () => desktop() && "getPinchZoomEnabled" in platform,
+    () => !!platform.getPinchZoomEnabled,
     () => Promise.resolve(platform.getPinchZoomEnabled?.() ?? false).catch(() => false),
     { initialValue: false },
   )
@@ -329,47 +436,53 @@ export const SettingsGeneralV2: Component<{
       <SettingsListV2>
         <LanguageSetting />
 
-        <PermissionScopeSetting controller={permissionScope} />
+        <Show when={!workbench}>
+          <PermissionScopeSetting controller={permissionScope} />
+        </Show>
 
-        <ShellSetting controller={shell} />
+        <Show when={platform.os !== "android" || shell.shells().length}>
+          <ShellSetting controller={shell} />
+        </Show>
 
-        <SettingsRowV2
-          title={language.t("settings.general.row.reasoningSummaries.title")}
-          description={language.t("settings.general.row.reasoningSummaries.description")}
-        >
-          <div data-action="settings-feed-reasoning-summaries">
-            <Switch
-              checked={settings.general.showReasoningSummaries()}
-              onChange={(checked) => settings.general.setShowReasoningSummaries(checked)}
-            />
-          </div>
-        </SettingsRowV2>
+        <Show when={!workbench}>
+          <SettingsRowV2
+            title={language.t("settings.general.row.reasoningSummaries.title")}
+            description={language.t("settings.general.row.reasoningSummaries.description")}
+          >
+            <div data-action="settings-feed-reasoning-summaries">
+              <Switch
+                checked={settings.general.showReasoningSummaries()}
+                onChange={(checked) => settings.general.setShowReasoningSummaries(checked)}
+              />
+            </div>
+          </SettingsRowV2>
 
-        <SettingsRowV2
-          title={language.t("settings.general.row.shellToolPartsExpanded.title")}
-          description={language.t("settings.general.row.shellToolPartsExpanded.description")}
-        >
-          <div data-action="settings-feed-shell-tool-parts-expanded">
-            <Switch
-              checked={settings.general.shellToolPartsExpanded()}
-              onChange={(checked) => settings.general.setShellToolPartsExpanded(checked)}
-            />
-          </div>
-        </SettingsRowV2>
+          <SettingsRowV2
+            title={language.t("settings.general.row.shellToolPartsExpanded.title")}
+            description={language.t("settings.general.row.shellToolPartsExpanded.description")}
+          >
+            <div data-action="settings-feed-shell-tool-parts-expanded">
+              <Switch
+                checked={settings.general.shellToolPartsExpanded()}
+                onChange={(checked) => settings.general.setShellToolPartsExpanded(checked)}
+              />
+            </div>
+          </SettingsRowV2>
 
-        <SettingsRowV2
-          title={language.t("settings.general.row.editToolPartsExpanded.title")}
-          description={language.t("settings.general.row.editToolPartsExpanded.description")}
-        >
-          <div data-action="settings-feed-edit-tool-parts-expanded">
-            <Switch
-              checked={settings.general.editToolPartsExpanded()}
-              onChange={(checked) => settings.general.setEditToolPartsExpanded(checked)}
-            />
-          </div>
-        </SettingsRowV2>
+          <SettingsRowV2
+            title={language.t("settings.general.row.editToolPartsExpanded.title")}
+            description={language.t("settings.general.row.editToolPartsExpanded.description")}
+          >
+            <div data-action="settings-feed-edit-tool-parts-expanded">
+              <Switch
+                checked={settings.general.editToolPartsExpanded()}
+                onChange={(checked) => settings.general.setEditToolPartsExpanded(checked)}
+              />
+            </div>
+          </SettingsRowV2>
+        </Show>
 
-        <Show when={mobile() && import.meta.env.VITE_TRAPGAINT_CHANNEL !== "prod"}>
+        <Show when={!workbench && mobile() && import.meta.env.VITE_TRAPGAINT_CHANNEL !== "prod"}>
           <SettingsRowV2
             title={language.t("settings.general.row.mobileTitlebarBottom.title")}
             description={language.t("settings.general.row.mobileTitlebarBottom.description")}
@@ -442,82 +555,52 @@ export const SettingsGeneralV2: Component<{
     </div>
   )
 
-  const NotificationsSection = () => (
-    <div class="settings-v2-section">
-      <h3 class="settings-v2-section-title">{language.t("settings.general.section.notifications")}</h3>
-
-      <SettingsListV2>
-        <SettingsRowV2
-          title={language.t("settings.general.notifications.agent.title")}
-          description={language.t("settings.general.notifications.agent.description")}
-        >
-          <div data-action="settings-notifications-agent">
-            <Switch
-              checked={settings.notifications.agent()}
-              onChange={(checked) => settings.notifications.setAgent(checked)}
-            />
-          </div>
-        </SettingsRowV2>
-
-        <SettingsRowV2
-          title={language.t("settings.general.notifications.permissions.title")}
-          description={language.t("settings.general.notifications.permissions.description")}
-        >
-          <div data-action="settings-notifications-permissions">
-            <Switch
-              checked={settings.notifications.permissions()}
-              onChange={(checked) => settings.notifications.setPermissions(checked)}
-            />
-          </div>
-        </SettingsRowV2>
-
-        <SettingsRowV2
-          title={language.t("settings.general.notifications.errors.title")}
-          description={language.t("settings.general.notifications.errors.description")}
-        >
-          <div data-action="settings-notifications-errors">
-            <Switch
-              checked={settings.notifications.errors()}
-              onChange={(checked) => settings.notifications.setErrors(checked)}
-            />
-          </div>
-        </SettingsRowV2>
-      </SettingsListV2>
-    </div>
-  )
-
   const UpdatesSection = () => (
     <div class="settings-v2-section">
       <h3 class="settings-v2-section-title">{language.t("settings.general.section.updates")}</h3>
 
       <SettingsListV2>
-        <SettingsRowV2
-          title={language.t("settings.general.row.releaseNotes.title")}
-          description={language.t("settings.general.row.releaseNotes.description")}
-        >
-          <div data-action="settings-release-notes">
-            <Switch
-              checked={settings.general.releaseNotes()}
-              onChange={(checked) => settings.general.setReleaseNotes(checked)}
-            />
-          </div>
-        </SettingsRowV2>
+        <Show when={desktop}>
+          <SettingsRowV2
+            title={language.t("settings.general.row.releaseNotes.title")}
+            description={language.t("settings.general.row.releaseNotes.description")}
+          >
+            <div data-action="settings-release-notes">
+              <Switch
+                hideLabel
+                checked={settings.general.releaseNotes()}
+                onChange={(checked) => settings.general.setReleaseNotes(checked)}
+              >
+                {language.t("settings.general.row.releaseNotes.title")}
+              </Switch>
+            </div>
+          </SettingsRowV2>
+        </Show>
 
-        <SettingsRowV2
-          title={language.t("settings.updates.row.check.title")}
-          description={language.t("settings.updates.row.check.description")}
-        >
-          <ButtonV2 size="normal" variant="neutral" disabled={!updater.action().run} onClick={() => updater.run()}>
-            {language.t(updater.action().label)}
-          </ButtonV2>
-        </SettingsRowV2>
+        <Show when={desktop || platform.updater}>
+          <SettingsRowV2
+            title={language.t("settings.updates.row.check.title")}
+            description={<span role="status">{updater.description()}</span>}
+          >
+            <ButtonV2
+              data-action="settings-check-updates"
+              size="normal"
+              variant="neutral"
+              disabled={!updater.action().run}
+              onClick={updater.run}
+            >
+              {language.t(updater.action().label)}
+            </ButtonV2>
+          </SettingsRowV2>
+        </Show>
+        <SettingsChangelog />
       </SettingsListV2>
     </div>
   )
 
   // We can probably remove this, right?
   const DisplaySection = () => (
-    <Show when={desktop()}>
+    <Show when={platform.getPinchZoomEnabled && platform.setPinchZoomEnabled}>
       <div class="settings-v2-section">
         <h3 class="settings-v2-section-title">{language.t("settings.general.section.display")}</h3>
 
@@ -527,7 +610,9 @@ export const SettingsGeneralV2: Component<{
             description={language.t("settings.general.row.pinchZoom.description")}
           >
             <div data-action="settings-pinch-zoom">
-              <Switch checked={pinchZoom.latest} onChange={onPinchZoomChange} />
+              <Switch hideLabel checked={pinchZoom.latest} onChange={onPinchZoomChange}>
+                {language.t("settings.general.row.pinchZoom.title")}
+              </Switch>
             </div>
           </SettingsRowV2>
         </SettingsListV2>
@@ -552,19 +637,19 @@ export const SettingsGeneralV2: Component<{
 
         <GeneralSection />
 
-        <AppearanceSection controller={appearance} />
-
-        <NotificationsSection />
-
-        <SoundsSection controller={sounds} />
-
-        <Show when={desktop()}>
-          <UpdatesSection />
+        <Show when={!workbench}>
+          <AppearanceSection />
+          <NotificationsSection />
+          <SoundsSection />
         </Show>
+
+        <UpdatesSection />
 
         <DisplaySection />
 
-        <AdvancedSection />
+        <Show when={!workbench}>
+          <AdvancedSection />
+        </Show>
       </div>
     </>
   )

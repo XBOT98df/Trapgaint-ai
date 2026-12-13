@@ -82,6 +82,7 @@ export function DialogSelectDirectoryV2(props: DialogSelectDirectoryV2Props) {
   const start = createMemo(
     () =>
       props.start ||
+      ServerConnection.defaultDirectory(props.server) ||
       sync.data.path.home ||
       sync.data.path.directory ||
       fallbackPath()?.home ||

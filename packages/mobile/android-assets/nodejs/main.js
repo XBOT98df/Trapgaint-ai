@@ -10,8 +10,8 @@
 // 4096 and falls back to any free port, and the port it actually got is reported back below.
 
 import { randomUUID } from "node:crypto"
-import * as fs from "node:fs"
-import * as path from "node:path"
+import fs from "node:fs"
+import path from "node:path"
 
 const username = "trapgaint"
 const password = randomUUID()
@@ -45,7 +45,12 @@ function describe(error) {
 async function main() {
   const state = process.env.TRAPGAINT_STATE_HOME ?? process.env.XDG_STATE_HOME
   if (!state) throw new Error("TRAPGAINT_STATE_HOME must be set to the app's private files directory")
-  fs.mkdirSync(state, { recursive: true })
+  // stageBundle replaces the extracted JavaScript directory after each APK update.
+  // Keep project files in a sibling directory that outlives the installed bundle.
+  const defaultDirectory = path.join(state, "Projects")
+  fs.mkdirSync(defaultDirectory, { recursive: true })
+  process.chdir(defaultDirectory)
+  exposeNode(state)
 
   Object.assign(process.env, {
     // Authentication is read from the environment rather than from listen options — see
@@ -55,6 +60,7 @@ async function main() {
     TRAPGAINT_SERVER_PASSWORD: password,
     XDG_STATE_HOME: state,
     TRAPGAINT_CLIENT: "mobile",
+    PWD: process.cwd(),
   })
   ensureLoopbackNoProxy()
 
@@ -72,7 +78,38 @@ async function main() {
     void listener.stop(true).finally(() => process.exit(0))
   })
 
-  report({ type: "ready", url: listener.url.toString(), username, password, pid: process.pid })
+  report({
+    type: "ready",
+    url: listener.url.toString(),
+    username,
+    password,
+    pid: process.pid,
+    defaultDirectory: process.cwd(),
+  })
+}
+
+/** Android installs the Node executable as libnode.so. Give child processes the familiar
+ *  command name without copying an executable into app storage or putting Projects on PATH.
+ *  The install path may change after an APK update. */
+function exposeNode(state) {
+  const bin = path.join(state, ".runtime-bin")
+  const node = path.join(bin, "node")
+  try {
+    fs.mkdirSync(bin, { recursive: true, mode: 0o700 })
+    if (!fs.lstatSync(bin).isDirectory() || fs.readdirSync(bin).some((name) => name !== "node")) return
+    const existing = fs.lstatSync(node, { throwIfNoEntry: false })
+    if (existing && !existing.isSymbolicLink()) return
+    if (!existing || fs.readlinkSync(node) !== process.execPath) {
+      fs.chmodSync(bin, 0o700)
+      if (existing) fs.unlinkSync(node)
+      fs.symlinkSync(process.execPath, node)
+    }
+    fs.chmodSync(bin, 0o500)
+    process.env.PATH = [process.env.PATH, bin].filter(Boolean).join(path.delimiter)
+  } catch (error) {
+    // A filesystem that refuses links should still allow the local server to start.
+    console.warn("Could not expose the embedded node command", error.code)
+  }
 }
 
 /** A proxy configured for the device must not swallow requests to the app's own server. */

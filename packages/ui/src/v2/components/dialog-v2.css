@@ -244,8 +244,8 @@
 }
 
 
-/* Full-screen settings override for v2 */
-[data-component="dialog-v2"][data-variant="settings"] {
+/* Full-screen dialogs occupy the frame, including the area behind the sidebar. */
+[data-component="dialog-v2"][data-fullscreen] {
   align-items: stretch;
   justify-content: stretch;
   padding: 0 !important;
@@ -275,12 +275,12 @@
 }
 
 /* Hide the overlay backdrop and sidebar when v2 settings is open */
-body:has([data-component="dialog-v2"][data-variant="settings"]) [data-component="dialog-overlay"] {
+body:has([data-component="dialog-v2"][data-fullscreen]) [data-component="dialog-overlay"] {
   background-color: transparent !important;
   pointer-events: none !important;
 }
 
-body:has([data-component="dialog-v2"][data-variant="settings"]) [data-component="sidebar"] {
+body:has([data-component="dialog-v2"][data-fullscreen]) [data-component="sidebar"] {
   display: none !important;
 }
 

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import {
   hasExistingWebState,
   initialAgentVisibility,
+  initialOnboarding,
   isAppUpgrade,
   layoutTransitionState,
   maximumSunsetTimeout,
@@ -11,6 +12,31 @@ import {
   shouldDisplayTabsToast,
   shouldEnableNewLayout,
 } from "./settings"
+
+describe("first-run onboarding", () => {
+  test("starts on a fresh native profile, including Android", () => {
+    expect(initialOnboarding("desktop", {}, false)).toBe("pending")
+  })
+
+  test("skips existing installs with either a prior version or older settings", () => {
+    expect(initialOnboarding("desktop", { version: "1.1.2" }, false)).toBe("done")
+    expect(initialOnboarding("desktop", {}, true)).toBe("done")
+  })
+
+  test("resumes an interrupted setup even after startup wrote the layout defaults and app version", () => {
+    expect(initialOnboarding("desktop", { version: "1.1.2", onboarding: "pending" }, true)).toBe("pending")
+  })
+
+  test("keeps completed and skipped onboarding closed on future launches", () => {
+    expect(initialOnboarding("desktop", { onboarding: "done" }, false)).toBe("done")
+    expect(initialOnboarding("desktop", { version: "1.1.2", onboarding: "done" }, true)).toBe("done")
+  })
+
+  test("does not enable onboarding on the web", () => {
+    expect(initialOnboarding("web", {}, false)).toBeUndefined()
+    expect(initialOnboarding("web", { onboarding: "pending" }, true)).toBeUndefined()
+  })
+})
 
 describe("agent visibility", () => {
   test("shows the picker for existing profiles and hides it for first-time installs", () => {

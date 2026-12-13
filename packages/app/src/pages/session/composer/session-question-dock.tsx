@@ -1,7 +1,8 @@
-import { For, Show, createEffect, createMemo, onCleanup, onMount, type Component } from "solid-js"
+import { For, Show, createEffect, createMemo, onCleanup, onMount, type Component, type JSX } from "solid-js"
 import { createStore } from "solid-js/store"
 import { useMutation } from "@tanstack/solid-query"
 import { Button } from "@trapgaint-ai/ui/button"
+import { IconButton } from "@trapgaint-ai/ui/icon-button"
 import { DockPrompt } from "@trapgaint-ai/session-ui/dock-prompt"
 import { Icon } from "@trapgaint-ai/ui/icon"
 import { useSpring } from "@trapgaint-ai/ui/motion-spring"
@@ -11,7 +12,8 @@ import { useLanguage } from "@/context/language"
 import { useSDK } from "@/context/sdk"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { createResizeObserver } from "@solid-primitives/resize-observer"
-import { useServerSDK } from "@/context/server-sdk"
+import { useSync } from "@/context/sync"
+import { formatServerError, isQuestionNotFoundError } from "@/utils/server-errors"
 import { ScopedKey } from "@/utils/server-scope"
 
 const cache = new Map<string, { tab: number; answers: QuestionAnswer[]; custom: string[]; customOn: boolean[] }>()
@@ -61,18 +63,25 @@ function Option(props: {
   )
 }
 
-export const SessionQuestionDock: Component<{ request: QuestionRequest; onSubmit: () => void }> = (props) => {
-  const sdk = useSDK()
-  const serverSDK = useServerSDK()
+export const SessionQuestionDock: Component<{
+  request: QuestionRequest
+  onSubmit: () => void
+  stop?: JSX.Element
+  onFollowup?: VoidFunction
+}> = (props) => {
+  // A response may finish after a tab switch. Keep it scoped to the original server and request.
+  const sdk = useSDK()()
+  const sync = useSync()()
   const language = useLanguage()
-  const cacheKey = ScopedKey.from(serverSDK().scope, props.request.id)
+  const target = { sessionID: props.request.sessionID, requestID: props.request.id }
+  const cacheKey = ScopedKey.from(sdk.scope, target.sessionID, target.requestID)
 
   const questions = createMemo(() => props.request.questions)
   const total = createMemo(() => questions().length)
 
   const cached = cache.get(cacheKey)
   const [store, setStore] = createStore({
-    tab: cached?.tab ?? 0,
+    tab: cached && cached.tab < total() ? cached.tab : 0,
     answers: cached?.answers ?? ([] as QuestionAnswer[]),
     custom: cached?.custom ?? ([] as string[]),
     customOn: cached?.customOn ?? ([] as boolean[]),
@@ -85,7 +94,7 @@ export const SessionQuestionDock: Component<{ request: QuestionRequest; onSubmit
   let root: HTMLDivElement | undefined
   let optionsRef: HTMLDivElement | undefined
   let customRef: HTMLButtonElement | undefined
-  let optsRef: HTMLButtonElement[] = []
+  const optsRef: HTMLButtonElement[] = []
   let replied = false
   let focusFrame: number | undefined
 
@@ -94,7 +103,8 @@ export const SessionQuestionDock: Component<{ request: QuestionRequest; onSubmit
   const input = createMemo(() => store.custom[store.tab] ?? "")
   const on = createMemo(() => store.customOn[store.tab] === true)
   const multi = createMemo(() => question()?.multiple === true)
-  const count = createMemo(() => options().length + 1)
+  const custom = createMemo(() => !!question() && question().custom !== false)
+  const count = createMemo(() => options().length + Number(custom()))
 
   const summary = createMemo(() => {
     const n = Math.min(store.tab + 1, total())
@@ -107,26 +117,6 @@ export const SessionQuestionDock: Component<{ request: QuestionRequest; onSubmit
   const collapse = useSpring(() => (store.minimized ? 1 : 0), { visualDuration: 0.3, bounce: 0 })
   const hidden = createMemo(() => Math.max(0, Math.min(1, collapse())))
   const optionsOff = createMemo(() => hidden() > 0.98)
-
-  const customUpdate = (value: string, selected: boolean = on()) => {
-    const prev = input().trim()
-    const next = value.trim()
-
-    setStore("custom", store.tab, value)
-    if (!selected) return
-
-    if (multi()) {
-      setStore("answers", store.tab, (current = []) => {
-        const removed = prev ? current.filter((item) => item.trim() !== prev) : current
-        if (!next) return removed
-        if (removed.some((item) => item.trim() === next)) return removed
-        return [...removed, next]
-      })
-      return
-    }
-
-    setStore("answers", store.tab, next ? [next] : [])
-  }
 
   const measure = () => {
     if (!root) return
@@ -154,20 +144,22 @@ export const SessionQuestionDock: Component<{ request: QuestionRequest; onSubmit
 
   const pickFocus = (tab: number = store.tab) => {
     const list = questions()[tab]?.options ?? []
-    if (store.customOn[tab] === true) return list.length
+    if (questions()[tab]?.custom !== false && store.customOn[tab] === true) return list.length
     return Math.max(
       0,
       list.findIndex((item) => store.answers[tab]?.includes(item.label) ?? false),
     )
   }
 
-  const focus = (i: number) => {
+  const focus = (i: number, initial = false) => {
     const next = clamp(i)
     setStore("focus", next)
     if (store.editing) return
     if (focusFrame !== undefined) cancelAnimationFrame(focusFrame)
     focusFrame = requestAnimationFrame(() => {
       focusFrame = undefined
+      if (store.editing || store.minimized || sending()) return
+      if (initial && document.activeElement && document.activeElement !== document.body) return
       const el = next === options().length ? customRef : optsRef[next]
       el?.focus()
     })
@@ -195,7 +187,7 @@ export const SessionQuestionDock: Component<{ request: QuestionRequest; onSubmit
       if (raf !== undefined) cancelAnimationFrame(raf)
     })
 
-    focus(pickFocus())
+    focus(pickFocus(), true)
   })
 
   createEffect(() => {
@@ -208,70 +200,67 @@ export const SessionQuestionDock: Component<{ request: QuestionRequest; onSubmit
 
   onCleanup(() => {
     if (focusFrame !== undefined) cancelAnimationFrame(focusFrame)
-    if (replied) return
+    if (replied || !sync.data.question[target.sessionID]?.some((item) => item.id === target.requestID)) {
+      cache.delete(cacheKey)
+      return
+    }
     cache.set(cacheKey, {
       tab: store.tab,
       answers: store.answers.map((a) => (a ? [...a] : [])),
       custom: store.custom.map((s) => s ?? ""),
       customOn: store.customOn.map((b) => b ?? false),
     })
+    // A collapsed question can also be resolved in a different client.
+    if (cache.size > 40) cache.delete(cache.keys().next().value!)
   })
 
-  const fail = (err: unknown) => {
-    const message = err instanceof Error ? err.message : String(err)
-    showToast({ title: language.t("common.requestFailed"), description: message })
+  const finish = () => {
+    replied = true
+    cache.delete(cacheKey)
+    // The event stream may disconnect while a reply is in flight. An HTTP acknowledgement
+    // closes only this request, never a newer question or an unrelated permission prompt.
+    if (!sync.data.question[target.sessionID]?.some((item) => item.id === target.requestID)) return
+    sync.set("question", target.sessionID, (items) => items.filter((item) => item.id !== target.requestID))
   }
 
-  const replyMutation = useMutation(() => ({
-    mutationFn: (answers: QuestionAnswer[]) =>
-      sdk().api.question.reply({ sessionID: props.request.sessionID, requestID: props.request.id, answers }),
-    onMutate: () => {
-      props.onSubmit()
+  const response = useMutation(() => ({
+    mutationFn: (answers: QuestionAnswer[] | undefined) =>
+      answers ? sdk.api.question.reply({ ...target, answers }) : sdk.api.question.reject(target),
+    onMutate: () => props.onSubmit(),
+    onSuccess: finish,
+    onError: (err: unknown) => {
+      if (isQuestionNotFoundError(err, target.requestID)) finish()
+      showToast({ title: language.t("common.requestFailed"), description: formatServerError(err, language.t) })
     },
-    onSuccess: () => {
-      replied = true
-      cache.delete(cacheKey)
-    },
-    onError: fail,
   }))
 
-  const rejectMutation = useMutation(() => ({
-    mutationFn: () => sdk().api.question.reject({ sessionID: props.request.sessionID, requestID: props.request.id }),
-    onMutate: () => {
-      props.onSubmit()
-    },
-    onSuccess: () => {
-      replied = true
-      cache.delete(cacheKey)
-    },
-    onError: fail,
-  }))
+  const sending = () => response.isPending || replied
 
-  const sending = createMemo(() => replyMutation.isPending || rejectMutation.isPending)
-
-  const reply = async (answers: QuestionAnswer[]) => {
+  const reject = () => {
     if (sending()) return
-    await replyMutation.mutateAsync(answers)
+    response.mutate(undefined)
   }
 
-  const reject = async () => {
-    if (sending()) return
-    await rejectMutation.mutateAsync()
+  // Keep typed text separate from the selected labels. Typing through an existing
+  // label and then editing it must not uncheck the original selection.
+  const answer = (i: number) => {
+    const question = questions()[i]
+    if (!question) return []
+    const selected = (store.answers[i] ?? []).filter(
+      (label) => label.trim() && question.options.some((option) => option.label === label),
+    )
+    if (question.custom === false || !store.customOn[i]) return selected
+    const text = store.custom[i]?.trim()
+    if (!text) return question.multiple ? selected : []
+    return question.multiple ? [...new Set([...selected, text])] : [text]
   }
-
-  const submit = () => void reply(questions().map((_, i) => store.answers[i] ?? []))
-
-  const answered = (i: number) => {
-    if ((store.answers[i]?.length ?? 0) > 0) return true
-    return store.customOn[i] === true && (store.custom[i] ?? "").trim().length > 0
-  }
+  const answered = (i: number) => answer(i).length > 0
 
   const picked = (answer: string) => store.answers[store.tab]?.includes(answer) ?? false
 
-  const pick = (answer: string, custom: boolean = false) => {
+  const pick = (answer: string) => {
     setStore("answers", store.tab, [answer])
-    if (custom) setStore("custom", store.tab, answer)
-    if (!custom) setStore("customOn", store.tab, false)
+    setStore("customOn", store.tab, false)
     setStore("editing", false)
   }
 
@@ -286,33 +275,18 @@ export const SessionQuestionDock: Component<{ request: QuestionRequest; onSubmit
     if (sending()) return
     setStore("focus", options().length)
 
-    if (!multi()) {
-      setStore("customOn", store.tab, true)
-      setStore("editing", true)
-      customUpdate(input(), true)
-      return
-    }
-
-    const next = !on()
-    setStore("customOn", store.tab, next)
-    if (next) {
-      setStore("editing", true)
-      customUpdate(input(), true)
-      return
-    }
-
-    const value = input().trim()
-    if (value) setStore("answers", store.tab, (current = []) => current.filter((item) => item.trim() !== value))
+    if (!multi() || !on()) return customOpen()
+    setStore("customOn", store.tab, false)
     setStore("editing", false)
     focus(options().length)
   }
 
   const customOpen = () => {
-    if (sending()) return
+    if (sending() || !custom()) return
     setStore("focus", options().length)
+    if (!multi()) setStore("answers", store.tab, [])
     if (!on()) setStore("customOn", store.tab, true)
     setStore("editing", true)
-    customUpdate(input(), true)
   }
 
   const move = (step: number) => {
@@ -321,11 +295,11 @@ export const SessionQuestionDock: Component<{ request: QuestionRequest; onSubmit
   }
 
   const nav = (event: KeyboardEvent) => {
-    if (event.defaultPrevented) return
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return
 
     if (event.key === "Escape") {
       event.preventDefault()
-      void reject()
+      if (!event.repeat) reject()
       return
     }
 
@@ -369,11 +343,6 @@ export const SessionQuestionDock: Component<{ request: QuestionRequest; onSubmit
   const selectOption = (optIndex: number) => {
     if (sending()) return
 
-    if (optIndex === options().length) {
-      customOpen()
-      return
-    }
-
     const opt = options()[optIndex]
     if (!opt) return
     if (multi()) {
@@ -384,22 +353,17 @@ export const SessionQuestionDock: Component<{ request: QuestionRequest; onSubmit
     pick(opt.label)
   }
 
-  const commitCustom = () => {
-    setStore("editing", false)
-    customUpdate(input())
-    focus(options().length)
-  }
-
   const resizeInput = (el: HTMLTextAreaElement) => {
     el.style.height = "0px"
     el.style.height = `${el.scrollHeight}px`
   }
 
   const focusCustom = (el: HTMLTextAreaElement) => {
-    setTimeout(() => {
+    queueMicrotask(() => {
+      if (!el.isConnected || !store.editing || store.minimized) return
       el.focus()
       resizeInput(el)
-    }, 0)
+    })
   }
 
   const toggleCustomMark = (event: MouseEvent) => {
@@ -409,34 +373,25 @@ export const SessionQuestionDock: Component<{ request: QuestionRequest; onSubmit
   }
 
   const next = () => {
-    if (sending()) return
-    if (store.editing) commitCustom()
-
-    if (store.tab >= total() - 1) {
-      submit()
-      return
-    }
-
-    const tab = store.tab + 1
-    setStore("tab", tab)
-    setStore("editing", false)
-    if (!store.minimized) focus(pickFocus(tab))
+    if (sending() || !answered(store.tab)) return
+    if (!last()) return jump(store.tab + 1)
+    const answers = questions().map((_, i) => answer(i))
+    const missing = answers.findIndex((items) => !items.length)
+    if (missing !== -1) return jump(missing)
+    response.mutate(answers)
   }
 
   const back = () => {
-    if (sending()) return
     if (store.tab <= 0) return
-    const tab = store.tab - 1
-    setStore("tab", tab)
-    setStore("editing", false)
-    if (!store.minimized) focus(pickFocus(tab))
+    jump(store.tab - 1)
   }
 
   const jump = (tab: number) => {
     if (sending()) return
     setStore("tab", tab)
     setStore("editing", false)
-    if (!store.minimized) focus(pickFocus(tab))
+    setStore("minimized", false)
+    focus(pickFocus(tab))
   }
 
   const minimize = () => {
@@ -461,6 +416,19 @@ export const SessionQuestionDock: Component<{ request: QuestionRequest; onSubmit
           <>
             <div data-slot="question-header-title">{summary()}</div>
             <div data-slot="question-header-actions">
+              <Show when={props.onFollowup}>
+                <IconButton
+                  icon="speech-bubble"
+                  type="button"
+                  variant="ghost"
+                  size="large"
+                  disabled={sending()}
+                  aria-label={language.t("workbench.chat.followUp")}
+                  title={language.t("workbench.chat.followUp")}
+                  onClick={() => props.onFollowup?.()}
+                />
+              </Show>
+              {props.stop}
               <Show when={total() > 1}>
                 <div data-slot="question-progress">
                   <For each={questions()}>
@@ -486,7 +454,7 @@ export const SessionQuestionDock: Component<{ request: QuestionRequest; onSubmit
                 data-variant="ghost"
                 disabled={sending()}
                 style={{ transform: `rotate(${hidden() * 180}deg)` }}
-                onClick={store.minimized ? restore : minimize}
+                onClick={() => (store.minimized ? restore() : minimize())}
                 aria-label={language.t(store.minimized ? "session.question.restore" : "session.question.minimize")}
               >
                 <Icon name="chevron-down" size="small" />
@@ -508,7 +476,7 @@ export const SessionQuestionDock: Component<{ request: QuestionRequest; onSubmit
               <Button
                 variant={last() ? "primary" : "secondary"}
                 size="large"
-                disabled={sending()}
+                disabled={sending() || !answered(store.tab)}
                 onClick={next}
                 aria-keyshortcuts="Meta+Enter Control+Enter"
               >
@@ -560,78 +528,83 @@ export const SessionQuestionDock: Component<{ request: QuestionRequest; onSubmit
             )}
           </For>
 
-          <Show
-            when={store.editing}
-            fallback={
-              <button
-                type="button"
-                ref={customRef}
+          <Show when={custom()}>
+            <Show
+              when={store.editing}
+              fallback={
+                <button
+                  type="button"
+                  ref={customRef}
+                  data-slot="question-option"
+                  data-custom="true"
+                  data-picked={on()}
+                  role={multi() ? "checkbox" : "radio"}
+                  aria-checked={on()}
+                  disabled={sending()}
+                  onFocus={() => setStore("focus", options().length)}
+                  onClick={customOpen}
+                >
+                  <Mark multi={multi()} picked={on()} onClick={toggleCustomMark} />
+                  <span data-slot="question-option-main">
+                    <span data-slot="option-label">{customLabel()}</span>
+                    <span data-slot="option-description">{input() || customPlaceholder()}</span>
+                  </span>
+                </button>
+              }
+            >
+              <form
                 data-slot="question-option"
                 data-custom="true"
                 data-picked={on()}
                 role={multi() ? "checkbox" : "radio"}
                 aria-checked={on()}
-                disabled={sending()}
-                onFocus={() => setStore("focus", options().length)}
-                onClick={customOpen}
+                onMouseDown={(e) => {
+                  if (sending()) {
+                    e.preventDefault()
+                    return
+                  }
+                  if (e.target instanceof HTMLTextAreaElement) return
+                  const input = e.currentTarget.querySelector('[data-slot="question-custom-input"]')
+                  if (input instanceof HTMLTextAreaElement) input.focus()
+                }}
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  next()
+                }}
               >
                 <Mark multi={multi()} picked={on()} onClick={toggleCustomMark} />
                 <span data-slot="question-option-main">
                   <span data-slot="option-label">{customLabel()}</span>
-                  <span data-slot="option-description">{input() || customPlaceholder()}</span>
-                </span>
-              </button>
-            }
-          >
-            <form
-              data-slot="question-option"
-              data-custom="true"
-              data-picked={on()}
-              role={multi() ? "checkbox" : "radio"}
-              aria-checked={on()}
-              onMouseDown={(e) => {
-                if (sending()) {
-                  e.preventDefault()
-                  return
-                }
-                if (e.target instanceof HTMLTextAreaElement) return
-                const input = e.currentTarget.querySelector('[data-slot="question-custom-input"]')
-                if (input instanceof HTMLTextAreaElement) input.focus()
-              }}
-              onSubmit={(e) => {
-                e.preventDefault()
-                commitCustom()
-              }}
-            >
-              <Mark multi={multi()} picked={on()} onClick={toggleCustomMark} />
-              <span data-slot="question-option-main">
-                <span data-slot="option-label">{customLabel()}</span>
-                <textarea
-                  ref={focusCustom}
-                  data-slot="question-custom-input"
-                  placeholder={customPlaceholder()}
-                  value={input()}
-                  rows={1}
-                  disabled={sending()}
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape") {
+                  <textarea
+                    ref={focusCustom}
+                    data-slot="question-custom-input"
+                    aria-label={customLabel()}
+                    enterkeyhint={last() ? "send" : "next"}
+                    placeholder={customPlaceholder()}
+                    value={input()}
+                    rows={1}
+                    disabled={sending()}
+                    onKeyDown={(e) => {
+                      if (e.isComposing || e.keyCode === 229) return
+                      if (e.key === "Escape") {
+                        e.preventDefault()
+                        setStore("editing", false)
+                        focus(options().length)
+                        return
+                      }
+                      if ((e.metaKey || e.ctrlKey) && !e.altKey) return
+                      if (e.key !== "Enter" || e.shiftKey) return
                       e.preventDefault()
-                      setStore("editing", false)
-                      focus(options().length)
-                      return
-                    }
-                    if ((e.metaKey || e.ctrlKey) && !e.altKey) return
-                    if (e.key !== "Enter" || e.shiftKey) return
-                    e.preventDefault()
-                    commitCustom()
-                  }}
-                  onInput={(e) => {
-                    customUpdate(e.currentTarget.value)
-                    resizeInput(e.currentTarget)
-                  }}
-                />
-              </span>
-            </form>
+                      if (!e.repeat) next()
+                    }}
+                    onInput={(e) => {
+                      setStore("custom", store.tab, e.currentTarget.value)
+                      resizeInput(e.currentTarget)
+                    }}
+                  />
+                </span>
+              </form>
+            </Show>
           </Show>
         </div>
       </DockPrompt>

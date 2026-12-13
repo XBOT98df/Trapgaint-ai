@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
 
 import type { Configuration } from "electron-builder"
+import { githubUpdates } from "./src/main/updater-feed"
 
 const execFileAsync = promisify(execFile)
 const packageDir = path.dirname(fileURLToPath(import.meta.url))
@@ -38,9 +39,7 @@ const channel = (() => {
 
 const unsigned = process.env.TRAPGAINT_UNSIGNED === "true"
 const publisher = (channel: "beta" | "latest") => ({
-  provider: "github" as const,
-  owner: "XBOT98df",
-  repo: "Trapgaint-updates",
+  ...githubUpdates,
   channel,
 })
 
@@ -92,6 +91,7 @@ const getBase = (appId: string): Configuration => ({
   mac: {
     category: "public.app-category.developer-tools",
     icon: `resources/icons/icon.icns`,
+    extraResources: [{ from: "resources/Credits.html", to: "Credits.html" }],
     hardenedRuntime: true,
     gatekeeperAssess: false,
     entitlements: "resources/entitlements.plist",

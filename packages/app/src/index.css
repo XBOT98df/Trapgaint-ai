@@ -446,7 +446,7 @@
 }
 
 /* Agent task card text styling: title normal (muted), subtitle white, icon aligned */
-[data-component="task-tool-card"] {
+:where(body:not([data-workbench-theme])) [data-component="task-tool-card"] {
   [data-slot="basic-tool-tool-info-main"] {
     display: flex;
     align-items: center;
@@ -463,7 +463,7 @@
 }
 
 /* Failed tool cards: border and styling matching successful tools box */
-[data-component="card"][data-kind="tool-error-card"] {
+:where(body:not([data-workbench-theme])) [data-component="card"][data-kind="tool-error-card"] {
   border: 1px solid var(--tool-card-outline, var(--v2-border-border-base, rgba(255, 255, 255, 0.08))) !important;
   border-radius: 10px !important;
   background: transparent !important;
@@ -508,7 +508,7 @@
 }
 
 /* Tool error group: single smooth continuous container matching upper boxes */
-[data-component="tool-error-group"] {
+:where(body:not([data-workbench-theme])) [data-component="tool-error-group"] {
   width: 100% !important;
   border: 1px solid var(--tool-card-outline, var(--v2-border-border-base, rgba(255, 255, 255, 0.08))) !important;
   border-radius: 10px !important;
@@ -535,7 +535,9 @@
   }
 }
 
-[data-component="context-tool-group-list"] [data-component="card"][data-kind="tool-error-card"] {
+:where(body:not([data-workbench-theme]))
+  [data-component="context-tool-group-list"]
+  [data-component="card"][data-kind="tool-error-card"] {
   border: none !important;
   border-radius: 0 !important;
 }
@@ -559,17 +561,17 @@ a[data-slot="basic-tool-tool-subtitle"]:hover,
 }
 
 [data-component="text-part"][data-commentary="true"] {
-  color: #cccccc !important;
+  color: var(--wb-muted, #ccc) !important;
 
   [data-component="markdown"] {
-    color: #cccccc !important;
+    color: var(--wb-muted, #ccc) !important;
 
     :is(h1, h2, h3, h4, h5, h6, strong, b, blockquote) {
-      color: #cccccc !important;
+      color: var(--wb-muted, #ccc) !important;
     }
 
     li::marker {
-      color: #cccccc !important;
+      color: var(--wb-muted, #ccc) !important;
     }
   }
 }

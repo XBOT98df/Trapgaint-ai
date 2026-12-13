@@ -1,5 +1,6 @@
 import { describe, expect, mock, test } from "bun:test"
 import type { SessionMessageInfo } from "@trapgaint-ai/client/promise"
+import type { TextPart } from "@trapgaint-ai/sdk/v2"
 import { normalizeSessionMessages } from "@/utils/session-message"
 
 mock.module("@trapgaint-ai/session-ui/message-part", () => ({
@@ -15,6 +16,66 @@ mock.module("@trapgaint-ai/session-ui/message-part", () => ({
 const { Timeline, TimelineRow } = await import("./rows")
 
 describe("current session timeline rows", () => {
+  test("presents live parts in protocol order, including reasoning on both sides of a tool", () => {
+    const user = { id: "user", type: "user", text: "inspect", time: { created: 1 } } as const
+    const assistant = {
+      id: "response",
+      type: "assistant",
+      agent: "build",
+      model: { id: "model", providerID: "provider" },
+      content: [
+        ...Array.from({ length: 9 }, () => ({ type: "reasoning" as const, text: "" })),
+        { type: "reasoning", text: "Inspecting the file" },
+        {
+          type: "tool",
+          id: "call_read",
+          name: "read",
+          state: { status: "completed", input: { path: "notes" }, content: [{ type: "text", text: "Notes" }] },
+          time: { created: 3, completed: 4 },
+        },
+        { type: "reasoning", text: "Reviewing the result" },
+        { type: "text", text: "Snapshot answer" },
+      ],
+      time: { created: 2 },
+    } satisfies SessionMessageInfo
+    const normalized = normalizeSessionMessages("session", [user, assistant])
+    const live = {
+      id: "response:text:0",
+      messageID: assistant.id,
+      sessionID: "session",
+      type: "text",
+      text: "Latest answer from the stream",
+    } satisfies TextPart
+    const ahead = { ...live, id: "ahead", text: "Just arrived" }
+    const cached = [
+      ...(normalized.parts.get(assistant.id) ?? []).filter((part) => part.id !== live.id),
+      live,
+      ahead,
+    ].sort((a, b) => a.id.localeCompare(b.id))
+    const project = (source: SessionMessageInfo[]) =>
+      Timeline.constructSessionMessageRows(
+        source,
+        (id) => normalized.messages.find((message) => message.id === id),
+        (id) => (id === assistant.id ? cached : (normalized.parts.get(id) ?? [])),
+        true,
+        "idle",
+        true,
+        normalized.messages.filter((message) => message.role === "user"),
+      )
+
+    const result = project([user, assistant])
+    expect(result.rows.flatMap((row) => (row._tag === "AssistantPart" ? [row.group.key] : []))).toEqual([
+      "response:reasoning:9",
+      "call_read",
+      "response:reasoning:10",
+      "response:text:0",
+      "ahead",
+    ])
+    expect(result.parts(assistant.id)[3]).toBe(live)
+    expect(cached[0]).toBe(ahead)
+    expect(project([user, { ...assistant, content: [] }]).parts(assistant.id)).toBe(cached)
+  })
+
   test("derives turns and tagged rows from chronological current messages", () => {
     const source = [
       { id: "msg_1", type: "user", text: "first", time: { created: 1 } },
@@ -56,10 +117,8 @@ describe("current session timeline rows", () => {
       "turn-gap:msg_3",
       "user-message:msg_3",
       "assistant-part:msg_3:msg_4:reasoning:0",
-      /* The busy turn keeps its status line at the foot for as long as it runs, so the live turn
-         ends on a Thinking row even after it has started producing parts — see rows.ts. */
-      "thinking:msg_3",
     ])
+    expect(result.rows.at(-1)).toMatchObject({ _tag: "AssistantPart", liveReasoning: true })
   })
 
   test("renders a current shell message as a standalone turn", () => {
@@ -205,7 +264,7 @@ describe("current session timeline rows", () => {
       normalized.messages.filter((message) => message.role === "user"),
     )
 
-    expect(result.rows.map((row) => row._tag)).toEqual(["UserMessage", "AssistantPart", "Thinking"])
+    expect(result.rows.map((row) => row._tag)).toEqual(["UserMessage", "AssistantPart"])
   })
 })
 

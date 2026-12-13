@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { Part as PartType } from "@trapgaint-ai/sdk/v2"
-import { turnActivity } from "./turn-activity"
+import { turnActivity, turnProgress } from "./turn-activity"
 
 describe("turnActivity", () => {
   test("names the last call to start, since that is the one the turn waits on", () => {
@@ -38,8 +38,42 @@ describe("turnActivity", () => {
     )
   })
 
-  test("a tool it has no wording for falls back to thinking", () => {
-    expect(turnActivity([running("some_mcp_tool")])).toBe("thinking")
+  test("lets an unrecognized running tool report its own status", () => {
+    expect(turnActivity([running("some_mcp_tool")])).toBeUndefined()
+  })
+})
+
+describe("turnProgress", () => {
+  const reason = {
+    id: "reason",
+    sessionID: "session",
+    messageID: "message",
+    type: "reasoning",
+    text: "**Checking files**",
+    time: { start: 1000 },
+  } satisfies PartType
+  const answer = { ...reason, id: "answer", type: "text", text: "Done." } satisfies PartType
+
+  test("hands off from waiting to the live summary, tool, next summary and answer", () => {
+    expect(turnProgress([], true, false)).toEqual({ activity: "thinking" })
+    expect(turnProgress([reason], true, false)).toEqual({ liveReasoningID: "reason" })
+    expect(turnProgress([reason, running("read")], true, false)).toEqual({ activity: "gatheringContext" })
+    const next = { ...reason, id: "next" }
+    expect(turnProgress([reason, done("read"), next], true, false)).toEqual({ liveReasoningID: "next" })
+    expect(turnProgress([reason, done("read"), next, answer], true, false)).toEqual({})
+  })
+
+  test("ends the live preview on either part or message completion", () => {
+    expect(turnProgress([{ ...reason, time: { start: 1000, end: 3200 } }], true, false)).toEqual({
+      activity: "thinking",
+    })
+    expect(turnProgress([reason], true, true)).toEqual({ activity: "thinking" })
+  })
+
+  test("keeps hidden reasoning generic and drops the status when an answer streams", () => {
+    expect(turnProgress([reason], false, false)).toEqual({ activity: "thinking" })
+    expect(turnProgress([reason, running("write")], false, false)).toEqual({ activity: "makingEdits" })
+    expect(turnProgress([reason, answer], false, false)).toEqual({})
   })
 })
 

@@ -6,7 +6,10 @@ import { Icon } from "@trapgaint-ai/ui/v2/icon"
 import { KeybindV2 } from "@trapgaint-ai/ui/v2/keybind-v2"
 import { TooltipV2 } from "@trapgaint-ai/ui/v2/tooltip-v2"
 import type { ReferenceInfo } from "@trapgaint-ai/sdk/v2/client"
-import { createEffect, createMemo, on, Show, createSignal, onMount, onCleanup } from "solid-js"
+import { makeEventListener } from "@solid-primitives/event-listener"
+import { createEffect, createMemo, on, Show, createSignal, onMount, onCleanup, type JSX } from "solid-js"
+import { createStore } from "solid-js/store"
+import { Portal } from "solid-js/web"
 import { ModelSelectorPopoverV2 } from "@/components/dialog-select-model"
 import { DialogSelectModelUnpaidV2 } from "@/components/dialog-select-model-unpaid-v2"
 import type { PromptInputProps } from "@/components/prompt-input/contracts"
@@ -19,11 +22,14 @@ import { useComments } from "@/context/comments"
 import { useCommand } from "@/context/command"
 import { useLanguage } from "@/context/language"
 import { useLayout } from "@/context/layout"
+import { showWorkbenchAgentPicker } from "@/context/local-agent"
 import { usePermission } from "@/context/permission"
 import { type ImageAttachmentPart, usePrompt } from "@/context/prompt"
-import { usePlatform } from "@/context/platform"
+import { isAgentWorkbench, usePlatform } from "@/context/platform"
+import { useSettings } from "@/context/settings"
 import { useSDK } from "@/context/sdk"
 import { useSync } from "@/context/sync"
+import { WorkbenchChatTargets } from "@/pages/workbench/chat-targets"
 import { createSessionTabs } from "@/pages/session/helpers"
 import { showToast } from "@/utils/toast"
 import { PromptInputV2, type PromptInputV2Suggestion } from "@trapgaint-ai/session-ui/v2/prompt-input"
@@ -37,45 +43,221 @@ export type PromptInputV2ComposerProps = {
   class?: string
   controller: PromptInputV2ComposerController
   borderUnderlay?: boolean
+  phoneProject?: JSX.Element
+  phoneReview?: JSX.Element
 }
 
 export type PromptInputV2ControllerProps = Omit<PromptInputProps, "class" | "submission">
 export type PromptInputV2ComposerController = PromptInputV2Interaction & {
   readonly model: PromptInputProps["controls"]["model"]
+  readonly phone?: ReturnType<typeof createPhonePrompt>
 }
 
 export function PromptInputV2Composer(props: PromptInputV2ComposerProps) {
   const dialog = useDialog()
   const command = useCommand()
   const language = useLanguage()
+  const platform = usePlatform()
+  const settings = useSettings()
+  const workbench = isAgentWorkbench(platform)
+  const mobile = platform.os === "android"
+  const submitModifier = platform.os === "macos" ? "metaKey" : "ctrlKey"
+  const phone = props.controller.phone
+  let surface: HTMLDivElement | undefined
+
+  if (phone) {
+    createEffect(
+      on(
+        () => props.controller.attachments().length + props.controller.comments().length,
+        (count, previous) => {
+          if (count > (previous ?? 0)) phone.open()
+        },
+      ),
+    )
+    createEffect(() => {
+      if (props.controller.state.mode === "shell") phone.open()
+    })
+    createEffect(() => {
+      if (!phone.state.editing) return
+      if (surface) {
+        makeEventListener(
+          surface,
+          "keydown",
+          (event) => {
+            if (event.key !== "Escape" || props.controller.state.popover.type !== "closed") return
+            event.preventDefault()
+            event.stopPropagation()
+            phone.close()
+          },
+          { capture: true },
+        )
+      }
+      onCleanup(
+        platform.onSystemBack?.(() => {
+          if (props.controller.state.popover.type !== "closed") {
+            props.controller.dispatch({ type: "popover.close" })
+            return true
+          }
+          phone.close()
+          return true
+        }) ?? (() => {}),
+      )
+    })
+  }
 
   return (
-    <div class="flex flex-col gap-3">
+    <div
+      ref={surface}
+      class="flex flex-col gap-3"
+      data-phone-composer={phone ? (phone.state.editing ? "expanded" : "compact") : undefined}
+      onFocusIn={(event) => {
+        if (phone && event.target instanceof HTMLElement && event.target.matches('[data-component="prompt-input"]'))
+          phone.open()
+      }}
+    >
+      <Show when={phone?.state.editing && phone}>
+        {(editor) => (
+          <>
+            <PhoneComposerScrim
+              surface={() => surface}
+              dismiss={editor().close}
+              label={language.t("workbench.chat.collapseComposer")}
+            />
+            <button
+              class="wb-phone-composer-handle"
+              type="button"
+              aria-label={language.t("workbench.chat.collapseComposer")}
+              onClick={editor().close}
+            />
+            {props.phoneProject}
+          </>
+        )}
+      </Show>
+      <Show when={phone && !phone.state.editing}>{props.phoneReview}</Show>
       <PromptInputV2
         controller={props.controller}
+        workbench={workbench}
+        touchWorkbench={mobile}
+        touchExpanded={phone?.state.editing}
+        dictation={
+          phone?.state.available
+            ? { label: language.t("workbench.chat.dictate"), busy: phone.state.listening, listen: phone.listen }
+            : undefined
+        }
+        submitModifier={mobile || (workbench && settings.general.submitWithModEnter()) ? submitModifier : undefined}
+        voiceLabel={workbench && !mobile ? language.t("workbench.chat.voiceUnavailable") : undefined}
+        micLabel={workbench && !mobile ? language.t("workbench.chat.micUnavailable") : undefined}
+        compactPlaceholder={
+          workbench && !mobile && props.borderUnderlay ? language.t("workbench.chat.sendFollowUp") : undefined
+        }
         borderUnderlay={props.borderUnderlay}
         class={props.class}
-        variantControlVisible={!props.controller.model.loading}
-        attachKeybind={command.keybindParts("file.attach")}
-        attachShortcut={command.keybind("file.attach")}
+        variantControlVisible={!workbench && !props.controller.model.loading}
+        attachKeybind={mobile ? [] : command.keybindParts("file.attach")}
+        attachShortcut={mobile ? "" : command.keybind("file.attach")}
         modelControl={
           <PromptInputV2ModelControl
+            workbench={workbench}
             loading={props.controller.model.loading}
             paid={props.controller.model.paid}
             title={language.t("command.model.choose")}
-            keybind={command.keybindParts("model.choose")}
+            keybind={mobile ? [] : command.keybindParts("model.choose")}
             model={props.controller.model.selection}
             providerID={inferProviderIcon(props.controller.model.selection.current()?.provider?.id ?? "", { providerName: props.controller.model.selection.current()?.provider?.name, modelIDs: [props.controller.model.selection.current()?.id].filter(Boolean) as string[], modelNames: [props.controller.model.selection.current()?.name].filter(Boolean) as string[] }) || undefined}
             modelName={props.controller.model.selection.current()?.name ?? language.t("dialog.model.select.title")}
-            onClose={props.controller.restoreFocus}
+            onClose={mobile ? undefined : props.controller.restoreFocus}
             onUnpaidClick={() =>
               dialog.show(() => <DialogSelectModelUnpaidV2 model={props.controller.model.selection} />)
             }
           />
         }
       />
+      <Show when={workbench && !mobile && props.borderUnderlay}>
+        <WorkbenchChatTargets />
+      </Show>
     </div>
   )
+}
+
+function PhoneComposerScrim(props: { surface: () => HTMLElement | undefined; dismiss: () => void; label: string }) {
+  const platform = usePlatform()
+  const [bounds, setBounds] = createSignal<DOMRect>()
+  onMount(() => {
+    const surface = props.surface()
+    if (!surface) return
+    // The keyboard resizes the WebView. Keep the hole in the backdrop aligned with the sheet.
+    const measure = () => setBounds(surface.getBoundingClientRect())
+    const observer = new ResizeObserver(measure)
+    observer.observe(surface)
+    observer.observe(document.documentElement)
+    measure()
+    platform.setSystemBarsDimmed?.(true)
+    onCleanup(() => {
+      observer.disconnect()
+      platform.setSystemBarsDimmed?.(false)
+    })
+  })
+  return (
+    <Portal>
+      <Show when={bounds()}>
+        {(rect) => (
+          <button
+            type="button"
+            class="wb-phone-composer-scrim"
+            style={{
+              height: rect().top + "px",
+              "--sheet-left": rect().left + "px",
+              "--sheet-width": rect().width + "px",
+              "--sheet-height": rect().height + "px",
+            }}
+            aria-label={props.label}
+            tabIndex={-1}
+            onClick={props.dismiss}
+          />
+        )}
+      </Show>
+    </Portal>
+  )
+}
+
+function createPhonePrompt(
+  platform: ReturnType<typeof usePlatform>,
+  target: () => unknown,
+  editor: () => HTMLDivElement | undefined,
+  controller: () => PromptInputV2Interaction,
+) {
+  const language = useLanguage()
+  const [state, setState] = createStore({ editing: false, available: false, listening: false })
+  const open = () => setState("editing", true)
+  const close = () => {
+    setState("editing", false)
+    editor()?.blur()
+  }
+  onMount(() => {
+    void platform.dictation
+      ?.available()
+      .then((available) => setState("available", available))
+      .catch(() => {})
+  })
+  createEffect(on(target, close, { defer: true }))
+
+  const listen = async () => {
+    if (state.listening || !platform.dictation) return
+    const destination = target()
+    const field = editor()
+    setState("listening", true)
+    const transcript = await platform.dictation.listen().catch(() => {
+      setState("available", false)
+      if (field?.isConnected) showToast({ title: language.t("workbench.chat.micUnavailable") })
+      return null
+    })
+    setState("listening", false)
+    if (!transcript?.trim() || !field?.isConnected || destination !== target()) return
+    controller().addPart({ type: "text", content: transcript, start: 0, end: transcript.length })
+    open()
+    controller().restoreFocus()
+  }
+  return { state, open, close, listen }
 }
 
 export function usePromptInputV2Controller(props: PromptInputV2ControllerProps): PromptInputV2ComposerController {
@@ -89,8 +271,19 @@ export function usePromptInputV2Controller(props: PromptInputV2ControllerProps):
   const permission = usePermission()
   const language = useLanguage()
   const platform = usePlatform()
+  const settings = useSettings()
+  const workbench = isAgentWorkbench(platform)
   const prompt = props.state ?? usePrompt()
   let editor: HTMLDivElement | undefined
+  const phone: ReturnType<typeof createPhonePrompt> | undefined =
+    platform.os === "android"
+      ? createPhonePrompt(
+          platform,
+          () => prompt.capture(),
+          () => editor,
+          () => controller,
+        )
+      : undefined
 
   const interaction = createPromptInputV2State()
   const mode = () => interaction[0].mode
@@ -148,18 +341,25 @@ export function usePromptInputV2Controller(props: PromptInputV2ControllerProps):
   ]
   const [sentenceIndex, setSentenceIndex] = createSignal(0)
   onMount(() => {
+    if (workbench) return
     const interval = setInterval(() => {
       setSentenceIndex((i) => (i + 1) % NICE_SENTENCES.length)
     }, 5000)
     onCleanup(() => clearInterval(interval))
   })
 
-  const designPlaceholder = () =>
-    mode() === "normal"
-      ? NICE_SENTENCES[sentenceIndex()]
-      : promptDesignPlaceholder(mode(), placeholder(), (key, params) =>
-          language.t(key as Parameters<typeof language.t>[0], params as never),
-        )
+  const designPlaceholder = () => {
+    if (mode() !== "normal") {
+      return promptDesignPlaceholder(mode(), placeholder(), (key, params) =>
+        language.t(key as Parameters<typeof language.t>[0], params as never),
+      )
+    }
+    if (phone)
+      return language.t(props.controls.session.id ? "workbench.chat.phoneFollowUp" : "workbench.chat.phoneDraft")
+    if (workbench)
+      return language.t(props.controls.session.id ? "workbench.chat.followUp" : "workbench.chat.placeholder")
+    return NICE_SENTENCES[sentenceIndex()]
+  }
 
   const historyComments = () => {
     const byID = new Map(comments.all().map((item) => [`${item.file}\n${item.id}`, item] as const))
@@ -234,9 +434,20 @@ export function usePromptInputV2Controller(props: PromptInputV2ControllerProps):
     newSessionWorktree: () => props.newSessionWorktree,
     onNewSessionWorktreeReset: props.onNewSessionWorktreeReset,
     shouldQueue: props.shouldQueue,
-    onQueue: props.onQueue,
+    onQueue:
+      phone && props.onQueue
+        ? (draft) => {
+            props.onQueue?.(draft)
+            phone.close()
+          }
+        : props.onQueue,
     onAbort: props.onAbort,
-    onSubmit: props.onSubmit,
+    onSubmit: phone
+      ? () => {
+          props.onSubmit?.()
+          phone.close()
+        }
+      : props.onSubmit,
     model: props.controls.model.selection,
   })
 
@@ -404,15 +615,30 @@ export function usePromptInputV2Controller(props: PromptInputV2ControllerProps):
     view: {
       placeholder: designPlaceholder,
       get agent() {
-        return props.controls.agents.visible && props.controls.agents.options.length > 0
+        const visible = workbench
+          ? showWorkbenchAgentPicker(settings.general.showAgentPicker(), props.controls.agents.current)
+          : props.controls.agents.visible
+        return visible && props.controls.agents.options.length > 0
           ? {
               options: () =>
                 props.controls.agents.options.map((name) => ({
                   id: name,
-                  label: name === "build" ? "Agent" : name === "plan" ? "Architect" : name,
+                  label:
+                    name === "build"
+                      ? language.t("command.category.agent")
+                      : name === "plan"
+                        ? workbench
+                          ? language.t("workbench.chat.plan")
+                          : "Architect"
+                        : name,
                 })),
               current: () => props.controls.agents.current,
-              onSelect: (value: string) => props.controls.agents.select(value),
+              onSelect: (value: string) => {
+                if (workbench && !props.controls.agents.visible && value !== "build") {
+                  settings.general.setShowCustomAgents(true)
+                }
+                props.controls.agents.select(value)
+              },
               keybind: () => command.keybindParts("agent.cycle"),
             }
           : undefined
@@ -431,7 +657,10 @@ export function usePromptInputV2Controller(props: PromptInputV2ControllerProps):
       },
     },
   })
-  Object.defineProperty(controller, "model", { get: () => props.controls.model })
+  Object.defineProperties(controller, {
+    model: { get: () => props.controls.model },
+    phone: { value: phone },
+  })
 
   command.register("prompt-input", () => [
     {
@@ -492,6 +721,7 @@ export function usePromptInputV2Controller(props: PromptInputV2ControllerProps):
 }
 
 function PromptInputV2ModelControl(props: {
+  workbench?: boolean
   loading: boolean
   paid: boolean
   title: string
@@ -499,13 +729,13 @@ function PromptInputV2ModelControl(props: {
   model: PromptInputV2ComposerController["model"]["selection"]
   providerID?: string
   modelName: string
-  onClose: () => void
+  onClose?: () => void
   onUnpaidClick: () => void
 }) {
   const shouldAnimate = createMemo<boolean>((previous) => previous ?? props.loading)
   const content = () => (
     <>
-      <Show when={props.providerID}>
+      <Show when={props.workbench ? undefined : props.providerID}>
         {(providerID) => (
           <ProviderIcon
             id={providerID()}
@@ -516,13 +746,23 @@ function PromptInputV2ModelControl(props: {
       </Show>
       <span class="truncate leading-4">{props.modelName}</span>
       <span class="-ml-0.5 -mr-1 flex shrink-0">
-        <Icon name="chevron-down" />
+        <Show when={props.workbench} fallback={<Icon name="chevron-down" />}>
+          <span
+            class="codicon"
+            classList={{
+              "codicon-lock": !props.paid && !props.model.list().length,
+              "codicon-chevron-down": props.paid || !!props.model.list().length,
+            }}
+            aria-hidden="true"
+          />
+        </Show>
       </span>
     </>
   )
   return (
     <Show when={!props.loading}>
       <TooltipV2
+        class={props.workbench ? "wb-chat-control-model" : undefined}
         placement="top"
         gutter={4}
         value={
@@ -550,6 +790,7 @@ function PromptInputV2ModelControl(props: {
           }
         >
           <ModelSelectorPopoverV2
+            workbench={props.workbench}
             model={props.model}
             trigger={(triggerProps) => (
               <ButtonV2

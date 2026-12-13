@@ -6,7 +6,7 @@ import {
   type UpdaterState,
 } from "./updater-controller"
 
-function setup(input?: { currentVersion?: string; ready?: UpdaterReadyRecord }) {
+function setup(input?: { currentVersion?: string; ready?: UpdaterReadyRecord; enabled?: boolean }) {
   const calls: string[] = []
   const backend: UpdaterBackend = {
     async checkForUpdates() {
@@ -22,7 +22,7 @@ function setup(input?: { currentVersion?: string; ready?: UpdaterReadyRecord }) 
   }
   let ready = input?.ready
   const controller = createUpdaterController({
-    enabled: true,
+    enabled: input?.enabled ?? true,
     currentVersion: input?.currentVersion ?? "1.0.0",
     backend,
     persistence: {
@@ -38,10 +38,57 @@ function setup(input?: { currentVersion?: string; ready?: UpdaterReadyRecord }) 
       calls.push("stop")
     },
   })
-  return { controller, calls, getReady: () => ready }
+  return { controller, calls, backend, getReady: () => ready }
 }
 
 describe("updater controller", () => {
+  test("disabled builds never contact GitHub or touch update state", async () => {
+    const app = setup({ enabled: false, ready: { version: "1.0.0" } })
+    expect(await app.controller.start()).toEqual({ status: "disabled" })
+    expect(await app.controller.check()).toEqual({ status: "disabled" })
+    await expect(app.controller.install()).rejects.toThrow()
+    expect(app.getReady()).toEqual({ version: "1.0.0" })
+    expect(app.calls).toEqual([])
+  })
+
+  test("opens a manual download only on request, keeping the server and app running", async () => {
+    const app = setup({ ready: { version: "1.5.0" } })
+    app.backend.checkForUpdates = async () => ({
+      isUpdateAvailable: true,
+      updateInfo: { version: "2.0.0" },
+      openDownload: async () => {
+        app.calls.push("browser")
+      },
+    })
+
+    const available = { status: "available", version: "2.0.0" }
+    expect(await app.controller.start()).toEqual(available)
+    expect(app.getReady()).toBeUndefined()
+    expect(app.calls).toEqual([])
+    await app.controller.install()
+    expect(app.calls).toEqual(["browser"])
+    expect(app.controller.getState()).toEqual(available)
+
+    app.backend.checkForUpdates = async () => ({ isUpdateAvailable: false, updateInfo: { version: "0.9.0" } })
+    expect(await app.controller.check()).toEqual({ status: "up-to-date" })
+    await expect(app.controller.install()).rejects.toThrow()
+    expect(app.calls).toEqual(["browser"])
+  })
+
+  test("allows retry after a download failure and removes progress listeners", async () => {
+    const app = setup()
+    const download = app.backend.downloadUpdate
+    app.backend.onDownloadProgress = () => () => app.calls.push("unsubscribe")
+    app.backend.downloadUpdate = async () => {
+      throw new Error("offline")
+    }
+    expect(await app.controller.check()).toEqual({ status: "error", message: "offline" })
+    expect(app.getReady()).toBeUndefined()
+    app.backend.downloadUpdate = download
+    expect(await app.controller.check()).toEqual({ status: "ready", version: "2.0.0" })
+    expect(app.calls).toEqual(["check", "unsubscribe", "check", "download", "unsubscribe"])
+  })
+
   test("checks, downloads, persists, and publishes one authoritative ready state", async () => {
     const app = setup()
     const states: ReturnType<typeof app.controller.getState>[] = []

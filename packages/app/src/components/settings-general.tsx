@@ -15,6 +15,7 @@ import { usePlatform, type DisplayBackend } from "@/context/platform"
 import { useServerSync } from "@/context/server-sync"
 import { useServerSDK } from "@/context/server-sdk"
 import { useUpdaterAction } from "./updater-action"
+import { SettingsChangelog } from "./settings-changelog"
 import {
   monoDefault,
   monoFontFamily,
@@ -482,7 +483,7 @@ export const SettingsGeneral: Component = () => {
           description={
             <>
               {language.t("settings.general.row.theme.description")}{" "}
-              <ExternalLink href="https://trapgaint.studio/docs/themes/">{language.t("common.learnMore")}</ExternalLink>
+              <ExternalLink href="https://trapgaint.bond/docs/themes">{language.t("common.learnMore")}</ExternalLink>
             </>
           }
         >
@@ -690,12 +691,13 @@ export const SettingsGeneral: Component = () => {
 
         <SettingsRow
           title={language.t("settings.updates.row.check.title")}
-          description={language.t("settings.updates.row.check.description")}
+          description={<span role="status">{updater.description()}</span>}
         >
           <Button size="small" variant="secondary" disabled={!updater.action().run} onClick={updater.run}>
             {language.t(updater.action().label)}
           </Button>
         </SettingsRow>
+        <SettingsChangelog />
       </SettingsList>
     </div>
   )

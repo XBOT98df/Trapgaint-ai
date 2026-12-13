@@ -12,6 +12,7 @@ import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -22,6 +23,7 @@ import java.net.Socket;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.json.JSONException;
@@ -95,6 +97,68 @@ public class EmbeddedServerPlugin extends Plugin {
             stopOnWorker();
             call.resolve();
         });
+    }
+
+    private File personalInstructions() {
+        // Global.personalInstructions resolves this path under the embedded runtime's XDG_CONFIG_HOME.
+        return new File(getContext().getFilesDir(), ".config/trapgaint/desktop/personalization.json");
+    }
+
+    @PluginMethod
+    public void readPersonalInstructions(PluginCall call) {
+        WORKER.execute(() -> {
+            try {
+                String raw = readOptionalText(personalInstructions());
+                JSObject result = new JSObject();
+                result.put("raw", raw == null ? JSONObject.NULL : raw);
+                call.resolve(result);
+            } catch (IOException error) {
+                call.reject(detail(error));
+            }
+        });
+    }
+
+    @PluginMethod
+    public void writePersonalInstructions(PluginCall call) {
+        WORKER.execute(() -> {
+            try {
+                String previous = profileValue(call, "previous");
+                String next = profileValue(call, "next");
+                JSObject result = new JSObject();
+                result.put("saved", savePersonalInstructions(personalInstructions(), previous, next));
+                call.resolve(result);
+            } catch (IOException | JSONException error) {
+                call.reject(detail(error));
+            }
+        });
+    }
+
+    private static String profileValue(PluginCall call, String field) throws JSONException {
+        Object value = call.getData().get(field);
+        if (value == JSONObject.NULL) return null;
+        if (value instanceof String) return (String) value;
+        throw new JSONException("Invalid personalization revision");
+    }
+
+    private static boolean savePersonalInstructions(File file, String previous, String next) throws IOException {
+        if (!Objects.equals(previous, readOptionalText(file))) return false;
+        if (Objects.equals(previous, next)) return true;
+        if (next == null) {
+            if (!file.delete()) throw new IOException("Could not clear personal instructions");
+            return true;
+        }
+        File parent = file.getParentFile();
+        if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException("Could not open personal instructions");
+        File temporary = File.createTempFile("profile-", ".tmp", parent);
+        try {
+            writeText(temporary, next);
+            if (!Objects.equals(previous, readOptionalText(file))) return false;
+            // The agent can read the profile while Settings is saving it.
+            if (!temporary.renameTo(file)) throw new IOException("Could not replace personal instructions");
+            return true;
+        } finally {
+            temporary.delete();
+        }
     }
 
     @Override
@@ -176,7 +240,10 @@ public class EmbeddedServerPlugin extends Plugin {
         env.put("TRAPGAINT_STATE_HOME", files);
         env.put("TRAPGAINT_READY_FILE", readyFile.getAbsolutePath());
         env.put("HOME", files);
+        env.put("XDG_CONFIG_HOME", new File(files, ".config").getAbsolutePath());
         env.put("TMPDIR", getContext().getCacheDir().getAbsolutePath());
+        // Shell.preferred and Shell.acceptable otherwise fall back to /bin/sh on this platform.
+        env.put("SHELL", "/system/bin/sh");
         // Android hands a child process no PATH at all, and the backend shells out. jniLibs is on
         // it because that is also where any other binary this app ships — ripgrep, a pty helper —
         // has to live to be executable at all.
@@ -255,6 +322,7 @@ public class EmbeddedServerPlugin extends Plugin {
         result.put("url", url);
         result.put("username", username);
         result.put("password", password);
+        result.put("defaultDirectory", payload.getString("defaultDirectory"));
         return result;
     }
 
@@ -335,11 +403,20 @@ public class EmbeddedServerPlugin extends Plugin {
     /** Null rather than an exception for a file that is not there, which is the normal first-launch
      *  case for both the stamp and the pid. */
     private static String readText(File file) {
+        try {
+            return readOptionalText(file);
+        } catch (IOException error) {
+            return null;
+        }
+    }
+
+    private static String readOptionalText(File file) throws IOException {
         try (InputStream in = new FileInputStream(file)) {
             ByteArrayOutputStream buffer = new ByteArrayOutputStream();
             copy(in, buffer);
             return new String(buffer.toByteArray(), StandardCharsets.UTF_8);
-        } catch (IOException absent) {
+        } catch (FileNotFoundException absent) {
+            if (file.exists()) throw absent;
             return null;
         }
     }
@@ -350,7 +427,7 @@ public class EmbeddedServerPlugin extends Plugin {
         }
     }
 
-    /** Process.isAlive() is API 26 and this app supports 23, so exitValue() is the portable form. */
+    /** Process.isAlive() requires API 26. exitValue() also works on API 24 and 25. */
     private static boolean isAlive(Process process) {
         if (process == null) return false;
         try {

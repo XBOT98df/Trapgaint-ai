@@ -98,7 +98,7 @@ export async function tmpdir<T>(options?: TmpDirOptions<T>) {
     await Bun.write(
       path.join(dirpath, "trapgaint.json"),
       JSON.stringify({
-        $schema: "https://trapgaint.studio/config.json",
+        $schema: "https://trapgaint.bond/config.json",
         ...options.config,
       }),
     )
@@ -156,7 +156,7 @@ export function tmpdirScoped<E = never, R = never>(options?: {
       yield* Effect.promise(() =>
         fs.writeFile(
           path.join(dir, "trapgaint.json"),
-          JSON.stringify({ $schema: "https://trapgaint.studio/config.json", ...resolved }),
+          JSON.stringify({ $schema: "https://trapgaint.bond/config.json", ...resolved }),
         ),
       )
     }

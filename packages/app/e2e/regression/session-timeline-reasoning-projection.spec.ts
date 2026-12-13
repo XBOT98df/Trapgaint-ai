@@ -3,7 +3,6 @@ import {
   assistantMessage,
   reasoningPart,
   setupTimeline,
-  status,
   textPart,
   toolPart,
   userMessage,
@@ -14,7 +13,7 @@ const profiles = [
   {
     name: "summaries off reasoning heading",
     summaries: false,
-    reasoning: "## Inspecting stability",
+    reasoning: "## Inspecting stability\n\nChecking the chat layout.",
     other: false,
     thinking: true,
     body: false,
@@ -22,7 +21,7 @@ const profiles = [
   {
     name: "summaries off with visible tool",
     summaries: false,
-    reasoning: "## Inspecting stability",
+    reasoning: "## Inspecting stability\n\nChecking the chat layout.",
     other: true,
     thinking: true,
     body: false,
@@ -39,7 +38,7 @@ const profiles = [
   {
     name: "summaries on visible reasoning",
     summaries: true,
-    reasoning: "## Inspecting stability",
+    reasoning: "## Inspecting stability\n\nChecking the chat layout.",
     other: false,
     thinking: false,
     body: true,
@@ -49,7 +48,7 @@ const profiles = [
     summaries: true,
     reasoning: "",
     other: true,
-    thinking: false,
+    thinking: true,
     body: false,
   },
 ] as const
@@ -60,33 +59,34 @@ for (const profile of profiles) {
     const parts = [
       ...(profile.reasoning ? [reasoningPart(reasoningID, profile.reasoning)] : []),
       ...(profile.other
-        ? [toolPart(`prt_reasoning_tool_${profiles.indexOf(profile)}`, "skill", "running", { name: "inspect" })]
+        ? [toolPart(`prt_reasoning_tool_${profiles.indexOf(profile)}`, "read", "running", { filePath: "src/chat.ts" })]
         : []),
     ]
-    const timeline = await setupTimeline(page, {
+    await setupTimeline(page, {
       messages: [userMessage(), assistantMessage(parts, { completed: false })],
       settings: { showReasoningSummaries: profile.summaries },
     })
-    await timeline.send(status("busy"), 150)
-
-    await expect(page.locator('[data-timeline-row="Thinking"]')).toHaveCount(profile.thinking ? 1 : 0)
+    const progress = page.locator('[data-timeline-row="Thinking"]')
+    await expect(progress).toHaveCount(profile.thinking ? 1 : 0)
+    if (profile.thinking) {
+      await expect(progress.getByLabel(profile.other ? "Exploring" : "Thinking", { exact: true })).toBeVisible()
+    }
     await expect(page.locator(`[data-timeline-part-id="${reasoningID}"]`)).toHaveCount(profile.body ? 1 : 0)
-    if (!profile.summaries && profile.reasoning.trim()) {
-      await expect(page.getByText("Inspecting stability", { exact: true })).toBeVisible()
+    if (profile.reasoning.trim()) {
+      await expect(page.getByText("Inspecting stability", { exact: true })).toHaveCount(profile.body ? 1 : 0)
+      await expect(page.getByText("Checking the chat layout.", { exact: true })).toHaveCount(profile.body ? 1 : 0)
     }
   })
 }
 
 test("does not infer reasoning visibility from provider identity", async ({ page }) => {
-  const timeline = await setupTimeline(page, {
+  await setupTimeline(page, {
     messages: [
       userMessage(),
       assistantMessage([textPart("prt_provider_text", "No reasoning payload")], { completed: false }),
     ],
     settings: { showReasoningSummaries: true },
   })
-  await timeline.send(status("busy"), 150)
-
   await expect(page.locator('[data-timeline-row="Thinking"]')).toHaveCount(0)
   await expect(page.locator('[data-timeline-part-id*="reasoning"]')).toHaveCount(0)
   await expect(page.locator('[data-timeline-part-id="prt_provider_text"]')).toBeVisible()

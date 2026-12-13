@@ -200,9 +200,9 @@ export const githubInstall = Effect.fn("Cli.github.install")(function* () {
             `    1. Commit the \`${WORKFLOW_FILE}\` file and push`,
             step2,
             "",
-            "    3. Go to a GitHub issue and comment `/oc summarize` to see the agent in action",
+            "    3. Comment `/trapgaint summarize` on a GitHub issue to run the workflow.",
             "",
-            "   Learn more about the GitHub agent - https://trapgaint.studio/docs/github/#usage-examples",
+            "   Learn how to view workflow runs at https://docs.github.com/en/actions/how-tos/monitor-workflows/view-workflow-run-history",
           ].join("\n"),
         )
       }

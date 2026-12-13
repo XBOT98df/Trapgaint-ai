@@ -78,7 +78,7 @@ export function ToolErrorCard(props: ToolErrorCardProps) {
 
   return (
     <Card {...rest} data-kind="tool-error-card" variant="error">
-      <div data-component="tool-trigger">
+      <div data-component="tool-trigger" data-tool-status="error">
         <div data-slot="basic-tool-tool-trigger-content">
           <div data-slot="basic-tool-tool-info">
             <div data-slot="basic-tool-tool-info-structured">

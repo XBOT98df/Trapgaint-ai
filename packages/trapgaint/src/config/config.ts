@@ -36,6 +36,8 @@ import { ConfigVariable } from "./variable"
 import { Npm } from "@trapgaint-ai/core/npm"
 import { withTransientReadRetry } from "@/util/effect-http-client"
 
+const schemaUrl = "https://trapgaint.bond/config.json"
+
 // Custom merge function that concatenates array fields instead of replacing them
 // Keep remeda's deep conditional merge type out of hot config-loading paths; TS profiling showed it dominates here.
 function mergeConfig(target: Info, source: Info): Info {
@@ -232,8 +234,8 @@ const layer = Layer.effect(
 
       yield* Effect.promise(() => resolveLoadedPlugins(data, options.path))
       if (!data.$schema) {
-        data.$schema = "https://trapgaint.studio/config.json"
-        const updated = text.replace(/^\s*\{/, '{\n  "$schema": "https://trapgaint.studio/config.json",')
+        data.$schema = schemaUrl
+        const updated = text.replace(/^\s*\{/, `{\n  "$schema": "${schemaUrl}",`)
         yield* fs.writeFileString(options.path, updated).pipe(Effect.catch(() => Effect.void))
       }
       return data
@@ -254,7 +256,7 @@ const layer = Layer.effect(
         const file = globalConfigFile()
         if (!existsSync(file)) {
           yield* fs
-            .writeWithDirs(file, JSON.stringify({ $schema: "https://trapgaint.studio/config.json" }, null, 2))
+            .writeWithDirs(file, JSON.stringify({ $schema: schemaUrl }, null, 2))
             .pipe(Effect.catch(() => Effect.void))
         }
       }
@@ -269,7 +271,7 @@ const layer = Layer.effect(
             .then(async (mod) => {
               const { provider, model, ...rest } = mod.default
               if (provider && model) result.model = `${provider}/${model}`
-              result["$schema"] = "https://trapgaint.studio/config.json"
+              result["$schema"] = schemaUrl
               result = mergeConfig(result, rest)
               await fsNode.writeFile(path.join(Global.Path.config, "config.json"), JSON.stringify(result, null, 2))
               await fsNode.unlink(legacy)
@@ -383,7 +385,7 @@ const layer = Layer.effect(
                 })
               : {}
             const remoteConfig = mergeConfig(isRecord(wellknown.config) ? wellknown.config : {}, fetchedConfig)
-            if (!remoteConfig.$schema) remoteConfig.$schema = "https://trapgaint.studio/config.json"
+            if (!remoteConfig.$schema) remoteConfig.$schema = schemaUrl
             const source = wellknownURL
             const next = yield* loadConfig(
               JSON.stringify(remoteConfig),

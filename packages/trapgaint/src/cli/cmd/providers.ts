@@ -449,7 +449,7 @@ export const ProvidersLoginCommand = effectCmd({
       }
 
       yield* Prompt.log.warn(
-        `This only stores a credential for ${provider} - you will need configure it in trapgaint.json, check the docs for examples.`,
+        `This saves the credential for ${provider}. Configure the provider in trapgaint.json. See https://trapgaint.bond/docs/providers`,
       )
     }
 
@@ -473,7 +473,7 @@ export const ProvidersLoginCommand = effectCmd({
 
     if (["cloudflare", "cloudflare-ai-gateway"].includes(provider)) {
       yield* Prompt.log.info(
-        "Cloudflare AI Gateway can be configured with CLOUDFLARE_GATEWAY_ID, CLOUDFLARE_ACCOUNT_ID, and CLOUDFLARE_API_TOKEN environment variables. Read more: https://trapgaint.studio/docs/providers/#cloudflare-ai-gateway",
+        "Configure Cloudflare AI Gateway with CLOUDFLARE_GATEWAY_ID, CLOUDFLARE_ACCOUNT_ID, and CLOUDFLARE_API_TOKEN. See https://developers.cloudflare.com/ai-gateway/get-started/",
       )
     }
 

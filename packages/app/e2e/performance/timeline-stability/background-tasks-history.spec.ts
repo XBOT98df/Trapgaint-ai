@@ -19,33 +19,49 @@ test("toggling Background tasks preserves a reader's place mid-history", async (
   })
 
   const scroller = page.locator(".scroll-view__viewport", { has: page.locator("[data-timeline-row]") })
-  await expect(scroller).toBeVisible()
+  await expect(scroller.getByText(/^Historical response 63\./)).toBeInViewport()
   await scroller.evaluate((element) => {
     element.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: -1_000 }))
     element.scrollTop = (element.scrollHeight - element.clientHeight) * 0.45
   })
-  await expect
-    .poll(() => scroller.evaluate((element) => element.querySelectorAll("[data-timeline-key]").length))
-    .toBeGreaterThan(0)
 
-  const anchor = await scroller.evaluate((element) => {
-    const viewport = element.getBoundingClientRect()
-    const middle = (viewport.top + viewport.bottom) / 2
-    return [...element.querySelectorAll<HTMLElement>("[data-timeline-key]")]
-      .map((row) => {
-        const rect = row.getBoundingClientRect()
-        return {
-          key: row.dataset.timelineKey,
-          offset: rect.top - viewport.top,
-          scrollTop: element.scrollTop,
-          distance: Math.abs((rect.top + rect.bottom) / 2 - middle),
-          visible: rect.height > 0 && rect.bottom > viewport.top && rect.top < viewport.bottom,
-        }
-      })
-      .filter((row) => row.visible && row.key)
-      .sort((a, b) => a.distance - b.distance)[0]
-  })
-  expect(anchor?.key, "a semantic row must be visible near the middle of the history").toBeTruthy()
+  // The old range can remain mounted while the virtualizer measures the new rows.
+  // Track the nearest message, excluding the empty space between turns.
+  const readAnchor = () =>
+    scroller.evaluate((element) => {
+      const viewport = element.getBoundingClientRect()
+      const middle = (viewport.top + viewport.bottom) / 2
+      const remaining = element.scrollHeight - element.clientHeight - element.scrollTop
+      if (Math.min(element.scrollTop, remaining) < element.clientHeight) return
+      return [...element.querySelectorAll<HTMLElement>("[data-timeline-key]")]
+        .filter((row) => row.querySelector("[data-message-id]"))
+        .map((row) => {
+          const rect = row.getBoundingClientRect()
+          return {
+            key: row.dataset.timelineKey,
+            offset: rect.top - viewport.top,
+            scrollTop: element.scrollTop,
+            distance: Math.abs((rect.top + rect.bottom) / 2 - middle),
+            visible: rect.height > 0 && rect.bottom > viewport.top && rect.top < viewport.bottom,
+          }
+        })
+        .filter((row) => row.visible && row.key)
+        .sort((a, b) => a.distance - b.distance)[0]
+    })
+  let anchor: Awaited<ReturnType<typeof readAnchor>>
+  await expect
+    .poll(async () => {
+      const previous = anchor
+      anchor = await readAnchor()
+      return (
+        !!anchor?.key &&
+        anchor.key === previous?.key &&
+        anchor.offset === previous.offset &&
+        anchor.scrollTop === previous.scrollTop &&
+        anchor.distance === previous.distance
+      )
+    }, "the same message must settle near the middle of the history")
+    .toBe(true)
   await expect(page.locator(`[data-message-id="${firstMessageID}"]`)).toBeHidden()
 
   await scroller.evaluate((element) => {

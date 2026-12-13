@@ -86,7 +86,7 @@ export function getBackgroundColor(): string | undefined {
 }
 
 function iconsDir() {
-  return app.isPackaged ? join(process.resourcesPath, "icons") : join(root, "../../resources/icons")
+  return join(app.getAppPath(), "resources", "icons")
 }
 
 function iconPath() {
@@ -166,30 +166,33 @@ export function setDockIcon() {
 }
 
 export function createMainWindow(id: string = randomUUID()) {
-  const state = windowState({
-    file: windowStateFile(id),
-    defaultWidth: 1500,
-    defaultHeight: 800,
-  })
+  const androidPreview = !app.isPackaged && process.env.TRAPGAINT_DESKTOP_ANDROID === "1"
+  const state = androidPreview
+    ? undefined
+    : windowState({
+        file: windowStateFile(id),
+        defaultWidth: 1500,
+        defaultHeight: 800,
+      })
 
   const mode = tone()
   const win = new BrowserWindow({
-    x: state.x,
-    y: state.y,
-    width: state.width && state.width >= 1000 ? state.width : 1500,
-    height: state.height && state.height >= 600 ? state.height : 800,
+    x: state?.x,
+    y: state?.y,
+    width: androidPreview ? 412 : state?.width && state.width >= 1000 ? state.width : 1500,
+    height: androidPreview ? 915 : state?.height && state.height >= 600 ? state.height : 800,
     show: false,
     autoHideMenuBar: true,
     title: "TrapGaint",
     icon: iconPath(),
     backgroundColor: backgroundColor ?? defaultBackgroundColor(),
-    ...(process.platform === "darwin"
+    ...(process.platform === "darwin" && !androidPreview
       ? {
           titleBarStyle: "hidden" as const,
           trafficLightPosition: { x: 14, y: 14 },
         }
       : {}),
-    ...(process.platform === "win32"
+    ...(process.platform === "win32" && !androidPreview
       ? {
           frame: false,
           titleBarStyle: "hidden" as const,
@@ -219,7 +222,7 @@ export function createMainWindow(id: string = randomUUID()) {
     callback({ responseHeaders })
   })
 
-  state.manage(win)
+  state?.manage(win)
   registerWindow(win, id)
   wireFullscreen(win)
   loadWindow(win, "index.html")

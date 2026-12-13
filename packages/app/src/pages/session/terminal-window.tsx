@@ -1,14 +1,3 @@
-/**
- * The terminal, as its own window to the right of the transcript.
- *
- * It was the first of the four rail icons to get one, and the frame it set — the
- * subagent panel's card, rounded and lifted with a gutter around it — now lives in
- * `session-window` for the others to share.
- *
- * The PTYs themselves stay in `context/terminal`: creating them, focusing them,
- * and re-attaching after a reload all happen there, so this file is only the
- * window around whichever one is active.
- */
 import { For, Show, createEffect, createMemo, on, onCleanup } from "solid-js"
 import { createStore } from "solid-js/store"
 import { Icon } from "@trapgaint-ai/ui/icon"
@@ -152,6 +141,12 @@ export function TerminalWindow() {
                   data-slot="terminal-window-tab"
                   data-active={pty.id === terminal.active()}
                   role="tab"
+                  tabIndex={0}
+                  onKeyDown={(event) => {
+                    if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return
+                    event.preventDefault()
+                    event.currentTarget.click()
+                  }}
                   aria-selected={pty.id === terminal.active()}
                   onClick={() => {
                     terminal.open(pty.id)

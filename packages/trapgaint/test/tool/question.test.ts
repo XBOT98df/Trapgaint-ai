@@ -1,7 +1,7 @@
 import { describe, expect } from "bun:test"
 import { LayerNode } from "@trapgaint-ai/core/effect/layer-node"
-import { Effect, Fiber, Queue } from "effect"
-import { QuestionTool } from "../../src/tool/question"
+import { Effect, Fiber, Queue, Schema } from "effect"
+import { Parameters, QuestionTool } from "../../src/tool/question"
 import { Question } from "../../src/question"
 import { SessionID, MessageID } from "../../src/session/schema"
 import { Agent } from "../../src/agent/agent"
@@ -42,6 +42,15 @@ const pending = Effect.fn("QuestionToolTest.pending")(function* (question: Quest
 })
 
 describe("tool.question", () => {
+  it.instance("rejects empty requests and blank questions before opening the dock", () =>
+    Effect.sync(() => {
+      const valid = Schema.is(Parameters)
+      expect(valid({ questions: [] })).toBe(false)
+      expect(valid({ questions: [{ header: "Name", question: "  ", options: [] }] })).toBe(false)
+      expect(valid({ questions: [{ header: "Name", question: "Which name?", options: [] }] })).toBe(true)
+    }),
+  )
+
   it.instance("should successfully execute with valid question parameters", () =>
     Effect.gen(function* () {
       const question = yield* Question.Service

@@ -6,6 +6,7 @@ describe("backButtonAction", () => {
     expect(backButtonAction("/")).toBe("exit")
     expect(backButtonAction("")).toBe("exit")
     expect(backButtonAction("/?tab=1")).toBe("exit")
+    expect(backButtonAction("/new-session?draftId=42")).toBe("exit")
   })
 
   test("steps back through the memory history everywhere else", () => {

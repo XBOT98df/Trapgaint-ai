@@ -1,13 +1,20 @@
 import { describe, expect, test } from "bun:test"
 import type { Part, ToolPart } from "@trapgaint-ai/sdk/v2"
-import { groupableTool, MAX_GROUPED_TOOLS, toolFailed, toolGroupBreaks } from "./tool-group-limit"
+import {
+  groupableTool,
+  MAX_GROUPED_TOOLS,
+  questionState,
+  toolFailed,
+  toolGroupActivity,
+  toolGroupBreaks,
+} from "./tool-group-limit"
 
-const part = (tool: string, status = "completed") =>
+const part = (tool: string, status = "completed", metadata?: Record<string, unknown>, error?: string) =>
   ({
     id: `part_${tool}_${Math.random().toString(36).slice(2)}`,
     type: "tool",
     tool,
-    state: { status, input: {} },
+    state: { status, input: {}, metadata, error },
   }) as unknown as ToolPart
 
 const run = (count: number, tool = "read") => Array.from({ length: count }, () => part(tool))
@@ -43,6 +50,37 @@ describe("toolGroupBreaks", () => {
   })
 })
 
+describe("toolGroupActivity", () => {
+  test("distinguishes queued calls from running ones and settles when the turn finishes", () => {
+    const queued = part("read", "pending")
+    expect(toolGroupActivity([queued], true)).toEqual({ status: "pending", pending: true })
+    expect(toolGroupActivity([queued, part("grep", "running")])).toEqual({ status: "running", pending: true })
+    expect(toolGroupActivity([part("read")], true)).toEqual({ status: "running", pending: true })
+    expect(toolGroupActivity([part("read")])).toEqual({ status: "completed", pending: false })
+  })
+
+  test("keeps a failure visible while other calls finish", () => {
+    const failed = part("shell", "error")
+    expect(toolGroupActivity([failed, part("read", "running")])).toEqual({ status: "error", pending: true })
+    expect(toolGroupActivity([failed, part("read")])).toEqual({ status: "error", pending: false })
+  })
+})
+
+describe("questionState", () => {
+  test("only the dock shows a question while waiting for an answer", () => {
+    expect(questionState(part("question", "running"))).toBe("pending")
+    expect(questionState(part("question", "completed", { pending: true, answers: [] }))).toBe("pending")
+    expect(questionState(part("question", "completed", { pending: false, answers: [["Yes"]] }))).toBeUndefined()
+    expect(questionState(part("read", "completed", { pending: true }))).toBeUndefined()
+  })
+
+  test("a dismissal is distinct from a tool failure in either question mode", () => {
+    expect(questionState(part("question", "completed", { dismissed: true }))).toBe("dismissed")
+    expect(questionState(part("question", "error", undefined, "The user dismissed this question"))).toBe("dismissed")
+    expect(questionState(part("question", "error", undefined, "Connection lost"))).toBeUndefined()
+  })
+})
+
 describe("groupableTool", () => {
   test("an ordinary call joins the run around it, whether or not it failed", () => {
     expect(groupableTool(part("read"))).toBe(true)
@@ -59,6 +97,11 @@ describe("groupableTool", () => {
   test("a question is never folded into a summary, so it cannot go unanswered", () => {
     expect(groupableTool(part("question"))).toBe(false)
     expect(groupableTool(part("question", "error"))).toBe(false)
+  })
+
+  test.each(["create_pdf", "set_alarm"])("%s keeps its own row for review and confirmation", (tool) => {
+    expect(groupableTool(part(tool, "running"))).toBe(false)
+    expect(groupableTool(part(tool, "completed"))).toBe(false)
   })
 
   test("a tool that is never rendered is never part of a run", () => {

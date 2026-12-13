@@ -1,0 +1,320 @@
+html[data-native-mobile] [data-component="desktop-workbench"][data-platform="android"] {
+  .wb-agent-rail {
+    width: min(360px, calc(100% - 36px));
+    border-inline-end: 0;
+    border-start-end-radius: var(--phone-radius);
+    border-end-end-radius: var(--phone-radius);
+    background: var(--wb-editor);
+  }
+
+  .wb-drawer-heading {
+    min-height: 60px;
+    padding-inline: var(--phone-inset) 8px;
+    border: 0;
+    background: var(--wb-editor);
+  }
+
+  .wb-drawer-heading strong {
+    color: var(--wb-text);
+  }
+
+  .wb-drawer-heading strong,
+  .wb-automations > h1 {
+    font: var(--phone-type-title);
+    letter-spacing: -0.02em;
+  }
+
+  .wb-drawer-heading .wb-action {
+    width: 48px;
+    height: 48px;
+  }
+
+  .wb-agents-sidebar,
+  .wb-context-rail,
+  .wb-page {
+    font: var(--phone-type-control);
+  }
+
+  .wb-agents-nav {
+    gap: 0;
+    padding: 0 var(--phone-inset) 8px;
+  }
+
+  .wb-agents-nav-row {
+    min-height: 48px;
+    gap: 12px;
+    padding-inline: 12px;
+    color: var(--wb-text);
+  }
+
+  .wb-agents-sidebar .wb-agents-nav-row[aria-current="page"] {
+    background: transparent;
+    font-weight: 550;
+  }
+
+  .wb-agents-history {
+    padding: 0 var(--phone-inset) 12px;
+  }
+
+  .wb-agents-section {
+    margin: 0;
+    padding-inline: 4px 0;
+    border-block-start: 1px solid var(--wb-line);
+  }
+
+  .wb-agents-section h2,
+  .wb-context-location {
+    color: var(--wb-muted);
+    font: var(--phone-type-caption);
+  }
+
+  .wb-agents-icon,
+  .wb-agents-history-toggle,
+  .wb-agents-progress,
+  .wb-context-back {
+    min-width: 48px;
+    min-height: 48px;
+  }
+
+  .wb-agents-group {
+    border-radius: var(--phone-radius);
+    background: var(--phone-group);
+    overflow: hidden;
+  }
+
+  .wb-agents-group + .wb-agents-group {
+    margin-top: 8px;
+  }
+
+  .wb-agents-project,
+  .wb-agents-session {
+    margin: 0;
+    border-radius: 0;
+  }
+
+  .wb-agents-project-toggle {
+    min-height: 48px;
+    height: auto;
+    gap: 12px;
+    padding-inline: 12px 0;
+    color: var(--wb-text);
+    font-weight: 500;
+    transform: none;
+  }
+
+  .wb-agents-session {
+    min-height: 48px;
+    gap: 8px;
+    padding-inline: 20px 12px;
+  }
+
+  .wb-agents-session[aria-current="page"] {
+    background: var(--wb-active);
+    font-weight: 550;
+  }
+
+  .wb-agents-no-chats,
+  .wb-agents-history-status,
+  .wb-agents-more,
+  .wb-agents-session :is(time, small),
+  .wb-agents-onboarding-head,
+  .wb-agents-progress {
+    font: var(--phone-type-caption);
+  }
+
+  .wb-agents-session time,
+  .wb-agents-progress {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .wb-agents-no-chats {
+    padding: 0 12px 12px 40px;
+  }
+
+  .wb-agents-more {
+    min-height: 44px;
+  }
+
+  .wb-agents-footer {
+    gap: 4px;
+    padding: 8px var(--phone-inset);
+    border-block-start: 1px solid var(--wb-line);
+  }
+
+  .wb-agents-onboarding {
+    padding: 0 12px 8px;
+    border: 0;
+    border-radius: var(--phone-radius);
+    background: var(--phone-group);
+  }
+
+  .wb-agents-sidebar .wb-agents-setup-action {
+    min-height: 48px;
+    margin: 0;
+    border-radius: calc(var(--phone-radius) - 8px);
+    background: var(--phone-field);
+  }
+
+  .wb-agents-account {
+    min-height: 48px;
+    gap: 12px;
+    color: var(--wb-text);
+    font-weight: 500;
+  }
+
+  .wb-agents-account img {
+    width: 28px;
+    height: 28px;
+    background: var(--phone-field);
+  }
+
+  .wb-context-rail {
+    color: var(--wb-text);
+  }
+
+  .wb-context-location {
+    margin: 12px var(--phone-inset) 6px;
+  }
+
+  .wb-context-list,
+  .wb-context-detail {
+    overscroll-behavior: contain;
+    padding-inline: var(--phone-inset);
+  }
+
+  .wb-context-item,
+  .wb-context-entry {
+    min-height: 52px;
+    height: auto;
+    gap: 12px;
+    padding: 8px 2px;
+    border-radius: 0;
+    color: var(--wb-text);
+  }
+
+  .wb-context-item + .wb-context-item,
+  .wb-context-entry + .wb-context-entry,
+  .wb-customize-items li + li {
+    border-block-start: 1px solid var(--wb-line);
+  }
+
+  .wb-context-heading {
+    gap: 4px;
+    font: var(--phone-type-label);
+  }
+
+  .wb-context-back {
+    --wb-icon-size: 18px;
+  }
+
+  .wb-context-path {
+    gap: 8px;
+    margin: 0 0 8px;
+    font: var(--phone-type-caption);
+  }
+
+  .wb-context-canvas {
+    font: var(--phone-type-body);
+  }
+
+  .wb-context-open {
+    align-items: center;
+    min-height: 48px;
+    margin: 8px 0;
+    padding-inline: 16px;
+    border: 0;
+    border-radius: var(--phone-radius);
+    background: var(--phone-field);
+  }
+
+  .wb-automations,
+  .wb-customize {
+    padding: 16px var(--phone-inset) 32px;
+  }
+
+  .wb-automations > :is(h1, p) {
+    margin-inline: 0;
+  }
+
+  .wb-automation-card,
+  .wb-customize-content {
+    border: 0;
+    border-radius: var(--phone-radius);
+    background: var(--phone-group);
+  }
+
+  .wb-automation-copy {
+    padding: 16px;
+    background: var(--phone-group);
+  }
+
+  .wb-automation-copy h2,
+  .wb-customize-content h2 {
+    font: var(--phone-type-label);
+    letter-spacing: -0.01em;
+  }
+
+  .wb-automation-copy ul {
+    margin-block: 16px 24px;
+  }
+
+  .wb-automation-copy p {
+    font: var(--phone-type-caption);
+  }
+
+  .wb-customize-search :is(label, input, button),
+  .wb-customize-tabs button,
+  .wb-customize-actions button,
+  .wb-automation-copy button {
+    height: auto;
+    min-height: 48px;
+  }
+
+  .wb-customize-search label {
+    border: 0;
+    border-radius: var(--phone-radius);
+    background: var(--phone-field);
+  }
+
+  .wb-customize-search input {
+    min-width: 0;
+    font: var(--phone-type-body);
+  }
+
+  .wb-customize-tabs {
+    flex-wrap: nowrap;
+    margin-top: 16px;
+    gap: 8px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+
+  .wb-customize-tabs > * {
+    flex: none;
+  }
+
+  .wb-customize-content {
+    margin-top: 16px;
+  }
+
+  .wb-customize-items {
+    gap: 0;
+  }
+
+  .wb-customize-items li {
+    padding-block: 12px;
+  }
+
+  @media (max-height: 600px) {
+    .wb-agents-sidebar {
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    .wb-agents-history {
+      flex: 1 0 auto;
+      overflow: visible;
+    }
+  }
+}

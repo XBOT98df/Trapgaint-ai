@@ -70,7 +70,7 @@ const notify: Platform["notify"] = async (title, description, onClick) => {
 
   const notification = new Notification(title, {
     body: description ?? "",
-    icon: "https://trapgaint.studio/favicon-96x96-v3.png",
+    icon: "https://trapgaint.bond/brand/trapgaint-icon-192.png",
   })
 
   notification.onclick = () => {

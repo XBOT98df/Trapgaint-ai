@@ -9,14 +9,66 @@ regenerated project would otherwise come up without a runtime host:
 | From here                       | Into the generated project                                                  |
 | ------------------------------- | --------------------------------------------------------------------------- |
 | `EmbeddedServerPlugin.java`     | `app/src/main/java/ai/trapgaint/mobile/runtime/`                            |
+| `AppUpdate.java`                | `app/src/main/java/ai/trapgaint/mobile/runtime/`                            |
+| `AppUpdatesPlugin.java`         | `app/src/main/java/ai/trapgaint/mobile/runtime/`                            |
+| `DeviceActions.java`            | `app/src/main/java/ai/trapgaint/mobile/runtime/`                            |
+| `DeviceActionsPlugin.java`      | `app/src/main/java/ai/trapgaint/mobile/runtime/`                            |
+| `test/DeviceActionsTest.java`   | `app/src/test/java/ai/trapgaint/mobile/runtime/`                            |
+| `test/AppUpdateTest.java`       | `app/src/test/java/ai/trapgaint/mobile/runtime/`                            |
 | `network_security_config.xml`   | `app/src/main/res/xml/`                                                     |
-| generated `MainActivity.java`   | `app/src/main/java/<namespace>/` — registers the plugin                     |
+| `MainActivity.java`             | `app/src/main/java/<namespace>/` — registers the plugins and applies insets |
+| `ExportDocumentPlugin.java`     | `app/src/main/java/ai/trapgaint/mobile/runtime/`                            |
+| `ReplySpeechPlugin.java`        | `app/src/main/java/ai/trapgaint/mobile/runtime/`                            |
+| `SystemDictationPlugin.java`    | `app/src/main/java/ai/trapgaint/mobile/runtime/`                            |
+| `res/`                          | `app/src/main/res/` — launcher artwork and splash theme                     |
 | `../android-runtime/<abi>/`     | `app/src/main/jniLibs/<abi>/libnode.so`                                     |
 | `../android-runtime/<abi>/lib/` | `../android-assets/nodejs/lib/<abi>/` — an asset, not a native library      |
 | —                               | `packaging { jniLibs { useLegacyPackaging = true } }` in `app/build.gradle` |
 | —                               | `screenOrientation="fullSensor"` on the activity in `AndroidManifest.xml`   |
 
-## The one native contract: an `EmbeddedServer` plugin
+## Fullscreen and home screen
+
+The Android activity hides the status and navigation bars when it gains focus. An edge swipe
+reveals them temporarily. The WebView still reserves space for the camera cutout, the window
+caption and the keyboard so the message field stays visible.
+
+The launcher uses the transparent silver mark for both regular and round icons. Some launchers
+add a solid background to app icons. On those phones, long-press TrapGaint, open **Widgets** and
+drag **Transparent icon** to the home screen. This 1×1 widget opens the same activity and does
+not poll for updates.
+
+## Device actions
+
+The foreground `DeviceActions` plugin opens Android's Clock app with a 24-hour time and an optional
+label. The manifest declares `com.android.alarm.permission.SET_ALARM`. Success means Clock opened.
+The Clock app handles saving the alarm.
+
+PDF export accepts a plain text title and body, wraps the text into A4 pages, and lets the user
+choose the destination with the system document picker. Cancellation returns `saved: false`.
+The title and alarm label can each use 120 UTF-16 code units. PDF bodies can use 60,000 code
+units and up to 100 pages. The existing JSON export plugin remains independent.
+
+## Android updates from GitHub Releases
+
+The production app (`ai.trapgaint.mobile`) registers `AppUpdates` and declares
+`REQUEST_INSTALL_PACKAGES`. `check()` reads the latest public release from
+`XBOT98df/Trapgaint-updates`. It returns the tag, release flags and metadata for
+`trapgaint-android-arm64.apk`. The request needs no GitHub credentials.
+
+`download({ version, sha256, size })` fetches the fixed release asset over HTTPS and emits
+`progress` events. It checks the size and digest, then checks the package name, newer version
+name and code, and APK signers against the installed app. The verified file stays in the private
+cache so a cancelled installation can be retried.
+
+`install({ version })` checks the cached file again. On Android 8 or later it can open the system
+setting to allow installs from TrapGaint. Returning with permission opens the Android installer
+with read access to this APK through Capacitor’s FileProvider. Android asks for confirmation.
+An `opened` result means the installer launched. A `permission` result means access is still off.
+
+After `bun run sync` in `packages/mobile`, run `./gradlew :app:testReleaseUnitTest` from the
+generated `android/` directory to test version, download and verification rules.
+
+## Embedded server plugin
 
 `src/embedded-server.ts` talks to a Capacitor plugin annotated
 `@CapacitorPlugin(name = "EmbeddedServer")` with two methods:
@@ -140,8 +192,8 @@ path the file is missing from.
 
 ## Cleartext, for loopback only
 
-`prebuild.ts` installs `network_security_config.xml` over the one `cap add android` generates. The
-manifest it generates already references it:
+`prebuild.ts` stages `network_security_config.xml` and sets the corresponding application
+attribute in the generated manifest:
 
 ```xml
 <application android:networkSecurityConfig="@xml/network_security_config" ...>

@@ -31,13 +31,13 @@ const xml = `<?xml version="1.0" encoding="UTF-8"?>
 
   <content_rating type="oars-1.1" />
 
-  <url type="bugtracker">https://github.com/anomalyco/trapgaint/issues</url>
-  <url type="homepage">https://trapgaint.studio</url>
-  <url type="vcs-browser">https://github.com/anomalyco/trapgaint</url>
+  <url type="bugtracker">https://trapgaint.bond/community</url>
+  <url type="homepage">https://trapgaint.bond</url>
+  <url type="help">https://trapgaint.bond/docs</url>
 
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/anomalyco/trapgaint/b75d4d1c5ec449585d515c756fc81f080a157a9a/packages/web/src/assets/lander/screenshot.png</image>
+      <image>https://trapgaint.bond/screenshots/screen-home.png</image>
     </screenshot>
   </screenshots>
 </component>

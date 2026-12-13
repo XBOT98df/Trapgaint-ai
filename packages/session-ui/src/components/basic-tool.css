@@ -468,11 +468,11 @@
     line-height: var(--tool-row-line-height, 22px);
     letter-spacing: var(--letter-spacing-normal);
     text-transform: capitalize;
-    color: var(--v2-text-text-muted, #9c9c9c) !important;
+    color: var(--v2-text-text-muted, #9c9c9c);
   }
 
   [data-slot="basic-tool-tool-subtitle"] {
-    color: #ffffff !important;
+    color: var(--v2-text-text-base, #ffffff);
   }
 
   [data-component="session-progress-indicator-v2"] {
@@ -556,11 +556,11 @@ body:not([data-new-layout]) {
     }
 
     [data-component="task-tool-title"] {
-      color: var(--text-weak, var(--text-base)) !important;
+      color: var(--text-weak, var(--text-base));
     }
 
     [data-slot="basic-tool-tool-subtitle"] {
-      color: #ffffff !important;
+      color: var(--text-strong, #ffffff);
     }
   }
 }

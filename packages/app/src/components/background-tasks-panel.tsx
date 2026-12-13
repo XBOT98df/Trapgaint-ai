@@ -29,7 +29,6 @@ const initialOpened = () => {
 }
 
 const [opened, setOpenedInternal] = createSignal(initialOpened())
-const [maximized, setMaximized] = createSignal(false)
 const [expandedIds, setExpandedIds] = createSignal<Set<string>>(new Set())
 
 const setOpened = (value: boolean) => {
@@ -47,9 +46,6 @@ export function useBackgroundTasks() {
     opened,
     setOpened,
     toggle: () => setOpened(!opened()),
-    maximized,
-    setMaximized,
-    toggleMaximized: () => setMaximized(!maximized()),
     expandedIds,
     toggleTaskExpanded: (id: string) => {
       setExpandedIds((prev) => {

@@ -284,3 +284,13 @@ describe("session.system", () => {
     }),
   )
 })
+
+test("capability hints describe only the actions in the current turn", () => {
+  expect(SystemPrompt.capabilities(["_noop", "invalid"])).toBe("")
+  const phone = SystemPrompt.capabilities(["workspace_search", "grep", "tool_search", "create_pdf", "set_alarm"])
+  expect(phone).toContain("workspace_search")
+  expect(phone).toContain("tool_search")
+  expect(phone).toContain("create_pdf")
+  expect(phone).toContain("set_alarm")
+  expect(SystemPrompt.capabilities(["read"])).not.toMatch(/workspace_search|tool_search|create_pdf|set_alarm/)
+})

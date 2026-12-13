@@ -558,6 +558,7 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
       id: "preview.toggle",
       title: language.t("command.preview.toggle"),
       onSelect: () => {
+        if (settings.general.newLayoutDesigns()) return view().preview.toggle()
         if (view().reviewPanel.opened() && tabState.activeTab() === SESSION_PREVIEW_TAB) {
           tabs().close(SESSION_PREVIEW_TAB)
           return

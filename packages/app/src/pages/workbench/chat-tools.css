@@ -1,0 +1,264 @@
+[data-slot="workbench-chat"] {
+  .tool-collapsible {
+    --tool-row-pad-inline: 0px;
+    --tool-row-font-size: 14px;
+    --tool-row-line-height: 22px;
+
+    > [data-slot="collapsible-trigger"]:focus-visible {
+      outline: 2px solid var(--wb-focus);
+      outline-offset: 1px;
+      border-radius: 4px;
+    }
+  }
+
+  .tool-collapsible[data-scope="tool-group"],
+  [data-component="tool-error-group"] {
+    margin-block: 6px;
+    border: 1px solid var(--wb-line);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--wb-text) 3%, var(--wb-editor));
+  }
+
+  .tool-collapsible[data-scope="tool-group"] {
+    --tool-row-inset: 10px;
+
+    margin-block: 4px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+
+    > [data-slot="collapsible-trigger"] {
+      min-height: 36px;
+      padding: 4px 0;
+      align-items: center;
+    }
+
+    > [data-slot="collapsible-content"] {
+      padding: 0;
+      border-radius: 10px;
+      box-shadow: none;
+    }
+
+    > [data-slot="collapsible-trigger"][aria-expanded="true"] + [data-slot="collapsible-content"] {
+      margin-top: 0;
+    }
+
+    [data-component="context-tool-group-trigger"] > [data-slot="collapsible-arrow"] {
+      flex: none;
+      margin-inline-start: auto;
+    }
+  }
+
+  [data-component="context-tool-group-list"] {
+    padding: 5px 10px 7px;
+    border: 1px solid var(--wb-line);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--wb-text) 2%, var(--wb-editor));
+    overflow: hidden;
+
+    > [data-slot="context-tool-group-item"] + [data-slot="context-tool-group-item"] {
+      position: relative;
+      border-block-start: 0;
+
+      &::before {
+        content: "";
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline: -10px;
+        border-block-start: 1px solid var(--wb-line);
+        pointer-events: none;
+      }
+    }
+  }
+
+  [data-component="context-tool-group-trigger"] {
+    align-items: center;
+
+    [data-slot="context-tool-group-title"] {
+      align-items: center;
+    }
+
+    [data-slot="context-tool-group-changes"] {
+      align-self: center;
+    }
+
+    [data-slot="collapsible-arrow"] {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      align-self: center;
+      height: 22px;
+    }
+  }
+
+  [data-component="tool-trigger"] {
+    align-items: center;
+
+    [data-slot="basic-tool-tool-info-main"] {
+      align-items: center;
+    }
+  }
+
+  [data-component="tool-file-trigger"] {
+    align-items: center;
+
+    [data-slot="message-part-title-area"],
+    [data-slot="message-part-title"],
+    [data-slot="message-part-actions"] {
+      align-items: center;
+    }
+  }
+
+  [data-component="diff-changes"] {
+    align-items: center;
+  }
+
+  [data-component="tool-error-group"] {
+    padding: 4px 0;
+
+    > [data-slot="tool-error-group-item"] + [data-slot="tool-error-group-item"] {
+      border-block-start: 1px solid var(--wb-line);
+    }
+  }
+
+  [data-slot="basic-tool-tool-title"],
+  [data-slot="context-tool-group-verb"],
+  [data-slot="message-part-title-text"],
+  [data-component="task-tool-title"] {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--wb-text);
+    font-family: var(--v2-font-family-sans, var(--wb-font));
+    font-size: 14px;
+    font-weight: 440;
+    line-height: 22px;
+    letter-spacing: -0.04px;
+    font-variation-settings: "slnt" 0;
+  }
+
+  [data-slot="basic-tool-tool-subtitle"],
+  [data-slot="context-tool-group-target"],
+  [data-slot="message-part-title-filename"] {
+    color: var(--wb-muted);
+    font-family: var(--v2-font-family-sans, var(--wb-font));
+    font-size: 14px;
+    font-weight: 440;
+    line-height: 22px;
+    letter-spacing: -0.04px;
+    font-variation-settings: "slnt" 0;
+  }
+
+  [data-component="shell- submessage"] [data-slot="basic-tool-tool-subtitle"],
+  [data-slot="message-part-title-filename"] {
+    font-family: var(--font-family-mono);
+    font-size: 0.93em;
+    --tool-paren-width: 1ch;
+  }
+
+  [data-slot="shell-submessage-value"] {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Reserve space for the closing parenthesis even when the argument is clipped. */
+  .tool-collapsible [data-slot="basic-tool-tool-title"] + [data-slot="basic-tool-tool-subtitle"],
+  [data-slot="message-part-title-filename"],
+  [data-component="shell-submessage"] [data-slot="basic-tool-tool-subtitle"] {
+    position: relative;
+    padding-inline: var(--tool-paren-width, 0.36em);
+
+    &::before,
+    &::after {
+      position: absolute;
+      inset-block-start: 0;
+    }
+
+    &::before {
+      content: "(";
+      inset-inline-start: 0;
+    }
+
+    &::after {
+      content: ")";
+      inset-inline-end: 0;
+    }
+  }
+
+  [data-component="task-tool-icon"],
+  [data-component="task-tool-spinner"] {
+    display: none;
+  }
+
+  [data-component="task-tool-action"] {
+    opacity: 1;
+    color: var(--wb-subtle);
+  }
+
+  [data-kind="tool-error-card"],
+  [data-slot="tool-error-group-item"],
+  [data-slot="context-tool-group-item"] {
+    border-radius: 0;
+  }
+
+  /* Keep the expanded body flush with its group. The connector made the body
+     look like a nested branch instead of one continuous Claude-style panel. */
+  .tool-collapsible > [data-slot="collapsible-content"] {
+    position: relative;
+    min-width: 0;
+    margin-top: 0;
+    padding-inline-start: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  [data-slot="tool-error-card-content"] {
+    position: relative;
+    min-width: 0;
+    margin-top: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  [data-slot="tool-error-card-content"] {
+    padding-block: 4px 8px;
+    color: var(--v2-state-fg-danger);
+    overflow-wrap: anywhere;
+  }
+
+  .tool-collapsible [data-component="tool-output"] [data-component="markdown"] {
+    color: var(--wb-muted);
+    font: 12px/18px var(--font-family-mono);
+    overflow-wrap: anywhere;
+  }
+}
+
+/* The existing icon gradients have white stops independent of the text color. */
+body[data-workbench-theme="light"] [data-slot="workbench-chat"] {
+  [data-slot="bash-code"] {
+    filter: brightness(0.58);
+  }
+
+  .tool-collapsible [data-slot="collapsible-arrow"] svg,
+  [data-component="task-tool-action"] svg,
+  [data-slot="tool-error-card-copy"] svg,
+  [data-slot="bash-copy"] svg {
+    filter: brightness(0);
+  }
+}
+
+[data-platform="android"] [data-slot="workbench-chat"] {
+  .tool-collapsible > [data-slot="collapsible-trigger"] {
+    min-height: 44px;
+  }
+
+  [data-slot="tool-error-card-copy"],
+  [data-slot="bash-copy"] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}

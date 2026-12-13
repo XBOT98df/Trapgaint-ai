@@ -75,7 +75,8 @@ export function isScrollKeyTarget(target: EventTarget | null, key: NonNullable<R
   const element = target instanceof HTMLElement ? target : undefined
   if (!element) return true
   if (["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName) || element.isContentEditable) return false
-  if ((key === "page-up" || key === "page-down") && element.closest('button, a[href], [role="button"]')) return false
+  if ((key === "page-up" || key === "page-down") && element.closest('button, summary, a[href], [role="button"]'))
+    return false
   return true
 }
 

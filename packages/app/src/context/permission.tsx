@@ -16,6 +16,7 @@ import type { ServerScope } from "@/utils/server-scope"
 import { normalizePermissionRequest } from "./global-sync/utils"
 import {
   acceptKey,
+  createPermissionReplies,
   directoryAcceptKey,
   isDirectoryAutoAccepting,
   autoRespondsPermission,
@@ -27,7 +28,7 @@ type PermissionRespondFn = (input: {
   permissionID: string
   response: "once" | "always" | "reject"
   directory?: string
-}) => void
+}) => Promise<void>
 
 function isNonAllowRule(rule: unknown) {
   if (!rule) return false
@@ -228,6 +229,7 @@ function createServerPermissionState(input: { sdk: ServerSDK; sync: ServerSync }
   const MAX_RESPONDED = 1000
   const RESPONDED_TTL_MS = 60 * 60 * 1000
   const responded = new Map<string, number>()
+  const replies = createPermissionReplies()
   const enableVersion = new Map<string, number>()
   const meta = { disposed: false }
 
@@ -243,14 +245,21 @@ function createServerPermissionState(input: { sdk: ServerSDK; sync: ServerSync }
     }
   }
 
-  const respond: PermissionRespondFn = (request) => {
+  const respond: PermissionRespondFn = async (request) => {
     if (meta.disposed) return
-    input.sdk.api.permission
+    await input.sdk.api.permission
       .reply({
         sessionID: request.sessionID,
         requestID: request.permissionID,
         reply: request.response,
         location: request.directory ? { directory: request.directory } : undefined,
+      })
+      .then(() => {
+        if (meta.disposed) return
+        // A successful HTTP reply can arrive ahead of the corresponding stream event.
+        input.sync.session.set("permission", request.sessionID, (items) =>
+          items?.filter((item) => item.id !== request.permissionID),
+        )
       })
       .catch(() => {
         responded.delete(request.permissionID)
@@ -273,7 +282,7 @@ function createServerPermissionState(input: { sdk: ServerSDK; sync: ServerSync }
     responded.set(permission.id, now)
     pruneResponded(now)
     if (hit) return
-    respond({
+    return respond({
       sessionID: permission.sessionID,
       permissionID: permission.id,
       response: "once",
@@ -313,15 +322,13 @@ function createServerPermissionState(input: { sdk: ServerSDK; sync: ServerSync }
     return shouldAutoRespond(permission, directory)
   }
 
-  async function respondPending(
-    permission: PermissionRequest,
-    directory?: string,
-    current: () => boolean = () => true,
-  ) {
-    if (!current() || !isPending(permission)) return
-    if (!(await shouldAutoRespondResolved(permission, directory))) return
-    if (meta.disposed || !current() || !isPending(permission)) return
-    respondOnce(permission, directory)
+  function respondPending(permission: PermissionRequest, directory?: string, current: () => boolean = () => true) {
+    if (!current()) return
+    return replies.run(permission.id, async () => {
+      if (!(await shouldAutoRespondResolved(permission, directory))) return
+      if (meta.disposed || !current() || !isPending(permission)) return
+      await respondOnce(permission, directory)
+    })
   }
 
   function bumpEnableVersion(sessionID: string, directory?: string) {
@@ -426,7 +433,7 @@ function createServerPermissionState(input: { sdk: ServerSDK; sync: ServerSync }
     ready: () => !meta.disposed && ready(),
     respond,
     autoResponds(permission: PermissionRequest, directory?: string) {
-      if (meta.disposed) return false
+      if (meta.disposed || !replies.active(permission.id)) return false
       return shouldAutoRespond(permission, directory)
     },
     isAutoAccepting(sessionID: string, directory?: string) {

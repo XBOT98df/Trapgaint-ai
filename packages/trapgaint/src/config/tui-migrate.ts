@@ -8,7 +8,7 @@ import { Global } from "@trapgaint-ai/core/global"
 import { Filesystem } from "@/util/filesystem"
 import * as ConfigPaths from "@/config/paths"
 
-const TUI_SCHEMA_URL = "https://trapgaint.studio/tui.json"
+const TUI_SCHEMA_URL = "https://trapgaint.bond/tui.json"
 
 const decodeTheme = Schema.decodeUnknownOption(Schema.String)
 const decodeRecord = Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Unknown))

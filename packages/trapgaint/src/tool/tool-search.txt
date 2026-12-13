@@ -17,5 +17,5 @@ Rules:
 - If a name-only listing already tells you which tool to use, search for it by `select:` rather than
   describing it.
 - A tool whose schema you just fetched becomes callable from your next step onward.
-- If nothing matches, the tool does not exist here. Say so and use what you have - do not keep
-  rephrasing the query.
+- A keyword miss is not proof that a task is impossible. Check the listed tool names and available
+  alternatives. Respect permission denials. Do not repeat an unchanged search.

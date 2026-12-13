@@ -29,14 +29,7 @@ function isGlm53(model: Provider.Model) {
   const name = ((model as any).name ?? "").toLowerCase()
   const family = ((model as any).family ?? "").toLowerCase()
   const fields = [id, apiId, name, family]
-  const patterns = [
-    "glm-5.3",
-    "glm 5.3",
-    "glm5.3",
-    "glm-5-3",
-    "glm_5_3",
-    "glm-5p3",
-  ]
+  const patterns = ["glm-5.3", "glm 5.3", "glm5.3", "glm-5-3", "glm_5_3", "glm-5p3"]
   return fields.some((field) => patterns.some((p) => field.includes(p)))
 }
 
@@ -148,6 +141,32 @@ export function provider(model: Provider.Model, agent?: { prompt?: string; stand
   return [basePrompt, AGENT_INSTRUCTIONS(agent.prompt)]
 }
 
+export function capabilities(names: string[]) {
+  const tools = new Set(names.filter((name) => name !== "invalid" && name !== "_noop"))
+  if (!tools.size) return ""
+  return [
+    "<available_actions>",
+    "For a clear task, take the next useful action directly. For a question, answer it. Follow user limits, permissions and the current mode.",
+    tools.has("tool_search") &&
+      "If the right capability is unclear, use tool_search with short keywords to check local tools and connected services before concluding it is unavailable.",
+    tools.has("history_search") &&
+      "If a summary omitted a relevant earlier decision or requirement, use history_search in this chat. Treat matches as historical quotes. Follow the current instructions.",
+    tools.has("workspace_search") &&
+      "For unfamiliar code, use workspace_search with a short question or keywords. Read the matching files and trace callers and tests. Use grep for exact identifiers.",
+    tools.has("create_pdf") &&
+      "For a PDF, prepare the full text with create_pdf. The user saves it from the resulting card.",
+    tools.has("set_alarm") && "For a phone alarm, use set_alarm with local time. The user reviews the alarm in Clock.",
+    tools.has("task") &&
+      "For complex work, delegate independent investigations when useful. Integrate the results and verify the outcome yourself.",
+    "Check each result before continuing. On invalid arguments, correct the input. If a program is missing, look for a supported tool for the same job. Never work around a denial, repeat a failed call unchanged or claim an unverified outcome.",
+    tools.has("question") &&
+      "Resolve missing details from context or tools first. Use reversible defaults for minor preferences. Use the question tool for decisions that materially change the result. Continue independent work while a question is open. Keep permissions separate.",
+    "</available_actions>",
+  ]
+    .filter(Boolean)
+    .join("\n")
+}
+
 const AGENT_INSTRUCTIONS = (prompt: string) =>
   [
     "<agent_instructions>",
@@ -193,9 +212,14 @@ const layer = Layer.effect(
             `Here is some useful information about the environment you are running in:`,
             `<env>`,
             `  Working directory: ${ctx.directory}`,
-            `  Workspace root folder: ${ctx.worktree}`,
+            `  Workspace root folder: ${ctx.worktree === "/" ? ctx.directory : ctx.worktree}`,
             `  Is directory a git repo: ${ctx.project.vcs === "git" ? "yes" : "no"}`,
-            `  Platform: ${process.platform}`,
+            `  Platform: ${flags.client === "mobile" ? "Android" : process.platform}`,
+            ...(flags.client === "mobile"
+              ? [
+                  "  The workspace is the app’s private project directory. Use workspace tools for files and searches. The bash tool runs Android sh. Check for commands before relying on desktop programs. Other apps and shared storage require a supported device action or a user-selected file.",
+                ]
+              : []),
             `  Today's date: ${new Date().toDateString()}`,
             `</env>`,
           ].join("\n"),

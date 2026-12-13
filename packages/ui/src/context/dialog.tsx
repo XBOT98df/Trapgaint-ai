@@ -67,6 +67,12 @@ function init() {
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return
+      // A menu above the dialog handles Escape and restores focus to its trigger.
+      if (
+        event.target instanceof Element &&
+        event.target.closest('[role="menu"], [data-slot="select-v2-content"], [data-component="popover-content"]')
+      )
+        return
       close()
       event.preventDefault()
       event.stopPropagation()

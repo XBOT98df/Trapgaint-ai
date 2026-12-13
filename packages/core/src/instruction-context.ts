@@ -55,7 +55,11 @@ const layer = Layer.effectDiscard(
           fs.resolve,
         ),
       )
-      const paths = Array.dedupe([yield* fs.resolve(join(global.config, "AGENTS.md")), ...discovered])
+      const paths = Array.dedupe([
+        yield* fs.resolve(join(global.config, "AGENTS.md")),
+        yield* fs.resolve(Global.personalInstructions(global.config)),
+        ...discovered,
+      ])
       const files = yield* Effect.forEach(
         paths,
         (path) =>

@@ -19,7 +19,12 @@ export type EmbeddedServerPlugin = {
   stop(): Promise<void>
 }
 
-export const EmbeddedServerHost = registerPlugin<EmbeddedServerPlugin>("EmbeddedServer")
+export const EmbeddedServerHost = registerPlugin<
+  EmbeddedServerPlugin & {
+    readPersonalInstructions(): Promise<{ raw: string | null }>
+    writePersonalInstructions(value: { previous: string | null; next: string | null }): Promise<{ saved: boolean }>
+  }
+>("EmbeddedServer")
 
 /** What the UI is allowed to know about a startup that has not finished. `retrying` carries the
  *  attempt count so a cold start does not have to look like a fault; `failed` is terminal. */

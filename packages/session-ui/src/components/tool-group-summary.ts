@@ -80,9 +80,9 @@ export function toolGroupFiles(part: ToolPart) {
     if (typeof value === "string" && value.trim()) paths.push(value)
   }
 
-  push(input.filePath)
   const diff = metadata?.filediff as { file?: string } | undefined
-  push(diff?.file)
+  // A single edit can report the same file as relative input and an absolute diff path.
+  push(diff?.file || input.filePath)
   patchFiles(metadata?.files).forEach((file) => push(file.relativePath || file.filePath))
 
   return paths
@@ -96,6 +96,25 @@ export function toolGroupChanges(part: ToolPart) {
     result.push({ additions: diff.additions ?? 0, deletions: diff.deletions ?? 0 })
   patchFiles(metadata?.files).forEach((file) => result.push({ additions: file.additions, deletions: file.deletions }))
   return result
+}
+
+/** A phone can review the recorded edit even when its workspace has no Git snapshots. */
+export function completedToolEditChanges(part: ToolPart) {
+  if (part.state.status !== "completed") return []
+  if (part.tool === "patch" || part.tool === "apply_patch") return toolGroupChanges(part)
+  if (part.tool !== "edit" && part.tool !== "write" && part.tool !== "notebook_edit") return []
+  const metadata = part.state.metadata
+  const diff = metadata?.filediff
+  if (!diff || typeof diff !== "object") return []
+  const patch = "patch" in diff ? diff.patch : metadata.diff
+  const recorded =
+    (typeof patch === "string" && /^@@ /m.test(patch)) ||
+    ("before" in diff &&
+      typeof diff.before === "string" &&
+      "after" in diff &&
+      typeof diff.after === "string" &&
+      diff.before !== diff.after)
+  return recorded ? toolGroupChanges(part) : []
 }
 
 /** What a verb counts when none of its calls named a file, so the summary can

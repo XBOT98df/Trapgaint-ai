@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test"
 import type { PermissionRequest, Session } from "@trapgaint-ai/sdk/v2/client"
 import { base64Encode } from "@trapgaint-ai/core/util/encode"
-import { autoRespondsPermission, isDirectoryAutoAccepting, sessionAutoAccept } from "./permission-auto-respond"
+import {
+  autoRespondsPermission,
+  createPermissionReplies,
+  isDirectoryAutoAccepting,
+  sessionAutoAccept,
+} from "./permission-auto-respond"
 
 const session = (input: { id: string; parentID?: string }) =>
   ({
@@ -13,6 +18,30 @@ const permission = (sessionID: string) =>
   ({
     sessionID,
   }) as Pick<PermissionRequest, "sessionID">
+
+describe("automatic approval visibility", () => {
+  test("a failed automatic reply releases the request for manual approval", async () => {
+    const replies = createPermissionReplies()
+    const attempt = Promise.withResolvers<void>()
+    const first = replies.run("req", () => attempt.promise)
+    expect(replies.active("req")).toBe(true)
+    expect(replies.active("other")).toBe(false)
+    await replies.run("req", () => Promise.reject(new Error("duplicate reply")))
+    attempt.reject(new Error("offline"))
+    await expect(first).rejects.toThrow("offline")
+    expect(replies.active("req")).toBe(false)
+  })
+
+  test("an old preference cannot hide a restored request after reload", async () => {
+    const replies = createPermissionReplies()
+    const attempt = Promise.withResolvers<void>()
+    const reply = replies.run("req", () => attempt.promise)
+    expect(createPermissionReplies().active("req")).toBe(false)
+    attempt.resolve()
+    await reply
+    expect(replies.active("req")).toBe(false)
+  })
+})
 
 describe("autoRespondsPermission", () => {
   test("uses a parent session's directory-scoped auto-accept", () => {

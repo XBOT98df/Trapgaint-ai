@@ -1,6 +1,10 @@
-import { Show, type JSX } from "solid-js"
+import { Show, createMemo, type JSX } from "solid-js"
+import { createStore } from "solid-js/store"
+import { Icon } from "@trapgaint-ai/ui/icon"
+import { IconButton } from "@trapgaint-ai/ui/icon-button"
 import { useLanguage } from "@/context/language"
 import { useSettings } from "@/context/settings"
+import { useSync } from "@/context/sync"
 import { SessionPermissionDock } from "@/pages/session/composer/session-permission-dock"
 import { SessionQuestionDock } from "@/pages/session/composer/session-question-dock"
 import { SessionFollowupDock } from "@/pages/session/composer/session-followup-dock"
@@ -11,10 +15,65 @@ import type { SessionComposerRegionController } from "./session-composer-region-
 export function SessionComposerRegion(props: {
   controller: SessionComposerRegionController
   promptInput: JSX.Element
+  sessionID?: string
+  focusInput?: VoidFunction
+  onStop?: (sessionID: string) => Promise<void>
 }) {
   const language = useLanguage()
   const controller = props.controller
   const settings = useSettings()
+  const sync = useSync()
+  const [store, setStore] = createStore<{ stopping?: string; writing?: string }>({})
+  const background = createMemo(() => {
+    const request = controller.state.questionRequest()
+    const tool = request?.tool
+    if (!request || !tool || request.sessionID !== props.sessionID || controller.child()) return
+    if (controller.state.permissionRequest()) return
+    const pending = sync().data.part[tool.messageID]?.some(
+      (part) =>
+        part.type === "tool" &&
+        part.tool === "question" &&
+        part.sessionID === request.sessionID &&
+        part.callID === tool.callID &&
+        part.state.status === "completed" &&
+        part.state.metadata?.pending === true &&
+        part.state.metadata.requestID === request.id,
+    )
+    return pending ? request : undefined
+  })
+  // Keep the session blocked for automatic queue draining. The normal submit
+  // handler sends a message explicitly typed here immediately, even in Queue mode.
+  const writing = createMemo(() => {
+    const request = background()
+    return request?.id === store.writing ? request : undefined
+  })
+  const write = () => {
+    const request = background()
+    if (!request) return
+    setStore("writing", request.id)
+    if (writing()) props.focusInput?.()
+  }
+  const stop = () => (
+    <Show when={props.onStop && controller.state.questionRequest()} keyed>
+      {(request) => (
+        <IconButton
+          icon="stop"
+          size="large"
+          type="button"
+          aria-label={language.t("prompt.action.stop")}
+          title={language.t("prompt.action.stop")}
+          disabled={store.stopping === request.sessionID}
+          onClick={() => {
+            if (!props.onStop || store.stopping === request.sessionID) return
+            setStore("stopping", request.sessionID)
+            void props.onStop(request.sessionID).finally(() => {
+              setStore("stopping", (id) => (id === request.sessionID ? undefined : id))
+            })
+          }}
+        />
+      )}
+    </Show>
+  )
   const rolled = () => {
     const revert = controller.revert()
     return revert?.items.length ? revert : undefined
@@ -41,10 +100,17 @@ export function SessionComposerRegion(props: {
           "md:max-w-3xl md:mx-auto": controller.centered(),
         }}
       >
-        <Show when={controller.state.questionRequest()} keyed>
+        {/* An approval can arrive during an open question. Show one interactive dock at a time
+            so neither its decision buttons nor Stop can be pushed off a phone screen. */}
+        <Show when={!writing() && !controller.state.permissionRequest() && controller.state.questionRequest()} keyed>
           {(request) => (
             <div>
-              <SessionQuestionDock request={request} onSubmit={controller.onResponseSubmit} />
+              <SessionQuestionDock
+                request={request}
+                onSubmit={controller.onResponseSubmit}
+                stop={stop()}
+                onFollowup={background() ? write : undefined}
+              />
             </div>
           )}
         </Show>
@@ -54,6 +120,7 @@ export function SessionComposerRegion(props: {
             <div>
               <SessionPermissionDock
                 request={request}
+                stop={stop()}
                 responding={controller.state.permissionResponding()}
                 onDecide={(response) => {
                   controller.onResponseSubmit()
@@ -64,8 +131,27 @@ export function SessionComposerRegion(props: {
           )}
         </Show>
 
-        <Show when={controller.showComposer()}>
-          <Show when={controller.dock()}>
+        <Show when={writing()} keyed>
+          {(request) => (
+            <div class="mb-2 flex items-center gap-2" data-slot="question-followup">
+              <button
+                type="button"
+                class="flex min-w-0 flex-1 items-center gap-2 rounded-lg bg-surface-base px-3 py-2 text-13-medium text-text-base"
+                aria-label={language.t("session.question.restore")}
+                title={language.t("session.question.restore")}
+                onClick={() => setStore("writing", undefined)}
+              >
+                <Icon name="speech-bubble" size="small" />
+                <span class="min-w-0 flex-1 truncate text-start">{request.questions[0]?.question}</span>
+                <Icon name="chevron-down" class="rotate-180" size="small" />
+              </button>
+              {stop()}
+            </div>
+          )}
+        </Show>
+
+        <Show when={controller.showComposer() || writing()}>
+          <Show when={!writing() && controller.dock()}>
             <div
               classList={{
                 "overflow-hidden w-full flex justify-center": true,
@@ -105,13 +191,13 @@ export function SessionComposerRegion(props: {
             <div
               classList={{
                 "relative z-[70]": true,
-                "mt-4": settings.general.newLayoutDesigns() && controller.dockProgress() > 0.001,
+                "mt-4": !writing() && settings.general.newLayoutDesigns() && controller.dockProgress() > 0.001,
               }}
               style={{
-                "margin-top": settings.general.newLayoutDesigns() ? undefined : `${-controller.lift()}px`,
+                "margin-top": writing() || settings.general.newLayoutDesigns() ? undefined : `${-controller.lift()}px`,
               }}
             >
-              <Show when={controller.followup()?.items.length}>
+              <Show when={!writing() && controller.followup()?.items.length}>
                 <SessionFollowupDock
                   items={controller.followup()!.items}
                   sending={controller.followup()!.sending}
@@ -119,10 +205,7 @@ export function SessionComposerRegion(props: {
                   onEdit={controller.followup()!.onEdit}
                 />
               </Show>
-              <Show
-                when={controller.child()}
-                fallback={<Show when={!controller.state.blocked()}>{props.promptInput}</Show>}
-              >
+              <Show when={controller.child()} fallback={props.promptInput}>
                 <div
                   ref={controller.setPromptRef}
                   class="w-full rounded-[12px] border border-border-weak-base bg-background-base p-3 text-16-regular text-text-weak"

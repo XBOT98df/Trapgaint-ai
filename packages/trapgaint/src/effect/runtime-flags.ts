@@ -128,6 +128,11 @@ export class Service extends ConfigService.Service<Service>()("@trapgaint/Runtim
   // Deliberately outside the power profile: it removes information from the request
   // to save tokens, which is the opposite of what the profile is for.
   experimentalDeferredTools: enabledByExperimental("TRAPGAINT_EXPERIMENTAL_DEFERRED_TOOLS"),
+  // An explicit false keeps all schemas eager, including in the app clients.
+  autoDeferTools: Config.boolean("TRAPGAINT_EXPERIMENTAL_DEFERRED_TOOLS").pipe(
+    Config.option,
+    Config.map(Option.isNone),
+  ),
   experimentalEventSystem: enabledByExperimental("TRAPGAINT_EXPERIMENTAL_EVENT_SYSTEM"),
   experimentalWorkspaces: enabledByExperimental("TRAPGAINT_EXPERIMENTAL_WORKSPACES"),
   experimentalIconDiscovery: enabledByExperimental("TRAPGAINT_EXPERIMENTAL_ICON_DISCOVERY"),

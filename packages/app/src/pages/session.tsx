@@ -5,6 +5,7 @@ import { createQuery, skipToken, useMutation, useQueryClient } from "@tanstack/s
 import {
   batch,
   ErrorBoundary,
+  For,
   onCleanup,
   Suspense,
   Show,
@@ -18,6 +19,7 @@ import {
   onMount,
   type ParentProps,
   untrack,
+  useContext,
 } from "solid-js"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { createMediaQuery } from "@solid-primitives/media"
@@ -27,6 +29,7 @@ import { useLocal } from "@/context/local"
 import { FileProvider, selectionFromLines, useFile, type FileSelection, type SelectedLineRange } from "@/context/file"
 import { createStore } from "solid-js/store"
 import type { SessionReviewLineComment } from "@trapgaint-ai/session-ui/session-review"
+import { completedToolEditChanges, Part } from "@trapgaint-ai/session-ui/message-part"
 import { ResizeHandle } from "@trapgaint-ai/ui/resize-handle"
 import { Select } from "@trapgaint-ai/ui/select"
 import { SelectV2 } from "@trapgaint-ai/ui/v2/select-v2"
@@ -42,7 +45,7 @@ import { useLocation, useNavigate, useParams, useSearchParams } from "@solidjs/r
 import { NewSessionView, SessionHeader } from "@/components/session"
 import { ErrorPage } from "@/pages/error"
 import { CommentsProvider, useComments } from "@/context/comments"
-import { useCommand } from "@/context/command"
+import { CommandScope, useCommand } from "@/context/command"
 import { DirectoryDataProvider } from "@/pages/directory-layout"
 import { useServerSync } from "@/context/server-sync"
 import { useLanguage } from "@/context/language"
@@ -50,7 +53,7 @@ import { useLayout } from "@/context/layout"
 import { ModelsProvider } from "@/context/models"
 import { useNotification } from "@/context/notification"
 import { PromptProvider, usePrompt } from "@/context/prompt"
-import { usePlatform } from "@/context/platform"
+import { isAgentWorkbench, usePlatform } from "@/context/platform"
 import { SDKProvider, useSDK } from "@/context/sdk"
 import { useServerSDK } from "@/context/server-sdk"
 import { ServerConnection, serverName, useServer } from "@/context/server"
@@ -64,14 +67,14 @@ import { useSettingsCommand } from "@/components/settings-dialog"
 import { ShellLoading } from "@/components/shell-loading"
 import { setCursorPosition } from "@/components/prompt-input/editor-dom"
 import { promptLength } from "@/components/prompt-input/history"
-import { type FollowupDraft, sendFollowupDraft } from "@/components/prompt-input/submit"
+import { type FollowupDraft, sendFollowupDraft, shouldQueueFollowup } from "@/components/prompt-input/submit"
 import {
   createPromptInputController,
   createSessionComposerController,
   createSessionComposerRegionController,
   SessionComposerRegion,
 } from "@/pages/session/composer"
-import { createOpenReviewFile, createSessionTabs, createSizing, shouldShowFileTree } from "@/pages/session/helpers"
+import { createOpenReviewFile, createSessionTabs, shouldShowFileTree } from "@/pages/session/helpers"
 import { SESSION_PREVIEW_TAB } from "@/context/layout-tabs"
 import { createPreviewServers } from "@/pages/session/use-preview-servers"
 import { previewReveal } from "@/pages/session/preview-reveal"
@@ -82,6 +85,7 @@ import { useSessionLayout } from "@/pages/session/session-layout"
 import { restorePromptModel, syncPromptModel, syncSessionModel } from "@/pages/session/session-model-helpers"
 import {
   clampSessionPanelWidth,
+  SESSION_DOCK_MIN,
   SESSION_PANEL_WIDTH_MIN,
   sessionPanelWidthMax,
 } from "@/pages/session/session-panel-width"
@@ -93,7 +97,8 @@ import { reviewDiffDirectory, reviewDiffNeedsLoad, reviewRootDirectory } from "@
 import { SessionReviewV2SidebarToggle } from "@trapgaint-ai/session-ui/v2/session-review-v2"
 import { DiffChanges } from "@trapgaint-ai/ui/v2/diff-changes-v2"
 import { Icon } from "@trapgaint-ai/ui/icon"
-import { SessionWindow, SessionWindowAction } from "@/pages/session/session-window"
+import { DialogSession } from "@/components/dialog-session"
+import { SessionDock, SessionWindow, SessionWindowAction } from "@/pages/session/session-window"
 import { PreviewWindow } from "@/pages/session/preview-window"
 import { TerminalPanel } from "@/pages/session/terminal-panel"
 import { TerminalWindow } from "@/pages/session/terminal-window"
@@ -383,6 +388,7 @@ export default function Session() {
   const prompt = usePrompt()
   const comments = useComments()
   const command = useCommand()
+  const acceptsKeyboard = useContext(CommandScope)
   const [searchParams, setSearchParams] = useSearchParams<{ prompt?: string }>()
   const location = useLocation()
   const navigate = useNavigate()
@@ -405,7 +411,7 @@ export default function Session() {
 
   const [ui, setUi] = createStore({
     pendingMessage: undefined as string | undefined,
-    reviewSnap: false,
+    expanded: false,
     scrollGesture: 0,
     scroll: {
       overflow: false,
@@ -462,48 +468,15 @@ export default function Session() {
   )
 
   const isDesktop = createMediaQuery("(min-width: 768px)")
-  const size = createSizing()
-  const desktopReviewOpen = createMemo(() => false)
-  const reviewWindowOpen = createMemo(() => newSessionDesign() && view().reviewPanel.opened())
-  const desktopV2ReviewOpen = createMemo(() => isDesktop() && reviewWindowOpen())
+  const reviewWindowOpen = createMemo(
+    () => (newSessionDesign() || platform.os === "android") && view().reviewPanel.opened(),
+  )
   const terminalOpen = createMemo(() => view().terminal.opened())
-  const desktopTerminalOpen = createMemo(() => isDesktop() && terminalOpen())
   const previewWindowOpen = createMemo(() => newSessionDesign() && view().preview.opened())
-  const desktopPreviewOpen = createMemo(() => isDesktop() && previewWindowOpen())
   const bgTasks = useBackgroundTasks()
   const bgTasksWindowOpen = createMemo(() => newSessionDesign() && bgTasks.opened())
-  const desktopBgTasksOpen = createMemo(() => isDesktop() && bgTasksWindowOpen())
   const childSession = useChildSession()
   const subagentWindowOpen = createMemo(() => childSession.opened())
-  const desktopSubagentOpen = createMemo(() => isDesktop() && subagentWindowOpen())
-  const [bgTasksWidthChanging, setBgTasksWidthChanging] = createSignal(false)
-  let bgTasksWidthFrame: number | undefined
-  createComputed(
-    on(
-      desktopBgTasksOpen,
-      () => {
-        setBgTasksWidthChanging(true)
-        if (bgTasksWidthFrame !== undefined) cancelAnimationFrame(bgTasksWidthFrame)
-        bgTasksWidthFrame = requestAnimationFrame(() => {
-          bgTasksWidthFrame = requestAnimationFrame(() => {
-            bgTasksWidthFrame = undefined
-            setBgTasksWidthChanging(false)
-          })
-        })
-      },
-      { defer: true },
-    ),
-  )
-  onCleanup(() => {
-    if (bgTasksWidthFrame !== undefined) cancelAnimationFrame(bgTasksWidthFrame)
-  })
-  /* Below the row's breakpoint the panels stack, and an open window takes half of that column
-     (pages/session/session-window.css) — half a diff or half a terminal above the conversation it
-     belongs to, rather than in place of it. Nothing here has to hide the chat panel for that: it is
-     `flex-1` with `min-h-0`, so it takes whatever half the window leaves. */
-  const desktopInlineTerminalOnlyOpen = createMemo(
-    () => newSessionDesign() && desktopTerminalOpen() && !desktopV2ReviewOpen(),
-  )
   const desktopFileTreeOpen = createMemo(
     () =>
       isDesktop() &&
@@ -512,96 +485,57 @@ export default function Session() {
         opened: layout.fileTree.opened(),
       }),
   )
-  const desktopSessionResizeOpen = createMemo(() =>
-    newSessionDesign()
-      ? desktopV2ReviewOpen() || desktopTerminalOpen() || desktopPreviewOpen() || desktopBgTasksOpen() || desktopSubagentOpen()
-      : desktopReviewOpen(),
-  )
-  // The file tree used to ride along in the docked side panel. That panel is gone,
-  // so an open file tree no longer has anything to reserve width for.
-  const desktopSidePanelOpen = createMemo(() => desktopSessionResizeOpen())
-  /* One window at a time. The rail's icons are alternatives, not layers — two cards
-     pinned to the same corner would sit on top of each other — so opening one closes
-     whichever was already there. */
   const railWindows = [
-    { open: terminalOpen, close: () => view().terminal.close() },
-    { open: reviewWindowOpen, close: () => view().reviewPanel.close() },
-    { open: previewWindowOpen, close: () => view().preview.close() },
-    { open: bgTasksWindowOpen, close: () => bgTasks.setOpened(false) },
-    { open: subagentWindowOpen, close: () => childSession.close() },
+    { name: "terminal", open: () => newSessionDesign() && terminalOpen(), close: () => view().terminal.close() },
+    { name: "review", open: reviewWindowOpen, close: () => view().reviewPanel.close() },
+    { name: "preview", open: previewWindowOpen, close: () => view().preview.close() },
+    { name: "tasks", open: bgTasksWindowOpen, close: () => bgTasks.setOpened(false) },
+    { name: "agent", open: subagentWindowOpen, close: () => childSession.close() },
   ]
-  for (const window of railWindows) {
+  // Layout preferences are shared by both workbench chats. Only the active chat hosts the tool.
+  const panel = createMemo(() => (acceptsKeyboard() ? railWindows.find((item) => item.open()) : undefined))
+  for (const item of railWindows) {
     createEffect(
-      on(
-        window.open,
-        (open, previous) => {
-          if (!newSessionDesign() || !open || previous) return
-          for (const other of railWindows) {
-            if (other === window || !other.open()) continue
-            other.close()
-          }
-        },
-        { defer: true },
-      ),
+      on(item.open, (open) => {
+        if (!open || !acceptsKeyboard()) return
+        for (const other of railWindows) {
+          if (other !== item && other.open()) other.close()
+        }
+      }),
     )
   }
-  /* And Android's back press closes the open window before it is allowed to mean navigation, the
-     way it closes the drawer (pages/layout-new.tsx) and the way every phone app treats something
-     that covers the page — which on a phone this now does. The shell offers the press newest-first,
-     and this component mounts inside that layout, so it would otherwise take the press out from
-     under a drawer standing on top of the window: while the drawer is open the press is left for it.
-     (The reading of `opened` is the raw flag rather than the layout's own, which also asks whether
-     the screen is narrow enough for a drawer at all, so on a tablet wide enough to dock the sidebar
-     a back press falls through to navigation instead of closing the window.) No shell but the phone
-     implements onSystemBack, so this is a no-op on desktop and on the web. */
-  onCleanup(
-    platform.onSystemBack?.(() => {
-      if (!newSessionDesign() || layout.mobileSidebar.opened()) return false
-      const open = railWindows.find((window) => window.open())
-      if (!open) return false
-      open.close()
-      return true
-    }) ?? (() => {}),
-  )
+  createEffect(() => {
+    const current = panel()
+    if (!current) setUi("expanded", false)
+    if (!current || !platform.onSystemBack) return
+    onCleanup(
+      platform.onSystemBack(() => {
+        current.close()
+        return true
+      }),
+    )
+  })
   let panelRow: HTMLDivElement | undefined
   const [panelRowWidth, setPanelRowWidth] = createSignal<number>()
   createResizeObserver(
     () => panelRow,
     ({ width }) => setPanelRowWidth(width),
   )
-  const splitReview = createMemo(
-    () => (newSessionDesign() ? desktopV2ReviewOpen() : desktopReviewOpen()) && layout.review.diffStyle() === "split",
-  )
-  // The observer reports the content-box width, which already excludes the row
-  // padding; only the flex gap between the panels remains to subtract.
-  const sessionPanelAvailable = createMemo(() => {
-    const width = panelRowWidth()
-    if (width === undefined) return undefined
-    return width - (settings.general.newLayoutDesigns() ? 8 : 0)
+  const splitReview = () => panel()?.name === "review" && layout.review.diffStyle() === "split"
+  const dock = {
+    wide: () => (panelRowWidth() ?? 0) >= SESSION_DOCK_MIN,
+    expanded: () => ui.expanded,
+    toggle: () => setUi("expanded", (expanded) => !expanded),
+  }
+  const panelMode = createMemo(() => {
+    if (!panel()) return
+    return dock.wide() && !dock.expanded() ? "split" : "compact"
   })
-  const sessionPanelMax = createMemo(() => {
-    const available = sessionPanelAvailable()
-    if (available === undefined) return 1000
-    return sessionPanelWidthMax({ available, split: splitReview() })
-  })
-  // Clamp at render time so window or sidebar resizes squeeze the chat panel
-  // instead of the review pane, without overwriting the persisted width.
+  const sessionPanelMax = createMemo(() => sessionPanelWidthMax({ available: panelRowWidth() ?? 0, split: splitReview() }))
   const sessionPanelResizedWidth = createMemo(() =>
-    clampSessionPanelWidth({
-      width: layout.session.width(),
-      available: sessionPanelAvailable(),
-      split: splitReview(),
-    }),
+    clampSessionPanelWidth({ width: layout.session.width(), available: panelRowWidth(), split: splitReview() }),
   )
-  const sessionPanelWidth = createMemo(() => {
-    if (!desktopSidePanelOpen()) return "100%"
-    if (desktopSessionResizeOpen()) {
-      if (desktopBgTasksOpen() || desktopSubagentOpen()) return "calc(100% - 396px)"
-      return `${sessionPanelResizedWidth()}px`
-    }
-    return `calc(100% - ${layout.fileTree.width()}px)`
-  })
-  const centered = createMemo(() => isDesktop() && (newSessionDesign() || !desktopReviewOpen()))
+  const centered = isDesktop
 
   function normalizeTab(tab: string) {
     if (!tab.startsWith("file://")) return tab
@@ -635,7 +569,6 @@ export default function Session() {
     review: reviewTab,
     hasReview: canReview,
   })
-  const activeTab = tabState.activeTab
   const activeFileTab = tabState.activeFileTab
   const revertMessageID = createMemo(() => info()?.revert?.messageID)
   const timeline = createTimelineModel({ sessionID: () => params.id, revertMessageID })
@@ -723,26 +656,28 @@ export default function Session() {
     return key
   })
 
-  let reviewFrame: number | undefined
   let todoFrame: number | undefined
   let todoTimer: number | undefined
   let diffFrame: number | undefined
   let diffTimer: number | undefined
 
-  createComputed((prev) => {
-    const open = desktopReviewOpen()
-    if (prev === undefined || prev === open) return open
-
-    if (reviewFrame !== undefined) cancelAnimationFrame(reviewFrame)
-    setUi("reviewSnap", true)
-    reviewFrame = requestAnimationFrame(() => {
-      reviewFrame = undefined
-      setUi("reviewSnap", false)
-    })
-    return open
-  }, desktopReviewOpen())
-
   const turnDiffs = createMemo(() => list(lastUserMessage()?.summary?.diffs))
+  const phoneToolEdits = createMemo(() => {
+    if (platform.os !== "android" || turnDiffs().length || !params.id || sync().data.session_working(params.id))
+      return []
+    const user = lastUserMessage()?.id
+    if (!user) return []
+    return messages().flatMap((message) => {
+      if (message.role !== "assistant" || message.parentID !== user) return []
+      return (sync().data.part[message.id] ?? []).flatMap((part) => {
+        if (part.type !== "tool") return []
+        const changes = completedToolEditChanges(part)
+        return changes.length ? [{ part, message, changes }] : []
+      })
+    })
+  })
+  const phoneReviewChanges = () => (turnDiffs().length ? turnDiffs() : phoneToolEdits().flatMap((item) => item.changes))
+  const showPhoneToolReview = () => reviewMode() === "turn" && phoneToolEdits().length > 0
   const nogit = createMemo(() => {
     const project = sync().project
     return !!project && project.vcs !== "git"
@@ -763,12 +698,7 @@ export default function Session() {
   // now one of those, and without it the window would sit on "Loading changes..."
   // forever.
   const wantsReview = createMemo(
-    () =>
-      reviewWindowOpen() ||
-      (isDesktop()
-        ? desktopFileTreeOpen() ||
-          (desktopReviewOpen() && (activeTab() === "review" || (newSessionDesign() && !!activeFileTab())))
-        : store.mobileTab === "changes"),
+    () => panel()?.name === "review" || (isDesktop() ? desktopFileTreeOpen() : store.mobileTab === "changes"),
   )
   const vcsMode = createMemo<VcsMode | undefined>(() => {
     const mode = reviewMode()
@@ -1142,6 +1072,7 @@ export default function Session() {
   }
 
   const handleKeyDown = (event: KeyboardEvent) => {
+    if (!acceptsKeyboard()) return
     const path = event.composedPath()
     const target = path.find((item): item is HTMLElement => item instanceof HTMLElement)
     const activeElement = deepActiveElement()
@@ -1260,20 +1191,14 @@ export default function Session() {
   })
 
   const previewServers = createPreviewServers(() => params.id)
-  /* Reveal the preview the first time a session starts a server, then never again for that
-     address — see `preview-reveal` for why a declined reveal is remembered too. The session
-     already read the address out of its own command output, so the reader should not have to
-     go and find the rail icon to be shown something we already know.
-
-     `occupied` is read untracked on purpose: the rail holds one card at a time, so this is
-     the state at the moment the address appeared, not a condition we keep waiting on. */
+  // A new server may reveal the browser once, provided there is room alongside chat.
   createEffect(() => {
     const origin = previewServers()[0]?.origin
     const decision = previewReveal({
       origin,
       session: sessionKey(),
-      desktop: isDesktop(),
-      occupied: untrack(() => newSessionDesign() && (terminalOpen() || reviewWindowOpen() || previewWindowOpen())),
+      desktop: acceptsKeyboard() && (newSessionDesign() ? dock.wide() : isDesktop()),
+      occupied: untrack(() => !!panel()),
       seen: announcedPreview,
     })
     if (decision.record) announcedPreview.add(decision.record)
@@ -1483,33 +1408,40 @@ export default function Session() {
     </div>
   )
 
-  /* The changes window: the second rail icon's, in the same floating card as the
-     terminal's. The panel already carries the mode dropdown ("main → working tree")
-     in its own header, so the window's head stays a plain name plus the two buttons
-     that belong to the window rather than to the diff — collapse the file list, and
-     close. */
   const reviewWindow = () => (
     <SessionWindow
       name="review"
+      id="review-panel"
       label={language.t("session.review.change.other")}
       title={
         <div class="flex items-center gap-2 min-w-0">
           {changesTitleV2() ?? language.t("session.review.change.other")}
-          <Show when={reviewDiffs().length > 0}>
-            <DiffChanges changes={reviewDiffs()} />
+          <Show when={showPhoneToolReview() || reviewDiffs().length > 0}>
+            <DiffChanges changes={showPhoneToolReview() ? phoneReviewChanges() : reviewDiffs()} />
           </Show>
         </div>
       }
       actions={
         <>
-          <SessionReviewV2SidebarToggle opened={reviewV2State.sidebarOpened()} onToggle={reviewV2State.toggleSidebar} />
+          <Show when={!showPhoneToolReview()}>
+            <SessionReviewV2SidebarToggle
+              opened={reviewV2State.sidebarOpened()}
+              onToggle={reviewV2State.toggleSidebar}
+            />
+          </Show>
           <SessionWindowAction label={language.t("ui.common.close")} onClick={() => view().reviewPanel.close()}>
             <Icon name="close-small" size="small" />
           </SessionWindowAction>
         </>
       }
     >
-      {reviewPanelV2()}
+      <Show when={showPhoneToolReview()} fallback={reviewPanelV2()}>
+        <div class="wb-phone-tool-review">
+          <For each={phoneToolEdits()}>
+            {(edit, index) => <Part message={edit.message} part={edit.part} defaultOpen={index() === 0} />}
+          </For>
+        </div>
+      </Show>
     </SessionWindow>
   )
 
@@ -1935,7 +1867,12 @@ export default function Session() {
   const queueEnabled = createMemo(() => {
     const id = params.id
     if (!id) return false
-    return settings.general.followup() === "queue" && busy(id) && !composer.blocked() && !isChildSession()
+    return shouldQueueFollowup({
+      preference: settings.general.followup(),
+      busy: busy(id),
+      blocked: composer.blocked(),
+      child: isChildSession(),
+    })
   })
 
   const followupText = (item: FollowupDraft) => {
@@ -2174,7 +2111,7 @@ export default function Session() {
     on(
       () => params.id,
       (id) => {
-        if (!id) requestAnimationFrame(() => inputRef?.focus())
+        if (!id && platform.os !== "android") requestAnimationFrame(() => inputRef?.focus())
       },
     ),
   )
@@ -2184,7 +2121,6 @@ export default function Session() {
   })
 
   onCleanup(() => {
-    if (reviewFrame !== undefined) cancelAnimationFrame(reviewFrame)
     if (todoFrame !== undefined) cancelAnimationFrame(todoFrame)
     if (todoTimer !== undefined) window.clearTimeout(todoTimer)
     if (diffFrame !== undefined) cancelAnimationFrame(diffFrame)
@@ -2373,9 +2309,16 @@ export default function Session() {
           return (
             <SessionComposerRegion
               controller={controller}
+              sessionID={params.id}
+              focusInput={focusInput}
+              onStop={(sessionID) => {
+                setFollowup("paused", sessionID, true)
+                serverSync().session.set("todo", sessionID, [])
+                return sdk().api.session.interrupt({ sessionID }).catch(fail)
+              }}
               promptInput={
                 <Show
-                  when={newSessionDesign()}
+                  when={isAgentWorkbench(platform) || newSessionDesign()}
                   fallback={
                     <PromptInput
                       controls={inputController()}
@@ -2428,7 +2371,34 @@ export default function Session() {
                         setFollowup("paused", id, true)
                       },
                     })
-                    return <PromptInputV2Composer controller={controller} borderUnderlay />
+                    return (
+                      <PromptInputV2Composer
+                        controller={controller}
+                        borderUnderlay
+                        phoneReview={
+                          <Show
+                            when={
+                              platform.os === "android" &&
+                              !controller.view.submit.working?.() &&
+                              !reviewWindowOpen() &&
+                              phoneReviewChanges().length
+                            }
+                          >
+                            <button
+                              type="button"
+                              class="wb-phone-review"
+                              onClick={() => {
+                                view().review.setMode("turn")
+                                command.trigger("review.toggle")
+                              }}
+                            >
+                              {language.t("session.tab.review")}
+                              <DiffChanges changes={phoneReviewChanges()} />
+                            </button>
+                          </Show>
+                        }
+                      />
+                    )
                   }}
                 </Show>
               }
@@ -2445,28 +2415,14 @@ export default function Session() {
       <SessionHeader />
       <div
         ref={panelRow}
-        class="flex-1 min-h-0 flex flex-col md:flex-row"
-        // The right-hand windows float over the titlebar rather than starting below
-        // it, so they can't take their left edge from the flex flow — they read the
-        // width the chat panel reserved instead.
-        style={{ "--session-panel-width": sessionPanelWidth() }}
+        data-component="session-panels"
+        data-mode={panelMode()}
+        style={{ "--session-panel-width": sessionPanelResizedWidth() + "px" }}
       >
-        {/* <Show when={!isDesktop() && !!params.id && !settings.general.newLayoutDesigns()}>{mobileTabs()}</Show> */}
-
         <div
-          classList={{
-            "@container relative shrink-0 flex flex-col min-h-0 h-full flex-1 md:flex-none transition-[width]": true,
-            "duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none":
-              !size.active() &&
-              !ui.reviewSnap &&
-              !desktopInlineTerminalOnlyOpen() &&
-              !bgTasksWidthChanging() &&
-              !desktopBgTasksOpen() &&
-              !desktopSubagentOpen(),
-          }}
-          style={{
-            width: sessionPanelWidth(),
-          }}
+          data-slot="session-conversation-pane"
+          class="@container relative flex flex-col min-h-0"
+          inert={panelMode() === "compact"}
         >
           {settings.general.newLayoutDesigns() ? (
             <Show when={sessionPanelKey()} keyed>
@@ -2482,52 +2438,57 @@ export default function Session() {
             </SessionPanelFrame>
           )}
 
-          <Show when={desktopSessionResizeOpen()}>
-            <div onPointerDown={() => size.start()}>
-              <ResizeHandle
-                classList={{
-                  "-end-1": settings.general.newLayoutDesigns(),
-                }}
-                direction="horizontal"
-                size={sessionPanelResizedWidth()}
-                min={SESSION_PANEL_WIDTH_MIN}
-                max={sessionPanelMax()}
-                onResize={(width) => {
-                  size.touch()
-                  layout.session.resize(width)
-                }}
-              />
-            </div>
+          <Show when={panelMode() === "split"}>
+            <ResizeHandle
+              direction="horizontal"
+              role="separator"
+              tabIndex={0}
+              aria-label={language.t("workbench.resizePanels")}
+              aria-orientation="vertical"
+              aria-valuenow={sessionPanelResizedWidth()}
+              aria-valuemin={SESSION_PANEL_WIDTH_MIN}
+              aria-valuemax={sessionPanelMax()}
+              size={sessionPanelResizedWidth()}
+              min={SESSION_PANEL_WIDTH_MIN}
+              max={sessionPanelMax()}
+              onResize={layout.session.resize}
+              onKeyDown={(event) => {
+                if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return
+                event.preventDefault()
+                const step = language.direction() === "rtl" ? -16 : 16
+                const width = sessionPanelResizedWidth() + (event.key === "ArrowRight" ? step : -step)
+                layout.session.resize(Math.max(SESSION_PANEL_WIDTH_MIN, Math.min(sessionPanelMax(), width)))
+              }}
+            />
           </Show>
         </div>
-
-        {/* The right side is being rebuilt one window per rail icon, in the frame the
-            subagent panel already uses. Three of the four are wired — the preview, the
-            changes panel and the terminal — and the docked review/file panel they replace
-            is gone. */}
-        <Show when={newSessionDesign() && terminalOpen()}>
-          <Suspense>
-            <TerminalWindow />
-          </Suspense>
-        </Show>
-        <Show when={reviewWindowOpen()}>{reviewWindow()}</Show>
-        <Show when={previewWindowOpen()}>
-          <PreviewWindow servers={previewServers} />
-        </Show>
-        <Show when={bgTasksWindowOpen()}>
-          <SessionWindow
-            name="tasks"
-            label="Background tasks"
-            actions={
-              <SessionWindowAction label={language.t("ui.common.close")} onClick={() => bgTasks.setOpened(false)}>
-                <Icon name="close-small" size="small" />
-              </SessionWindowAction>
-            }
-            data-maximized={bgTasks.maximized()}
-          >
-            <BackgroundTasksContent />
-          </SessionWindow>
-        </Show>
+        <SessionDock.Provider value={dock}>
+          <Show when={panel()?.name === "terminal"}>
+            <Suspense>
+              <TerminalWindow />
+            </Suspense>
+          </Show>
+          <Show when={panel()?.name === "review"}>{reviewWindow()}</Show>
+          <Show when={panel()?.name === "preview"}>
+            <PreviewWindow servers={previewServers} />
+          </Show>
+          <Show when={panel()?.name === "tasks"}>
+            <SessionWindow
+              name="tasks"
+              label={language.t("workbench.rail.tasks")}
+              actions={
+                <SessionWindowAction label={language.t("ui.common.close")} onClick={() => bgTasks.setOpened(false)}>
+                  <Icon name="close-small" size="small" />
+                </SessionWindowAction>
+              }
+            >
+              <BackgroundTasksContent />
+            </SessionWindow>
+          </Show>
+          <Show when={panel()?.name === "agent" && childSession.childSessionID()} keyed>
+            {(id) => <DialogSession sessionID={id} onClose={childSession.close} />}
+          </Show>
+        </SessionDock.Provider>
       </div>
 
       <Show when={!newSessionDesign()}>

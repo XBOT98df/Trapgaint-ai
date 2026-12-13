@@ -1,8 +1,9 @@
 import type { JSONSchema7 } from "@ai-sdk/provider"
 import { Effect, Schema } from "effect"
+import { keywords, score } from "./tool-match"
 import { DeferredTools } from "./deferred"
 import DESCRIPTION from "./tool-search.txt"
-import * as Tool from "./tool"
+import { Tool } from "./tool"
 
 export const Parameters = Schema.Struct({
   query: Schema.String.annotate({
@@ -70,24 +71,6 @@ function haystack(entry: CatalogEntry) {
   return `${entry.name}\n${entry.description}`.toLowerCase()
 }
 
-/**
- * Name hits outrank description hits, and a whole-word hit outranks a substring,
- * so `query` finds the query tool rather than every tool whose prose mentions
- * querying.
- */
-function score(entry: CatalogEntry, keywords: string[]) {
-  const name = entry.name.toLowerCase()
-  const description = entry.description.toLowerCase()
-  let total = 0
-  for (const keyword of keywords) {
-    if (name === keyword) total += 10
-    else if (name.split(/[^a-z0-9]+/).includes(keyword)) total += 6
-    else if (name.includes(keyword)) total += 4
-    else if (description.includes(keyword)) total += 1
-  }
-  return total
-}
-
 export function search(entries: CatalogEntry[], raw: string, limit: number) {
   const query = parseQuery(raw)
 
@@ -106,8 +89,13 @@ export function search(entries: CatalogEntry[], raw: string, limit: number) {
 
   if (!query.keywords.length) return eligible.slice(0, limit)
 
+  const words = keywords(query.keywords.join(" "))
+  const names = new Set(query.keywords)
   return eligible
-    .map((entry) => ({ entry, rank: score(entry, query.keywords) }))
+    .map((entry) => ({
+      entry,
+      rank: (names.has(entry.name.toLowerCase()) ? 50 : 0) + score(entry.name, words, entry.description),
+    }))
     .filter((item) => item.rank > 0)
     .toSorted((a, b) => b.rank - a.rank || a.entry.name.localeCompare(b.entry.name))
     .slice(0, limit)
@@ -137,7 +125,7 @@ function render(entries: CatalogEntry[]) {
  * Built through a factory rather than at module scope because the catalog lives
  * in the tool registry; importing the registry here would close the loop.
  */
-export function makeToolSearch(input: { catalog: (agent: string) => Effect.Effect<CatalogEntry[]> }) {
+export function makeToolSearch(input: { catalog: (ctx: Tool.Context) => Effect.Effect<CatalogEntry[]> }) {
   return Tool.define<typeof Parameters, Metadata, never>(
     "tool_search",
     Effect.succeed({
@@ -153,7 +141,7 @@ export function makeToolSearch(input: { catalog: (agent: string) => Effect.Effec
           })
 
           const limit = Math.max(1, Math.min(Math.trunc(params.limit ?? DEFAULT_LIMIT) || DEFAULT_LIMIT, MAX_LIMIT))
-          const entries = yield* input.catalog(ctx.agent)
+          const entries = yield* input.catalog(ctx)
           const matched = search(entries, params.query, limit)
           const activated = DeferredTools.activate(
             ctx.sessionID,

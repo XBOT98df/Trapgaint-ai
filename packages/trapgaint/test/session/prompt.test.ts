@@ -223,13 +223,17 @@ function makePrompt(input?: { mcpInstructions?: MCP.ServerInstructions[]; proces
   return LayerNode.compile(promptRoot, replacements)
 }
 
-function makeHttp(input?: { mcpInstructions?: MCP.ServerInstructions[]; processor?: "blocking" }) {
+function makeHttp(input?: {
+  mcpInstructions?: MCP.ServerInstructions[]
+  processor?: "blocking"
+  flags?: typeof runtimeFlags
+}) {
   const root = LayerNode.group([promptRoot, testLLMServerNode])
   const replacements = [
     [SessionSummary.node, summary],
     [LSP.node, lsp],
     [MCP.node, makeMcp(input?.mcpInstructions)],
-    [RuntimeFlags.node, runtimeFlags],
+    [RuntimeFlags.node, input?.flags ?? runtimeFlags],
     bootstrapReplacement,
   ] as const
   if (input?.processor === "blocking") {
@@ -243,6 +247,10 @@ function makeHttpNoLLMServer(input?: { mcpInstructions?: MCP.ServerInstructions[
 }
 
 const it = testEffect(makeHttp())
+const mobile = testEffect(makeHttp({ flags: RuntimeFlags.layer({ experimentalEventSystem: true, client: "mobile" }) }))
+const desktop = testEffect(
+  makeHttp({ flags: RuntimeFlags.layer({ experimentalEventSystem: true, client: "desktop" }) }),
+)
 const noLLMServer = testEffect(makeHttpNoLLMServer())
 const raceNoLLMServer = testEffect(makeHttpNoLLMServer({ processor: "blocking" }))
 
@@ -625,17 +633,14 @@ withMcpInstructions.instance(
         title: "Pinned",
         permission: [{ permission: "*", pattern: "*", action: "allow" }],
       })
-      yield* llm.hang
+      yield* llm.text("done")
       yield* user(chat.id, "hello")
-
-      const fiber = yield* prompt.loop({ sessionID: chat.id }).pipe(Effect.forkChild)
-      yield* awaitWithTimeout(llm.wait(1), "timed out waiting for MCP instruction request", "10 seconds")
+      yield* prompt.loop({ sessionID: chat.id })
 
       const hits = yield* llm.hits
       const body = JSON.stringify(hits[0]?.body)
       expect(body).toContain('<server name=\\"guide-server\\">')
       expect(body).toContain("Use lookup before mutate.")
-      yield* Fiber.interrupt(fiber)
     }),
   15_000,
 )
@@ -1100,6 +1105,464 @@ scriptedIt.instance(
       )
     }),
   { config: cfg },
+  30_000,
+)
+
+const startClarification = Effect.fn("test.startClarification")(function* (input?: {
+  requireApproval?: boolean
+  withHistory?: boolean
+}) {
+  const server = yield* useServerConfig(providerCfg)
+  const current = yield* boot()
+  const question = yield* Question.Service
+  const fs = yield* FSUtil.Service
+  const sessionID = current.chat.id
+  const filePath = path.join(server.dir, "draft.txt")
+  if (input?.withHistory) yield* seed(sessionID, { finish: "stop" })
+  if (input?.requireApproval) {
+    yield* current.sessions.setPermission({
+      sessionID,
+      permission: [{ permission: "edit", pattern: "*", action: "ask" }],
+    })
+  }
+  yield* server.llm.tool("question", {
+    questions: [{ header: "Author", question: "Whose name should go on the draft?", options: [] }],
+  })
+  const gate = defer<void>()
+  yield* server.llm.push(reply().wait(gate.promise).tool("write", { filePath, content: "Untitled draft" }))
+  yield* server.llm.text("The draft is ready.")
+  yield* user(sessionID, "Create a draft and ask for the author name.")
+  const fiber = yield* current.prompt.loop({ sessionID }).pipe(Effect.forkChild)
+  yield* Effect.addFinalizer(() => current.prompt.cancel(sessionID))
+  yield* Effect.addFinalizer(() => Effect.sync(() => gate.resolve()))
+  yield* awaitWithTimeout(server.llm.wait(2), "The question blocked independent work", "5 seconds")
+  const requests = yield* question.list()
+  expect(requests).toHaveLength(1)
+  const request = requests[0]
+  expect(request.sessionID).toBe(sessionID)
+  const messages = yield* current.sessions.messages({ sessionID })
+  const part = messages.flatMap((item) => item.parts).find((part) => part.type === "tool" && part.tool === "question")
+  if (part?.type !== "tool") throw new Error("Missing question call")
+  expect(request.tool).toEqual({ messageID: part.messageID, callID: part.callID })
+  return {
+    sessionID,
+    question,
+    requestID: request.id,
+    llm: server.llm,
+    continueWrite: gate.resolve,
+    draft: fs.readFileStringSafe(filePath),
+    messages: current.sessions.messages({ sessionID }),
+    part: current.sessions.getPart({ sessionID, messageID: part.messageID, partID: part.id }),
+    assertNotBusy: current.run.assertNotBusy(sessionID),
+    cancel: current.prompt.cancel(sessionID),
+    done: awaitWithTimeout(Fiber.join(fiber), "The original question session did not finish"),
+  }
+})
+
+const pendingClarification = Effect.fn("test.pendingClarification")(function* () {
+  const pending = yield* startClarification()
+  pending.continueWrite()
+  // Wait for the assistant's stop to be persisted before replying or interrupting the run.
+  yield* pollWithTimeout(
+    pending.messages.pipe(
+      Effect.map((messages) =>
+        messages.find(({ info }) => info.role === "assistant" && info.finish === "stop" && info.time.completed),
+      ),
+    ),
+    "The session did not finish independent work with its question still pending",
+  )
+  expect(yield* pending.draft).toBe("Untitled draft")
+  expect(yield* pending.llm.calls).toBe(3)
+  expect(yield* pending.question.list()).toHaveLength(1)
+  expect(yield* pending.part).toMatchObject({ state: { metadata: { pending: true } } })
+  expect(Exit.isFailure(yield* Effect.exit(pending.assertNotBusy))).toBe(true)
+  return pending
+})
+
+desktop.instance(
+  "desktop clarification answered during independent work reaches the very next provider turn",
+  () =>
+    Effect.gen(function* () {
+      const pending = yield* startClarification()
+      const author = "Farah Singh 592"
+      yield* pending.question.reply({ requestID: pending.requestID, answers: [[author]] })
+      pending.continueWrite()
+      yield* pending.done
+      const requests = yield* pending.llm.inputs
+      expect(requests).toHaveLength(3)
+      expect(JSON.stringify(requests[2].messages)).toContain(author)
+      expect(yield* pending.draft).toBe("Untitled draft")
+      expect(yield* pending.question.list()).toHaveLength(0)
+      expect(yield* pending.part).toMatchObject({ state: { status: "completed", metadata: { answers: [[author]] } } })
+    }),
+  15_000,
+)
+
+mobile.instance(
+  "mobile clarification carries an answer across overflow replay when the question falls out of context",
+  () =>
+    Effect.gen(function* () {
+      const pending = yield* startClarification({ withHistory: true })
+      pending.continueWrite()
+      yield* awaitWithTimeout(pending.llm.wait(3), "Independent work never finished", "5 seconds")
+      const author = "Mira Bhat 392"
+      yield* pending.llm.error(413, { error: { message: "request entity too large" } })
+      yield* pending.llm.text("Prior chat summary.")
+      yield* pending.llm.textMatch((hit) => JSON.stringify(hit.body.messages).includes(author), "Got the author.")
+      yield* pending.question.reply({ requestID: pending.requestID, answers: [[author]] })
+      const result = yield* pending.done
+      expect(result.parts.some((part) => part.type === "text" && part.text === "Got the author.")).toBe(true)
+      const requests = yield* pending.llm.inputs
+      expect(requests).toHaveLength(6)
+      expect(JSON.stringify(requests[3].messages)).toContain(author)
+      expect(JSON.stringify(requests[4].messages)).not.toContain(author)
+      expect(JSON.stringify(requests[5].messages)).toContain(author)
+      expect(yield* pending.question.list()).toHaveLength(0)
+    }),
+  15_000,
+)
+
+mobile.instance(
+  "mobile clarification prepares a PDF while waiting for the alarm time and offers one alarm after the reply",
+  () =>
+    Effect.gen(function* () {
+      const server = yield* useServerConfig(providerCfg)
+      const current = yield* boot()
+      const question = yield* Question.Service
+      const sessionID = current.chat.id
+      const pdf = { title: "Travel checklist", content: "Pack passport\nCharge phone" }
+      const alarm = { hour: 18, minute: 35, label: "Leave for the airport" }
+      const time = "6:35 PM"
+      yield* server.llm.tool("question", {
+        questions: [{ header: "Alarm time", question: "When should the alarm ring?", options: [] }],
+      })
+      yield* server.llm.tool("create_pdf", pdf)
+      yield* server.llm.text("Tap Save PDF for the checklist. I still need the alarm time.")
+      yield* server.llm.toolMatch((hit) => JSON.stringify(hit.body.messages).includes(time), "set_alarm", alarm)
+      yield* server.llm.textMatch(
+        (hit) => JSON.stringify(hit.body.messages).includes("Open Clock"),
+        "Tap Open Clock to review the 18:35 alarm.",
+      )
+      yield* user(sessionID, "Make a PDF checklist to pack my passport and charge my phone, and set an airport alarm.")
+      const fiber = yield* current.prompt.loop({ sessionID }).pipe(Effect.forkChild)
+      yield* Effect.addFinalizer(() => current.prompt.cancel(sessionID))
+      const history = current.sessions.messages({ sessionID })
+      const tools = history.pipe(
+        Effect.map((messages) => messages.flatMap((message) => message.parts).filter((part) => part.type === "tool")),
+      )
+      yield* pollWithTimeout(
+        history.pipe(
+          Effect.map((messages) =>
+            messages.find(({ info }) => info.role === "assistant" && info.finish === "stop" && info.time.completed),
+          ),
+        ),
+        "The missing alarm time blocked PDF preparation",
+      )
+      expect(yield* server.llm.calls).toBe(3)
+      expect(Exit.isFailure(yield* Effect.exit(current.run.assertNotBusy(sessionID)))).toBe(true)
+      const requests = yield* question.list()
+      expect(requests).toHaveLength(1)
+      expect(requests[0].sessionID).toBe(sessionID)
+      const before = yield* tools
+      expect(before.map((part) => part.tool)).toEqual(["question", "create_pdf"])
+      expect(before[0].state).toMatchObject({ metadata: { pending: true } })
+      expect(before[1].state).toMatchObject({
+        status: "completed",
+        input: pdf,
+        metadata: { action: "create_pdf" },
+        output: expect.stringMatching(/Save PDF.*No file has been saved/i),
+      })
+
+      yield* question.reply({ requestID: requests[0].id, answers: [[time]] })
+      const result = yield* awaitWithTimeout(Fiber.join(fiber), "The alarm did not resume after the reply", "5 seconds")
+      const after = yield* tools
+      expect(after.map((part) => part.tool)).toEqual(["question", "create_pdf", "set_alarm"])
+      expect(after[0].state).toMatchObject({ metadata: { pending: false, answers: [[time]] } })
+      expect(after[1].id).toBe(before[1].id)
+      expect(after[2].state).toMatchObject({
+        status: "completed",
+        title: "18:35",
+        input: alarm,
+        metadata: { action: "set_alarm" },
+        output: expect.stringMatching(/review.*Open Clock.*Do not claim it is set/i),
+      })
+      expect(yield* question.list()).toHaveLength(0)
+      expect(yield* server.llm.calls).toBe(5)
+      expect(result.parts.some((part) => part.type === "text" && part.text.includes("Open Clock"))).toBe(true)
+    }),
+  15_000,
+)
+
+mobile.instance(
+  "mobile clarification replies do not approve a pending file write",
+  () =>
+    Effect.gen(function* () {
+      const permission = yield* Permission.Service
+      const pending = yield* startClarification({ requireApproval: true })
+      pending.continueWrite()
+      const approval = yield* pollWithTimeout(
+        permission.list().pipe(Effect.map((items) => items.find((item) => item.permission === "edit"))),
+        "The file write did not ask for approval",
+      )
+      expect(yield* pending.question.list()).toHaveLength(1)
+      yield* pending.question.reply({ requestID: pending.requestID, answers: [["Arun Bose 651"]] })
+      expect(yield* pending.question.list()).toHaveLength(0)
+      expect(yield* permission.list()).toEqual([approval])
+      expect(yield* pending.draft).toBeUndefined()
+      expect(yield* pending.llm.calls).toBe(2)
+      yield* permission.reply({ requestID: approval.id, reply: "once" })
+      yield* pending.done
+      expect(yield* pending.draft).toBe("Untitled draft")
+      expect(yield* permission.list()).toHaveLength(0)
+      expect(yield* pending.llm.calls).toBe(3)
+    }),
+  15_000,
+)
+
+mobile.instance(
+  "mobile clarification lets work finish, then resumes the same loop on reply",
+  () =>
+    Effect.gen(function* () {
+      const pending = yield* pendingClarification()
+      const author = "Evelyn Park 834"
+      yield* pending.llm.textMatch((hit) => JSON.stringify(hit.body.messages).includes(author), "Author confirmed.")
+      yield* pending.question.reply({ requestID: pending.requestID, answers: [[author]] })
+      const result = yield* pending.done
+      expect(yield* pending.llm.calls).toBe(4)
+      expect(result.parts.some((part) => part.type === "text" && part.text === "Author confirmed.")).toBe(true)
+      expect(yield* pending.question.list()).toHaveLength(0)
+      expect(yield* pending.part).toMatchObject({ state: { status: "completed", metadata: { answers: [[author]] } } })
+    }),
+  15_000,
+)
+
+desktop.instance(
+  "desktop clarification remains open when a new user message wakes the waiting loop",
+  () =>
+    Effect.gen(function* () {
+      const prompt = yield* SessionPrompt.Service
+      const pending = yield* pendingClarification()
+      const text = "What is the progress of the draft?"
+      const progress = "Draft saved, waiting for the author."
+      yield* pending.llm.textMatch((hit) => JSON.stringify(hit.body.messages).includes(text), progress)
+      const followup = yield* prompt
+        .prompt({
+          sessionID: pending.sessionID,
+          agent: "build",
+          model: ref,
+          tools: { edit: false },
+          parts: [{ type: "text", text }],
+        })
+        .pipe(Effect.forkChild)
+      yield* pollWithTimeout(
+        pending.messages.pipe(
+          Effect.map((messages) =>
+            messages.find(({ parts }) => parts.some((part) => part.type === "text" && part.text === progress)),
+          ),
+        ),
+        "A new message did not wake the session while the original question was open",
+      )
+      expect(yield* pending.llm.calls).toBe(4)
+      expect((yield* pending.question.list()).map((request) => request.id)).toEqual([pending.requestID])
+      const author = "Silvia Brown 251"
+      yield* pending.llm.textMatch((hit) => JSON.stringify(hit.body.messages).includes(author), "Name received.")
+      yield* pending.question.reply({ requestID: pending.requestID, answers: [[author]] })
+      const result = yield* pending.done
+      const joined = yield* awaitWithTimeout(Fiber.join(followup), "The follow-up prompt did not finish")
+      expect(joined.info.id).toBe(result.info.id)
+      expect(result.parts.some((part) => part.type === "text" && part.text === "Name received.")).toBe(true)
+      const requests = (yield* pending.llm.inputs) as Array<{ tools: Array<{ function: { name: string } }> }>
+      expect(requests).toHaveLength(5)
+      expect(requests[0].tools.map((tool) => tool.function.name)).toContain("write")
+      for (const request of requests.slice(3)) {
+        const names = request.tools.map((tool) => tool.function.name)
+        expect(names).not.toContain("write")
+        expect(names).not.toContain("edit")
+        expect(names).not.toContain("apply_patch")
+      }
+      expect(yield* pending.question.list()).toHaveLength(0)
+    }),
+  15_000,
+)
+
+desktop.instance(
+  "desktop clarification cancels at handoff and rejects a late reply without another provider turn",
+  () =>
+    Effect.gen(function* () {
+      const pending = yield* pendingClarification()
+      yield* pending.cancel
+      yield* pending.done
+      expect(yield* pending.question.list()).toHaveLength(0)
+      expect(yield* pending.part).toMatchObject({
+        state: { metadata: { pending: false, dismissed: true, answers: [] } },
+      })
+      const late = yield* Effect.exit(pending.question.reply({ requestID: pending.requestID, answers: [["Late"]] }))
+      if (Exit.isSuccess(late)) throw new Error("A canceled question accepted a reply")
+      expect(Cause.squash(late.cause)).toBeInstanceOf(Question.NotFoundError)
+      expect(yield* pending.llm.calls).toBe(3)
+    }),
+  15_000,
+)
+
+desktop.instance(
+  "desktop clarification dismissal resumes once without offering another question",
+  () =>
+    Effect.gen(function* () {
+      const pending = yield* pendingClarification()
+      yield* pending.llm.text("Saved without an author.")
+      yield* pending.question.reject(pending.requestID)
+      const result = yield* pending.done
+      expect(result.parts.some((part) => part.type === "text" && part.text === "Saved without an author.")).toBe(true)
+      expect(yield* pending.question.list()).toHaveLength(0)
+      expect(yield* pending.part).toMatchObject({
+        state: { metadata: { pending: false, dismissed: true, answers: [] } },
+      })
+      const requests = (yield* pending.llm.inputs) as Array<{ tools: Array<{ function: { name: string } }> }>
+      expect(requests).toHaveLength(4)
+      expect(requests[0].tools.map((item) => item.function.name)).toContain("question")
+      expect(requests[3].tools.map((item) => item.function.name)).not.toContain("question")
+    }),
+  15_000,
+)
+
+it.instance("a misspelled tool suggests a correction and only the model's retry writes a file", () =>
+  Effect.gen(function* () {
+    const server = yield* useServerConfig(providerCfg)
+    const fs = yield* FSUtil.Service
+    const prompt = yield* SessionPrompt.Service
+    const sessions = yield* Session.Service
+    const session = yield* sessions.create({
+      title: "Correct a tool name",
+      permission: [{ permission: "*", pattern: "*", action: "allow" }],
+    })
+    const original = path.join(server.dir, "unconfirmed.txt")
+    const corrected = path.join(server.dir, "notes.txt")
+    yield* server.llm.tool("writ", { filePath: original, content: "Do not dispatch a guess" })
+    yield* server.llm.toolMatch(
+      (hit) => {
+        const messages = hit.body.messages as Array<{ role: string; content: string }>
+        const feedback = messages.findLast((message) => message.role === "tool")?.content
+        return /available definitions for [^.\n]*\bwrite\b/.test(feedback ?? "")
+      },
+      "write",
+      { filePath: corrected, content: "Meeting notes" },
+    )
+    yield* server.llm.text("Saved the notes.")
+    const result = yield* prompt.prompt({
+      sessionID: session.id,
+      agent: "build",
+      model: ref,
+      parts: [{ type: "text", text: "Create notes.txt." }],
+    })
+
+    expect(yield* server.llm.calls).toBe(3)
+    expect(yield* fs.existsSafe(original)).toBe(false)
+    expect(yield* fs.readFileStringSafe(corrected)).toBe("Meeting notes")
+    expect(result.parts.some((part) => part.type === "text" && part.text === "Saved the notes.")).toBe(true)
+  }),
+)
+
+mobile.instance(
+  "mobile build reviews unfinished work once and ignores the stale list on the next request",
+  () =>
+    Effect.gen(function* () {
+      const server = yield* useServerConfig(providerCfg)
+      const current = yield* boot()
+      const sessionID = current.chat.id
+      const fs = yield* FSUtil.Service
+      const filePath = path.join(server.dir, "note.txt")
+      yield* server.llm.tool("todowrite", {
+        todos: [{ content: "Write a note", status: "in_progress", priority: "high" }],
+      })
+      yield* server.llm.text("I made a list.")
+      yield* server.llm.toolMatch((hit) => JSON.stringify(hit.body.messages).includes("unfinished work"), "write", {
+        filePath,
+        content: "Done",
+      })
+      yield* server.llm.text("Note saved.")
+      yield* user(sessionID, "Write a note and check the result.")
+      yield* current.prompt.loop({ sessionID })
+      expect(yield* fs.readFileStringSafe(filePath)).toBe("Done")
+      expect(yield* server.llm.calls).toBe(4)
+
+      yield* server.llm.text("I saved the note.")
+      yield* user(sessionID, "What did you save?")
+      yield* current.prompt.loop({ sessionID })
+      expect(yield* server.llm.calls).toBe(5)
+    }),
+  15_000,
+)
+
+desktop.instance(
+  "desktop build respects the latest completed checklist and does not review it again",
+  () =>
+    Effect.gen(function* () {
+      const server = yield* useServerConfig(providerCfg)
+      const current = yield* boot()
+      const sessionID = current.chat.id
+      for (const status of ["pending", "completed"]) {
+        yield* server.llm.tool("todowrite", { todos: [{ content: "Review this line", status, priority: "high" }] })
+      }
+      yield* server.llm.text("Reviewed.")
+      yield* user(sessionID, "Review this line.")
+      yield* current.prompt.loop({ sessionID })
+      expect(yield* server.llm.calls).toBe(3)
+    }),
+  15_000,
+)
+
+mobile.instance(
+  "mobile build recovers from a silent shell failure using workspace file tools",
+  () =>
+    Effect.gen(function* () {
+      const server = yield* useServerConfig(providerCfg)
+      const prompt = yield* SessionPrompt.Service
+      const sessions = yield* Session.Service
+      const fs = yield* FSUtil.Service
+      const session = yield* sessions.create({
+        title: "Mobile workspace",
+        permission: [{ permission: "*", pattern: "*", action: "allow" }],
+      })
+      const filePath = "notes.txt"
+      yield* server.llm.tool("bash", { command: "exit 7", description: "Generate notes" })
+      yield* server.llm.tool("write", { filePath, content: "Draft itinerary" })
+      yield* server.llm.tool("edit", { filePath, oldString: "Draft", newString: "Approved" })
+      yield* server.llm.tool("read", { filePath })
+      yield* server.llm.text("Saved and verified the notes.")
+
+      const result = yield* prompt.prompt({
+        sessionID: session.id,
+        agent: "build",
+        model: ref,
+        parts: [{ type: "text", text: "Create notes.txt and verify the final version." }],
+      })
+
+      const requests = (yield* server.llm.inputs) as Array<{
+        messages: Array<{ role: string; content: string }>
+        tools: Array<{ function: { name: string } }>
+      }>
+      expect(requests).toHaveLength(5)
+      const system = requests[0].messages
+        .filter((message) => message.role === "system")
+        .map((message) => message.content)
+        .join("\n")
+      expect(system).toContain(`Working directory: ${server.dir}`)
+      expect(system).toContain(`Workspace root folder: ${server.dir}`)
+      expect(system).toContain("Is directory a git repo: no")
+      expect(system).toContain("Platform: Android")
+      expect(requests[0].tools.map((tool) => tool.function.name)).toEqual(
+        expect.arrayContaining(["bash", "write", "edit", "read", "create_pdf", "set_alarm", "question"]),
+      )
+      expect(requests[1].messages.findLast((message) => message.role === "tool")?.content).toContain("exit code 7")
+      expect(requests[4].messages.findLast((message) => message.role === "tool")?.content).toContain(
+        "Approved itinerary",
+      )
+      expect(yield* fs.readFileStringSafe(path.join(server.dir, filePath))).toBe("Approved itinerary")
+      expect(result.parts.some((part) => part.type === "text" && part.text === "Saved and verified the notes.")).toBe(
+        true,
+      )
+    }),
+  { git: false },
   30_000,
 )
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { hasCustomAgent, resolveAgent } from "./local-agent"
+import { hasCustomAgent, resolveAgent, showWorkbenchAgentPicker } from "./local-agent"
 
 describe("hasCustomAgent", () => {
   test("detects explicitly custom agents", () => {
@@ -8,6 +8,19 @@ describe("hasCustomAgent", () => {
 
   test("ignores built-in and unclassified agents", () => {
     expect(hasCustomAgent([{ native: true }, {}])).toBe(false)
+  })
+})
+
+describe("workbench agent picker", () => {
+  test("keeps an exit from Plan and custom agents when the picker is disabled", () => {
+    expect(showWorkbenchAgentPicker(false, "plan")).toBe(true)
+    expect(showWorkbenchAgentPicker(false, "custom")).toBe(true)
+  })
+
+  test("honors the picker preference again in Build", () => {
+    expect(showWorkbenchAgentPicker(false, "build")).toBe(false)
+    expect(showWorkbenchAgentPicker(true, "build")).toBe(true)
+    expect(showWorkbenchAgentPicker(false, "")).toBe(false)
   })
 })
 

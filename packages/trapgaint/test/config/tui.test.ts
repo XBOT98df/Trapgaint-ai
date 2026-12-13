@@ -206,6 +206,7 @@ it.instance("migrates tui-specific keys from trapgaint.json when tui.json does n
       expect(config.scroll_speed).toBe(5)
       expect(config.keybinds.get("app.exit")?.[0]?.key).toBe("ctrl+q")
       expect(JSON.parse(yield* fs.readFileString(path.join(test.directory, "tui.json")))).toMatchObject({
+        $schema: "https://trapgaint.bond/tui.json",
         theme: "migrated-theme",
         scroll_speed: 5,
       })

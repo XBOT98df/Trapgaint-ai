@@ -1,4 +1,5 @@
 import { DESKTOP_NATIVE_KEYS } from "./desktop-native"
+import { withWorkbench } from "./workbench"
 
 const desktop = [
   "TrapGaint",
@@ -93,8 +94,11 @@ const desktop = [
   "Valin viðhengi fara yfir {{limit}} MB hámarkið",
 ]
 
-export const dict = {
-  ...Object.fromEntries(DESKTOP_NATIVE_KEYS.map((key, index) => [key, desktop[index]])),
+export const dict = withWorkbench({
+  "workbench.customize.add": "Bæta við",
+  "workbench.sidebar.error": "Villa",
+  "workbench.sidebar.showLess": "Sýna minna",
+  ...Object.fromEntries(desktop.map((label, index) => [DESKTOP_NATIVE_KEYS[index], label])),
   "command.category.suggested": "Tillögur",
   "command.category.view": "Skoða",
   "command.category.project": "Verkefni",
@@ -1177,4 +1181,4 @@ export const dict = {
   "provider.custom.format.openai": "OpenAI-compatible",
   "provider.custom.format.anthropic": "Anthropic-compatible",
   "settings.providers.customAnthropic.description": "Add an Anthropic-compatible provider by base URL.",
-}
+})

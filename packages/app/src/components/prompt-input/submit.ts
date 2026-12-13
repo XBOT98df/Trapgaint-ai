@@ -55,6 +55,16 @@ const draftText = (prompt: Prompt) => prompt.map((part) => ("content" in part ? 
 
 const draftImages = (prompt: Prompt) => prompt.filter((part): part is ImageAttachmentPart => part.type === "image")
 
+export function shouldQueueFollowup(input: {
+  preference: "queue" | "steer"
+  busy: boolean
+  blocked: boolean
+  child: boolean
+}) {
+  // A run waiting for a question may never become idle without this follow-up.
+  return input.preference === "queue" && input.busy && !input.blocked && !input.child
+}
+
 export async function sendFollowupDraft(input: FollowupSendInput) {
   const text = draftText(input.draft.prompt)
   const images = draftImages(input.draft.prompt)

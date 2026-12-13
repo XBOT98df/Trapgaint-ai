@@ -1,19 +1,17 @@
 import { createEffect, createMemo, createResource, createSignal, For, onCleanup, Show } from "solid-js"
-import { Portal } from "solid-js/web"
+import { SessionWindow, SessionWindowAction } from "@/pages/session/session-window"
 import { Message } from "@trapgaint-ai/session-ui/message-part"
 import { Markdown } from "@trapgaint-ai/session-ui/markdown"
 import { Icon } from "@trapgaint-ai/ui/icon"
 import { useLanguage } from "@/context/language"
 import { useSync } from "@/context/sync"
 import { useServerSync } from "@/context/server-sync"
-import { sessionTitle } from "@/utils/session-title"
 import type { Message as MessageType, Part as PartType } from "@trapgaint-ai/sdk/v2"
 import "./dialog-session.css"
 
 export type DialogSessionProps = {
-  sessionID?: string
-  open?: boolean
-  onOpenChange?: (open: boolean) => void
+  sessionID: string
+  onClose: () => void
 }
 
 export function DialogSession(props: DialogSessionProps) {
@@ -22,7 +20,7 @@ export function DialogSession(props: DialogSessionProps) {
   const serverSync = useServerSync()
 
   createResource(
-    () => (props.open ? props.sessionID : undefined),
+    () => props.sessionID,
     (id) =>
       sync()
         .session.sync(id)
@@ -30,25 +28,24 @@ export function DialogSession(props: DialogSessionProps) {
   )
 
   createEffect(() => {
-    if (!props.open || !props.sessionID) return
-    serverSync().session.pin(props.sessionID)
-    onCleanup(() => serverSync().session.unpin(props.sessionID!))
+    const id = props.sessionID
+    const session = serverSync().session
+    session.pin(id)
+    onCleanup(() => session.unpin(id))
   })
 
-  const info = createMemo(() => (props.sessionID ? sync().session.get(props.sessionID) : undefined))
+  const info = createMemo(() => sync().session.get(props.sessionID))
   const title = createMemo(() => {
     const agent = info()?.agent
     if (agent) return agent.charAt(0).toUpperCase() + agent.slice(1)
-    return "Agent"
+    return language.t("command.category.agent")
   })
   const messages = createMemo<MessageType[]>(() => {
-    if (!props.sessionID) return []
     return sync().data.message[props.sessionID] ?? []
   })
   const getParts = (messageID: string): PartType[] => sync().data.part[messageID] ?? []
 
   const isRunning = createMemo(() => {
-    if (!props.sessionID) return false
     const status1 = serverSync().session.data.session_status[props.sessionID]?.type
     if (status1 && status1 !== "idle") return true
     const status2 = sync().data.session_status[props.sessionID]?.type
@@ -61,48 +58,29 @@ export function DialogSession(props: DialogSessionProps) {
   })
 
   return (
-    <Show when={props.open && props.sessionID}>
-      <Portal>
-        <aside data-component="dialog-session-panel">
-          <div data-slot="dialog-session-header">
-            <div data-slot="dialog-session-header-left">
-              <button
-                type="button"
-                data-slot="dialog-session-btn"
-                aria-label={language.t("ui.common.back")}
-                onClick={() => props.onOpenChange?.(false)}
-              >
-                <Icon name="chevron-left" size="small" />
-              </button>
-              <span data-slot="dialog-session-title">{title()}</span>
-            </div>
-            <div data-slot="dialog-session-header-actions">
-              <button
-                type="button"
-                data-slot="dialog-session-btn"
-                aria-label={language.t("ui.common.close")}
-                onClick={() => props.onOpenChange?.(false)}
-              >
-                <Icon name="close-small" size="small" />
-              </button>
-            </div>
+    <SessionWindow
+      name="agent"
+      label={title()}
+      actions={
+        <SessionWindowAction label={language.t("ui.common.close")} onClick={props.onClose}>
+          <Icon name="close-small" size="small" />
+        </SessionWindowAction>
+      }
+    >
+      <div data-component="dialog-session-panel" data-slot="dialog-session-body">
+        <For each={messages()}>
+          {(message) => <DialogSessionMessage message={message} parts={getParts(message.id)} />}
+        </For>
+        <Show when={messages().length === 0}>
+          <div data-slot="dialog-session-empty">{language.t("command.session.new")}</div>
+        </Show>
+        <Show when={isRunning()}>
+          <div data-slot="dialog-session-spinner">
+            <ClaudeSpinner />
           </div>
-          <div data-slot="dialog-session-body">
-            <For each={messages()}>
-              {(message) => <DialogSessionMessage message={message} parts={getParts(message.id)} />}
-            </For>
-            <Show when={messages().length === 0}>
-              <div data-slot="dialog-session-empty">{language.t("command.session.new")}</div>
-            </Show>
-            <Show when={isRunning()}>
-              <div data-slot="dialog-session-spinner">
-                <ClaudeSpinner />
-              </div>
-            </Show>
-          </div>
-        </aside>
-      </Portal>
-    </Show>
+        </Show>
+      </div>
+    </SessionWindow>
   )
 }
 

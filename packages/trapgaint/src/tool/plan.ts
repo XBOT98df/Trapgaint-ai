@@ -1,10 +1,9 @@
 import path from "path"
 import { SessionV1 } from "@trapgaint-ai/core/v1/session"
 import { Effect, Schema } from "effect"
-import * as Tool from "./tool"
+import { Tool } from "./tool"
 import { Question } from "../question"
 import { Session } from "@/session/session"
-import { MessageV2 } from "../session/message-v2"
 import { Provider } from "@/provider/provider"
 import { InstanceState } from "@/effect/instance-state"
 import { MessageID, PartID } from "../session/schema"
@@ -22,6 +21,10 @@ export const EnterParameters = Schema.Struct({
 type EnterMetadata = {
   accepted: boolean
   reason?: string
+}
+
+function selected(answers: readonly Question.Answer[], option: "Yes" | "No") {
+  return answers.length === 1 && answers[0]?.length === 1 && answers[0][0] === option
 }
 
 export const PlanEnterTool = Tool.define<
@@ -58,13 +61,14 @@ export const PlanEnterTool = Tool.define<
             tool: ctx.callID ? { messageID: ctx.messageID, callID: ctx.callID } : undefined,
           })
 
-          if (answers[0]?.[0] === "No") {
+          if (selected(answers, "No")) {
             return {
               title: "Staying on this agent",
               metadata: { accepted: false, reason: params.reason },
               output: "The user declined planning. Implement directly and do not ask again for this request.",
             }
           }
+          if (!selected(answers, "Yes")) return yield* new Question.RejectedError()
 
           const messages = yield* session.messages({ sessionID: ctx.sessionID }).pipe(Effect.orDie)
           const lastUser = messages.findLast((item) => item.info.role === "user" && item.info.model)
@@ -130,7 +134,7 @@ export const PlanExitTool = Tool.define(
             tool: ctx.callID ? { messageID: ctx.messageID, callID: ctx.callID } : undefined,
           })
 
-          if (answers[0]?.[0] === "No") yield* new Question.RejectedError()
+          if (!selected(answers, "Yes")) return yield* new Question.RejectedError()
 
           const messages = yield* session.messages({ sessionID: ctx.sessionID }).pipe(Effect.orDie)
           const lastUser = messages.findLast((item) => item.info.role === "user" && item.info.model)

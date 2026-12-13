@@ -3,11 +3,18 @@ import {
   clampSessionPanelWidth,
   REVIEW_PANE_WIDTH_MIN,
   REVIEW_PANE_WIDTH_MIN_SPLIT,
+  SESSION_DOCK_MIN,
   SESSION_PANEL_WIDTH_MIN,
   sessionPanelWidthMax,
 } from "./session-panel-width"
 
 describe("sessionPanelWidthMax", () => {
+  test("leaves room to resize at the narrowest split width", () => {
+    const max = sessionPanelWidthMax({ available: SESSION_DOCK_MIN, split: true })
+    expect(max).toBeGreaterThan(SESSION_PANEL_WIDTH_MIN)
+    expect(SESSION_DOCK_MIN - max).toBeGreaterThanOrEqual(360)
+  })
+
   test("reserves the unified review pane minimum", () => {
     expect(sessionPanelWidthMax({ available: 1700, split: false })).toBe(1700 - REVIEW_PANE_WIDTH_MIN)
   })
@@ -31,6 +38,10 @@ describe("sessionPanelWidthMax", () => {
 })
 
 describe("clampSessionPanelWidth", () => {
+  test("clamps a saved width below the usable minimum", () => {
+    expect(clampSessionPanelWidth({ width: 120, available: 1250, split: false })).toBe(SESSION_PANEL_WIDTH_MIN)
+  })
+
   test("keeps widths already within the limit", () => {
     expect(clampSessionPanelWidth({ width: 800, available: 1700, split: false })).toBe(800)
   })

@@ -21,7 +21,6 @@ import { Schema } from "effect"
 import type { ServerConnection } from "@/context/server"
 import { sessionHref } from "@/utils/session-route"
 import { useServerSync } from "@/context/server-sync"
-import { DialogSession } from "@/components/dialog-session"
 import { useChildSession } from "@/context/child-session"
 
 export function DirectoryDataProvider(
@@ -86,17 +85,9 @@ export function DirectoryDataProvider(
           <LocalProvider>
             <div
               data-component="directory-session-layout"
-              data-child-session-open={childSession.opened() ? "true" : undefined}
               data-file-viewer-open={fileViewerOpen() ? "true" : undefined}
             >
               <div data-slot="directory-session-content">{props.children}</div>
-              <DialogSession
-                sessionID={childSession.childSessionID()}
-                open={childSession.opened()}
-                onOpenChange={(open) => {
-                  if (!open) childSession.close()
-                }}
-              />
             </div>
           </LocalProvider>
         </DataProvider>

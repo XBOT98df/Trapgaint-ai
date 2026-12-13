@@ -2,8 +2,8 @@ import { PermissionV1 } from "@trapgaint-ai/core/v1/permission"
 import { Effect, Schema } from "effect"
 import { SessionV1 } from "@trapgaint-ai/core/v1/session"
 import type { JSONSchema7 } from "@ai-sdk/provider"
-import type { MessageV2 } from "../session/message-v2"
-import type { Permission } from "../permission"
+import type { MCP } from "@/mcp"
+import type { Question } from "@/question"
 import type { SessionID, MessageID } from "../session/schema"
 import * as Truncate from "./truncate"
 import { Agent } from "@/agent/agent"
@@ -39,7 +39,15 @@ export type Context<M extends Metadata = Metadata> = {
   agent: string
   abort: AbortSignal
   callID?: string
+  clarify?: (input: Question.Input) => Effect.Effect<Question.Request | undefined>
   extra?: { [key: string]: unknown }
+  /** The definitions used to build this turn, including deferred tools. Only passed to tool_search. */
+  catalog?: {
+    ruleset: PermissionV1.Ruleset
+    enabled?: SessionV1.User["tools"]
+    local: readonly Def[]
+    remote: Record<string, MCP.McpTool>
+  }
   messages: SessionV1.WithParts[]
   metadata(input: { title?: string; metadata?: M }): Effect.Effect<void>
   ask(input: Omit<PermissionV1.Request, "id" | "sessionID" | "tool">): Effect.Effect<void>

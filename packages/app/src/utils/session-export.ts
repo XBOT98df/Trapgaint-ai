@@ -49,7 +49,10 @@ export function sessionExportFilename(session: { id: string; title?: string; slu
 
 export function downloadSessionExport(filename: string, data: unknown) {
   const json = JSON.stringify(data, null, 2)
-  const blob = new Blob([json], { type: "application/json" })
+  downloadExportFile(filename, new Blob([json], { type: "application/json" }))
+}
+
+export function downloadExportFile(filename: string, blob: Blob) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement("a")
   a.href = url

@@ -4,6 +4,7 @@ import { Context, Effect, Fiber, Layer, Schema, Stream } from "effect"
 import { ChildProcess } from "effect/unstable/process"
 import { Entry, Match } from "@trapgaint-ai/schema/filesystem"
 import { makeGlobalNode } from "./effect/app-node"
+import { Flag } from "./flag/flag"
 import { AppProcess, collectStream, waitForAbort } from "./process"
 import { NonNegativeInt, PositiveInt, RelativePath } from "./schema"
 import { RipgrepBinary } from "./ripgrep/binary"
@@ -125,7 +126,12 @@ const isInvalidPattern = (stderr: string) =>
 const layer = Layer.effect(
   Service,
   Effect.gen(function* () {
-    const process = yield* AppProcess.Service
+    // The Android APK ships Node but cannot run the Linux ripgrep binary.
+    if (Flag.TRAPGAINT_CLIENT === "mobile" || process.platform === "android") {
+      const { mobileSearch } = yield* Effect.promise(() => import("./ripgrep/mobile"))
+      return Service.of(mobileSearch)
+    }
+    const appProcess = yield* AppProcess.Service
     const binary = yield* RipgrepBinary.Service
 
     const run = <A>(input: {
@@ -139,7 +145,7 @@ const layer = Layer.effect(
     }) => {
       const program = Effect.scoped(
         Effect.gen(function* () {
-          const handle = yield* process.spawn(
+          const handle = yield* appProcess.spawn(
             ChildProcess.make(yield* binary.filepath, input.args, { cwd: input.cwd, extendEnv: true, stdin: "ignore" }),
           )
           const stderrFiber = yield* collectStream(handle.stderr, ERROR_BYTES).pipe(

@@ -1,4 +1,7 @@
-import { createEffect, createMemo, For, Show, type Accessor, type JSX } from "solid-js"
+import { Popper } from "@kobalte/core/popper"
+import { makeEventListener } from "@solid-primitives/event-listener"
+import { createEffect, createMemo, createUniqueId, For, Show, type Accessor, type JSX } from "solid-js"
+import { Portal } from "solid-js/web"
 import { FileIcon } from "@trapgaint-ai/ui/file-icon"
 import { Icon } from "@trapgaint-ai/ui/icon"
 import { IconButton } from "@trapgaint-ai/ui/icon-button"
@@ -38,6 +41,14 @@ export type PromptInputV2Mode = "normal" | "shell"
 
 export type PromptInputV2Props = {
   controller: PromptInputV2Interaction
+  workbench?: boolean
+  touchWorkbench?: boolean
+  touchExpanded?: boolean
+  dictation?: { label: string; busy: boolean; listen: () => void }
+  submitModifier?: "metaKey" | "ctrlKey"
+  micLabel?: string
+  voiceLabel?: string
+  compactPlaceholder?: string
   disabled?: boolean
   readOnly?: boolean
   borderUnderlay?: boolean
@@ -52,6 +63,8 @@ export function PromptInputV2(props: PromptInputV2Props) {
   const i18n = useI18n()
   const state = props.controller.state
   const view = props.controller.view
+  const suggestionsID = createUniqueId()
+  let form: HTMLFormElement | undefined
   let editor: HTMLDivElement | undefined
   let localInput = false
   const updateCursor = () => {
@@ -91,6 +104,10 @@ export function PromptInputV2(props: PromptInputV2Props) {
       />
       <Show when={state.popover.type !== "closed"}>
         <PromptInputV2Popover
+          id={suggestionsID}
+          label={i18n.t(state.popover.type === "context" ? "ui.promptInput.context" : "ui.promptInput.commands")}
+          anchor={props.workbench ? () => form : undefined}
+          onDismiss={() => props.controller.dispatch({ type: "popover.close" })}
           emptyLabel={i18n.t("ui.promptInput.noMatchingItems")}
           items={props.controller.suggestions()}
           activeID={state.popover.type === "closed" ? undefined : state.popover.activeID}
@@ -110,7 +127,20 @@ export function PromptInputV2(props: PromptInputV2Props) {
         />
       </Show>
       <form
+        ref={form}
         data-component="prompt-input-v2"
+        data-workbench-layout={props.workbench ? (props.borderUnderlay ? "follow-up" : "draft") : undefined}
+        data-expanded={
+          (props.touchExpanded ??
+          (props.workbench &&
+            props.borderUnderlay &&
+            (props.controller.attachments().length ||
+              props.controller.comments().length ||
+              state.mode === "shell" ||
+              (view.agent && view.agent.current() !== "build"))))
+            ? ""
+            : undefined
+        }
         data-dock-border-underlay={props.borderUnderlay ? "v2" : undefined}
         class="group/prompt-input relative min-h-[96px] w-full overflow-clip bg-transparent border border-v2-border-border-base"
         classList={{
@@ -146,7 +176,7 @@ export function PromptInputV2(props: PromptInputV2Props) {
           />
         </Show>
 
-        <div class="relative min-h-[60px]">
+        <div data-slot="prompt-editor-row" class="relative min-h-[60px]">
           <div
             ref={(element) => {
               editor = element
@@ -157,6 +187,11 @@ export function PromptInputV2(props: PromptInputV2Props) {
             role="textbox"
             aria-multiline="true"
             aria-label={i18n.t("ui.promptInput.label")}
+            aria-placeholder={view.placeholder?.()}
+            aria-controls={state.popover.type !== "closed" ? suggestionsID : undefined}
+            aria-activedescendant={
+              state.popover.type !== "closed" ? suggestionElementID(suggestionsID, state.popover.activeID) : undefined
+            }
             contenteditable={!props.disabled && !props.readOnly}
             autocapitalize={state.mode === "normal" ? "sentences" : "off"}
             autocorrect={state.mode === "normal" ? "on" : "off"}
@@ -175,6 +210,20 @@ export function PromptInputV2(props: PromptInputV2Props) {
             onKeyDown={(event) => {
               if (props.controller.onKeyDown(event)) return
               if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+                if (props.submitModifier) {
+                  if (event.altKey || (event.ctrlKey && event.metaKey)) return
+                  if (!event[props.submitModifier]) {
+                    // Use the same undoable native edit as Shift+Enter, including around mentions.
+                    if (
+                      !event.ctrlKey &&
+                      !event.metaKey &&
+                      event.currentTarget.ownerDocument.execCommand("insertLineBreak")
+                    ) {
+                      event.preventDefault()
+                    }
+                    return
+                  }
+                }
                 event.preventDefault()
                 if (event.repeat) return
                 props.controller.submit()
@@ -187,25 +236,37 @@ export function PromptInputV2(props: PromptInputV2Props) {
           />
           <Show when={!props.controller.value()}>
             <div
+              data-slot="prompt-placeholder"
               class="pointer-events-none absolute inset-x-0 top-0 px-4 pt-4 text-[13px] font-[440] leading-5 text-v2-text-text-faint"
               classList={{ "font-mono!": state.mode === "shell" }}
             >
-              {view.placeholder?.() ??
-                (state.mode === "shell"
-                  ? i18n.t("ui.promptInput.placeholder.shell")
-                  : i18n.t("ui.promptInput.placeholder.normal", { slash: "/", at: "@" }))}
+              <span data-slot="prompt-expanded-placeholder">
+                {view.placeholder?.() ??
+                  (state.mode === "shell"
+                    ? i18n.t("ui.promptInput.placeholder.shell")
+                    : i18n.t("ui.promptInput.placeholder.normal", { slash: "/", at: "@" }))}
+              </span>
+              <Show when={props.compactPlaceholder}>
+                <span class="wb-chat-compact-placeholder">{props.compactPlaceholder}</span>
+              </Show>
             </div>
           </Show>
         </div>
 
-        <div class="flex h-11 items-center px-2">
+        <div data-slot="prompt-toolbar" class="flex h-11 items-center px-2">
           <div
+            data-slot="prompt-options"
             class="flex min-w-0 flex-1 items-center gap-1"
             aria-hidden={state.mode === "shell"}
             inert={state.mode === "shell" ? true : undefined}
             style={buttons()}
           >
             <PromptInputV2AddMenu
+              workbench={props.workbench}
+              agent={props.workbench ? view.agent : undefined}
+              agentTitle={i18n.t("ui.promptInput.chooseAgent")}
+              variant={props.workbench && (view.variant?.options().length ?? 0) > 1 ? view.variant : undefined}
+              variantTitle={i18n.t("ui.promptInput.chooseVariant")}
               disabled={state.mode === "shell"}
               title={i18n.t("ui.promptInput.add")}
               keybind={props.attachKeybind ?? ["Mod", "U"]}
@@ -219,11 +280,17 @@ export function PromptInputV2(props: PromptInputV2Props) {
               onContext={props.controller.openContext}
               onShell={props.controller.openShell}
             />
-            <Show when={view.agent} keyed>
+            <Show
+              when={
+                props.workbench && !props.touchWorkbench && view.agent?.current() === "build" ? undefined : view.agent
+              }
+              keyed
+            >
               {(control) => (
                 <PromptInputV2ConfiguredSelect
+                  workbench={props.workbench}
                   title={i18n.t("ui.promptInput.chooseAgent")}
-                  keybind={["Mod", "."]}
+                  keybind={props.touchWorkbench ? [] : ["Mod", "."]}
                   control={control}
                 />
               )}
@@ -234,6 +301,7 @@ export function PromptInputV2(props: PromptInputV2Props) {
                 <Show when={view.model} keyed>
                   {(control) => (
                     <PromptInputV2ConfiguredSelect
+                      workbench={props.workbench}
                       title={i18n.t("ui.promptInput.chooseModel")}
                       keybind={["Mod", "M"]}
                       control={control}
@@ -257,15 +325,43 @@ export function PromptInputV2(props: PromptInputV2Props) {
               )}
             </Show>
           </div>
-          <PromptInputV2SubmitButton
-            mode={state.mode}
-            stopping={view.submit.stopping()}
-            disabled={!props.controller.canSubmit()}
-            sendLabel={i18n.t("ui.promptInput.send")}
-            stopLabel={i18n.t("ui.promptInput.stop")}
-            onSubmit={props.controller.submit}
-            onStop={props.controller.stop}
-          />
+          <Show when={props.workbench && props.micLabel}>
+            <span class="wb-chat-mic" title={props.micLabel}>
+              <button type="button" disabled aria-label={props.micLabel}>
+                <span class="codicon codicon-mic" aria-hidden="true" />
+              </button>
+            </span>
+          </Show>
+          <Show
+            when={
+              state.mode === "normal" && !view.submit.stopping() && !props.controller.canSubmit() && props.dictation
+            }
+            fallback={
+              <PromptInputV2SubmitButton
+                workbench={props.workbench}
+                voiceLabel={props.controller.value() ? undefined : props.voiceLabel}
+                mode={state.mode}
+                stopping={view.submit.stopping()}
+                disabled={!props.controller.canSubmit()}
+                sendLabel={i18n.t("ui.promptInput.send")}
+                stopLabel={i18n.t("ui.promptInput.stop")}
+                onSubmit={props.controller.submit}
+                onStop={props.controller.stop}
+              />
+            }
+          >
+            {(speech) => (
+              <button
+                type="button"
+                data-action="prompt-dictate"
+                disabled={speech().busy}
+                aria-label={speech().label}
+                onClick={() => speech().listen()}
+              >
+                <span class="codicon codicon-mic" aria-hidden="true" />
+              </button>
+            )}
+          </Show>
         </div>
       </form>
     </div>
@@ -436,12 +532,17 @@ export function PromptInputV2Attachments(props: {
                       </AttachmentCardV2>
                     }
                   >
-                    <img
-                      src={attachment.blob.url}
-                      alt={attachment.filename}
-                      class="w-[58px] h-[46px] rounded-[6px] object-cover"
+                    <button
+                      type="button"
+                      class="block rounded-[6px]"
                       onClick={() => props.onAttachmentClick?.(attachment)}
-                    />
+                    >
+                      <img
+                        src={attachment.blob.url}
+                        alt={attachment.filename}
+                        class="w-[58px] h-[46px] rounded-[6px] object-cover"
+                      />
+                    </button>
                     <div class="absolute inset-0 rounded-[6px] shadow-[inset_0_0_0_0.5px_var(--v2-border-border-base)] pointer-events-none" />
                   </Show>
                 </TooltipV2>
@@ -471,6 +572,11 @@ export function PromptInputV2Attachments(props: {
 }
 
 export function PromptInputV2AddMenu(props: {
+  workbench?: boolean
+  agent?: PromptInputV2SelectControl
+  agentTitle?: string
+  variant?: PromptInputV2SelectControl
+  variantTitle?: string
   disabled?: boolean
   title: string
   keybind?: string[]
@@ -486,6 +592,7 @@ export function PromptInputV2AddMenu(props: {
 }) {
   return (
     <TooltipV2
+      class={props.workbench ? "wb-chat-control-add" : undefined}
       placement="top"
       value={
         <>
@@ -494,19 +601,23 @@ export function PromptInputV2AddMenu(props: {
         </>
       }
     >
-      <MenuV2 gutter={6} modal={false} placement="top-start">
+      <MenuV2 gutter={6} modal={false} placement="top-start" fitViewport={props.workbench}>
         <MenuV2.Trigger
           as={IconButtonV2}
           data-action="prompt-attach"
           type="button"
-          icon={<IconV2 name="plus" />}
+          icon={
+            <Show when={props.workbench} fallback={<IconV2 name="plus" />}>
+              <span class="codicon codicon-add" aria-hidden="true" />
+            </Show>
+          }
           variant="ghost-muted"
           size="large"
           disabled={props.disabled}
           aria-label={props.title}
         />
         <MenuV2.Portal>
-          <MenuV2.Content style={{ "min-width": "180px" }}>
+          <MenuV2.Content class={props.workbench ? "wb-chat-control-menu" : undefined} style={{ "min-width": "180px" }}>
             <MenuV2.Item onSelect={props.onAttach} shortcut={props.attachShortcut}>
               {props.attachLabel}
             </MenuV2.Item>
@@ -517,9 +628,42 @@ export function PromptInputV2AddMenu(props: {
             <MenuV2.Item onSelect={props.onContext} shortcut="@">
               {props.contextLabel}
             </MenuV2.Item>
-            <MenuV2.Item onSelect={props.onShell} shortcut="!">
-              {props.shellLabel}
-            </MenuV2.Item>
+            <Show when={props.agent}>
+              {(agent) => (
+                <>
+                  <MenuV2.Separator />
+                  <MenuV2.Group>
+                    <MenuV2.GroupLabel>{props.agentTitle}</MenuV2.GroupLabel>
+                    <MenuV2.RadioGroup value={agent().current()} onChange={agent().onSelect}>
+                      <For each={agent().options()}>
+                        {(option) => <MenuV2.RadioItem value={option.id}>{option.label}</MenuV2.RadioItem>}
+                      </For>
+                    </MenuV2.RadioGroup>
+                  </MenuV2.Group>
+                </>
+              )}
+            </Show>
+            <Show when={props.variant}>
+              {(variant) => (
+                <MenuV2.Sub>
+                  <MenuV2.SubTrigger>{props.variantTitle}</MenuV2.SubTrigger>
+                  <MenuV2.Portal>
+                    <MenuV2.SubContent class={props.workbench ? "wb-chat-control-menu" : undefined}>
+                      <MenuV2.RadioGroup value={variant().current()} onChange={variant().onSelect}>
+                        <For each={variant().options()}>
+                          {(option) => <MenuV2.RadioItem value={option.id}>{option.label}</MenuV2.RadioItem>}
+                        </For>
+                      </MenuV2.RadioGroup>
+                    </MenuV2.SubContent>
+                  </MenuV2.Portal>
+                </MenuV2.Sub>
+              )}
+            </Show>
+            <Show when={!props.workbench}>
+              <MenuV2.Item onSelect={props.onShell} shortcut="!">
+                {props.shellLabel}
+              </MenuV2.Item>
+            </Show>
           </MenuV2.Content>
         </MenuV2.Portal>
       </MenuV2>
@@ -528,6 +672,7 @@ export function PromptInputV2AddMenu(props: {
 }
 
 function PromptInputV2ConfiguredSelect(props: {
+  workbench?: boolean
   title: string
   keybind?: string[]
   control: PromptInputV2SelectControl
@@ -537,13 +682,22 @@ function PromptInputV2ConfiguredSelect(props: {
   const providerID = () => props.control.options().find((option) => option.id === current())?.providerID
   return (
     <PromptInputV2Select
+      workbench={props.workbench}
+      model={props.model}
       title={props.title}
       keybind={props.control.keybind?.() ?? props.keybind}
       options={props.control.options()}
       current={current()}
       currentIcon={
-        <Show when={props.model && providerID()}>
-          <ProviderIcon id={providerID()!} class="size-4 shrink-0 opacity-60" />
+        <Show
+          when={props.workbench && !props.model && current() === "plan"}
+          fallback={
+            <Show when={props.model && providerID()}>
+              <ProviderIcon id={providerID()!} class="size-4 shrink-0 opacity-60" />
+            </Show>
+          }
+        >
+          <span class="codicon codicon-checklist" aria-hidden="true" />
         </Show>
       }
       onSelect={props.control.onSelect}
@@ -552,6 +706,8 @@ function PromptInputV2ConfiguredSelect(props: {
 }
 
 export function PromptInputV2Select(props: {
+  workbench?: boolean
+  model?: boolean
   title: string
   keybind?: string[]
   options: PromptInputV2Option[]
@@ -563,6 +719,7 @@ export function PromptInputV2Select(props: {
 }) {
   return (
     <TooltipV2
+      class={props.workbench ? (props.model ? "wb-chat-control-model" : "wb-chat-control-mode") : undefined}
       placement="top"
       value={
         <>
@@ -571,24 +728,33 @@ export function PromptInputV2Select(props: {
         </>
       }
     >
-      <MenuV2 gutter={6} modal={false} placement="top-start" onOpenChange={props.onOpenChange}>
+      <MenuV2
+        gutter={6}
+        modal={false}
+        placement="top-start"
+        fitViewport={props.workbench}
+        onOpenChange={props.onOpenChange}
+      >
         <MenuV2.Trigger
           as={ButtonV2}
           variant="ghost-muted"
           size="normal"
           class={`max-w-[220px] justify-start ![font-weight:440] ${props.class ?? ""}`}
           aria-label={props.title}
+          data-action={props.workbench ? (props.model ? "prompt-model" : "prompt-agent") : undefined}
         >
           {props.currentIcon}
           <span class="truncate capitalize leading-5">
             {props.options.find((option) => option.id === props.current)?.label ?? props.current}
           </span>
           <span class="-ms-0.5 -me-1 flex shrink-0">
-            <IconV2 name="chevron-down" />
+            <Show when={props.workbench} fallback={<IconV2 name="chevron-down" />}>
+              <span class="codicon codicon-chevron-down" aria-hidden="true" />
+            </Show>
           </span>
         </MenuV2.Trigger>
         <MenuV2.Portal>
-          <MenuV2.Content>
+          <MenuV2.Content class={props.workbench ? "wb-chat-control-menu" : undefined}>
             <MenuV2.RadioGroup value={props.current} onChange={props.onSelect}>
               <For each={props.options}>
                 {(option) => (
@@ -606,6 +772,10 @@ export function PromptInputV2Select(props: {
 }
 
 export function PromptInputV2Popover(props: {
+  id?: string
+  label?: string
+  anchor?: Accessor<HTMLElement | undefined>
+  onDismiss?: () => void
   emptyLabel: string
   items: PromptInputV2Suggestion[]
   activeID?: string
@@ -619,9 +789,16 @@ export function PromptInputV2Popover(props: {
   onActiveChange: (item: PromptInputV2Suggestion) => void
   onSelect: (item: PromptInputV2Suggestion) => void
 }) {
-  return (
+  let content: HTMLDivElement | undefined
+  const list = () => (
     <div
-      class="absolute inset-x-0 -top-2 z-40 flex max-h-80 -translate-y-full flex-col overflow-auto rounded-xl bg-v2-background-bg-base p-2 shadow-[var(--v2-elevation-raised)] no-scrollbar"
+      ref={content}
+      data-slot="prompt-suggestions"
+      class="z-40 flex max-h-80 flex-col overflow-auto rounded-xl bg-v2-background-bg-base p-2 shadow-[var(--v2-elevation-raised)] no-scrollbar"
+      classList={{
+        "absolute inset-x-0 -top-2 -translate-y-full": !props.anchor,
+        "wb-chat-prompt-suggestions": !!props.anchor,
+      }}
       onMouseDown={(event) => event.preventDefault()}
     >
       <Show when={props.search}>
@@ -631,6 +808,8 @@ export function PromptInputV2Popover(props: {
               ref={(element) => requestAnimationFrame(() => element.focus())}
               value={search().value}
               aria-label={search().label}
+              aria-controls={props.id}
+              aria-activedescendant={suggestionElementID(props.id, props.activeID)}
               placeholder={search().placeholder}
               class="w-full bg-transparent text-[13px] leading-5 text-v2-text-text-base outline-none placeholder:text-v2-text-text-faint"
               onInput={(event) => search().onValueChange(event.currentTarget.value)}
@@ -640,39 +819,73 @@ export function PromptInputV2Popover(props: {
           </div>
         )}
       </Show>
-      <Show
-        when={props.items.length > 0}
-        fallback={<div class="px-2 py-1 text-v2-text-text-muted">{props.emptyLabel}</div>}
-      >
-        <For each={props.items}>
-          {(item) => (
-            <button
-              type="button"
-              data-suggestion-id={item.id}
-              class="flex w-full items-center gap-2 rounded-md px-2 py-1 text-start hover:bg-v2-overlay-simple-overlay-hover"
-              classList={{ "bg-v2-overlay-simple-overlay-hover": props.activeID === item.id }}
-              onPointerMove={() => props.onActiveChange(item)}
-              onClick={() => props.onSelect(item)}
-            >
-              <div class="flex min-w-0 flex-1 items-center gap-2">
-                <PromptInputV2SuggestionIcon item={item} />
-                <span class="shrink-0 text-v2-text-text-base">{item.label}</span>
-                <Show when={item.description}>
-                  <span class="min-w-0 truncate text-v2-text-text-muted">{item.description}</span>
+      <div id={props.id} role="listbox" aria-label={props.label} class="flex min-h-0 flex-col overflow-y-auto">
+        <Show
+          when={props.items.length > 0}
+          fallback={<div class="px-2 py-1 text-v2-text-text-muted">{props.emptyLabel}</div>}
+        >
+          <For each={props.items}>
+            {(item) => (
+              <button
+                type="button"
+                role="option"
+                id={suggestionElementID(props.id, item.id)}
+                aria-selected={props.activeID === item.id}
+                data-suggestion-id={item.id}
+                class="flex w-full items-center gap-2 rounded-md px-2 py-1 text-start hover:bg-v2-overlay-simple-overlay-hover"
+                classList={{ "bg-v2-overlay-simple-overlay-hover": props.activeID === item.id }}
+                onPointerMove={() => props.onActiveChange(item)}
+                onClick={() => props.onSelect(item)}
+              >
+                <div class="flex min-w-0 flex-1 items-center gap-2">
+                  <PromptInputV2SuggestionIcon item={item} />
+                  <span class="shrink-0 text-v2-text-text-base">{item.label}</span>
+                  <Show when={item.description}>
+                    <span class="min-w-0 truncate text-v2-text-text-muted">{item.description}</span>
+                  </Show>
+                </div>
+                <Show when={item.keybind?.length}>
+                  <span class="shrink-0 text-v2-text-text-muted">{item.keybind?.join("+")}</span>
                 </Show>
-              </div>
-              <Show when={item.keybind?.length}>
-                <span class="shrink-0 text-v2-text-text-muted">{item.keybind?.join("+")}</span>
-              </Show>
-            </button>
-          )}
-        </For>
-      </Show>
+              </button>
+            )}
+          </For>
+        </Show>
+      </div>
     </div>
+  )
+  if (!props.anchor) return list()
+  const anchor = props.anchor
+  const dismiss = (event: Event) => {
+    if (event.target instanceof Node && !anchor()?.contains(event.target) && !content?.contains(event.target))
+      props.onDismiss?.()
+  }
+  makeEventListener(document, "pointerdown", dismiss)
+  makeEventListener(document, "focusin", dismiss)
+  return (
+    <Popper
+      anchorRef={anchor}
+      contentRef={() => content}
+      placement="top-start"
+      gutter={6}
+      sameWidth
+      fitViewport
+      hideWhenDetached
+    >
+      <Portal>
+        <Popper.Positioner style={{ "min-width": "0px" }}>{list()}</Popper.Positioner>
+      </Portal>
+    </Popper>
   )
 }
 
+function suggestionElementID(listID?: string, optionID?: string) {
+  if (listID && optionID) return listID + "-" + encodeURIComponent(optionID)
+}
+
 export function PromptInputV2SubmitButton(props: {
+  workbench?: boolean
+  voiceLabel?: string
   mode: PromptInputV2Mode
   stopping: boolean
   disabled: boolean
@@ -681,8 +894,11 @@ export function PromptInputV2SubmitButton(props: {
   onSubmit: () => void
   onStop: () => void
 }) {
+  const voice = () =>
+    props.workbench && props.voiceLabel && props.disabled && !props.stopping && props.mode === "normal"
   return (
     <TooltipV2
+      class={props.workbench ? "wb-chat-control-submit" : undefined}
       placement="top"
       inactive={!props.stopping && props.disabled}
       value={props.stopping ? props.stopLabel : props.sendLabel}
@@ -697,7 +913,15 @@ export function PromptInputV2SubmitButton(props: {
         size="xlarge"
         iconSize="xlarge"
         class="size-8 p-0 rounded-full! hover:opacity-90 active:scale-95 transition-all overflow-visible disabled:opacity-40 [&_[data-component=icon]]:size-full! [&_[data-slot=icon-svg]]:size-full! [&_[data-slot=icon-svg]]:overflow-visible"
-        aria-label={props.stopping ? props.stopLabel : props.sendLabel}
+        classList={{
+          codicon: props.workbench,
+          "wb-chat-wave": !!voice(),
+          "codicon-arrow-up": props.workbench && !voice() && !props.stopping && props.mode === "normal",
+          "codicon-terminal": props.workbench && !props.stopping && props.mode === "shell",
+          "codicon-debug-stop": props.workbench && props.stopping,
+        }}
+        title={voice() ? props.voiceLabel : undefined}
+        aria-label={voice() ? props.voiceLabel : props.stopping ? props.stopLabel : props.sendLabel}
         onClick={(event) => {
           event.preventDefault()
           event.stopPropagation()

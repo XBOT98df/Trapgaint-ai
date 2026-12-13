@@ -2,30 +2,24 @@ import type { Session } from "@trapgaint-ai/sdk/v2/client"
 import { ProgressCircle } from "@trapgaint-ai/ui/progress-circle"
 import { Spinner } from "@trapgaint-ai/ui/spinner"
 import { Typewriter } from "@trapgaint-ai/ui/typewriter"
-import { useQuery } from "@tanstack/solid-query"
 import { createMemo, For, Show } from "solid-js"
 import { useLocation, useNavigate, useParams } from "@solidjs/router"
 import { useDialog } from "@trapgaint-ai/ui/context/dialog"
 import { useDirectoryPicker } from "@/components/directory-picker"
 import { useCommand } from "@/context/command"
 import { useSettings } from "@/context/settings"
-import {
-  homeSessionEventsQuery,
-  homeSessionIndexQuery,
-  retainHomeSessions,
-} from "@/context/global-sync/home-session-index"
 import { useLanguage } from "@/context/language"
 import { useLayout } from "@/context/layout"
 import { createCompactionLabels } from "@/components/session/session-compaction-labels"
 import { getCompactionUsage } from "@/components/session/session-compaction-metrics"
-import { useServer } from "@/context/server"
+import { ServerConnection, useServer } from "@/context/server"
 import { useServerSDK } from "@/context/server-sdk"
 import { useServerSync } from "@/context/server-sync"
 import { useTabs } from "@/context/tabs"
 import { pathKey } from "@/utils/path-key"
 import { sessionTitle, withTimestampedFallback } from "@/utils/session-title"
 import { SYSTEM_WORKSPACE } from "@/utils/workspace"
-import { compareSessionTime, displayName } from "./helpers"
+import { createSidebarHistory } from "./sidebar-history"
 
 const SESSION_LIMIT = 12
 const BRAND_NAME = "TrapGaint"
@@ -165,11 +159,7 @@ export function NewSidebar() {
     </svg>
   )
 
-  const homeSessions = () => serverSync().homeSessions
-  const sessionEvents = useQuery(() => homeSessionEventsQuery(homeSessions()))
-  const sessionIndex = useQuery(() =>
-    homeSessionIndexQuery(homeSessions(), (input, options) => serverSDK().client.v2.session.list(input, options)),
-  )
+  const history = createSidebarHistory(SESSION_LIMIT)
 
   // Only sessions created after this sidebar mounted type their name in, so opening the
   // app never retypes the existing list. mountedAt is captured once at component init;
@@ -200,11 +190,7 @@ export function NewSidebar() {
   }
 
   const sessions = createMemo(() => {
-    const list = retainHomeSessions(
-      homeSessions().sessions(sessionIndex.data, sessionEvents.data),
-      SESSION_LIMIT,
-      Date.now(),
-    ).sort(compareSessionTime)
+    const list = history.sessions()
     forgetTypedTitles(list)
     return list
   })
@@ -252,66 +238,6 @@ export function NewSidebar() {
      and says when the window behind it was borrowed — see session-compaction-labels.ts. */
   const compactionLabels = createCompactionLabels(language)
 
-  // Every opened project gets a group even when it has no sessions yet, otherwise
-  // there would be no "+" to create its first one. Sessions belonging to a project
-  // the user has not opened fall back to a group keyed by their own directory.
-  //
-  // Grouping is by directory, never by session.projectID: sibling folders inside one
-  // repo share a project record, so an ID match would pile every folder's sessions
-  // onto whichever of them happens to own that record.
-  //
-  // Archiving closes the project, but its sessions still exist on the server, so an
-  // archived directory has to be filtered out by hand or the group would immediately
-  // reappear as a session-derived one.
-  const archived = createMemo(() => new Set(server.projects.recentlyClosed().map(pathKey)))
-  const projectGroups = createMemo(() => {
-    const projects = layout.projects.list()
-    const byDirectory = new Map(
-      projects.flatMap((project) => [
-        [pathKey(project.worktree), project.worktree] as const,
-        ...(project.sandboxes ?? []).map((sandbox) => [pathKey(sandbox), project.worktree] as const),
-      ]),
-    )
-    const groups = new Map(
-      projects.map((project) => [
-        pathKey(project.worktree),
-        { directory: project.worktree, name: displayName(project), sessions: [] as Session[] },
-      ]),
-    )
-    sessions().forEach((session) => {
-      const directory = byDirectory.get(pathKey(session.directory)) ?? session.directory
-      const key = pathKey(directory)
-      const existing = groups.get(key)
-      if (!existing && archived().has(key)) return
-      const group = existing ?? {
-        directory,
-        name: displayName({ worktree: directory }),
-        sessions: [] as Session[],
-      }
-      if (group.sessions.length < SESSION_LIMIT) group.sessions.push(session)
-      groups.set(key, group)
-    })
-    return [...groups.values()]
-  })
-  /* `projectGroups()` rebuilds its group objects on every recompute, and a session that is
-     merely streaming updates recomputes it constantly. Solid's `For` keys by reference, so
-     iterating those objects tore down and re-created every group — and with them every row,
-     restarting each row's title typewriter. That is the sidebar flicker. Iterate the keys
-     instead (primitives, so unchanged ones keep their nodes) and read each group through
-     its own memo, which leaves the row list to diff on session identity as it should. */
-  const projectGroupKeys = createMemo(() => projectGroups().map((group) => pathKey(group.directory)))
-  const projectGroupByKey = createMemo(
-    () => new Map(projectGroups().map((group) => [pathKey(group.directory), group] as const)),
-  )
-
-  const openSession = (session: Session) => {
-    // Sessions can belong to a project the user has not opened yet, so adopt the
-    // directory before the tab navigates into it.
-    layout.projects.open(session.directory)
-    server.projects.touch(session.directory)
-    tabs.select(tabs.addSessionTab({ server: server.key, sessionId: session.id }))
-  }
-
   // Project order is open order and is never resorted, so anything that needs "the
   // project the user is working in" has to read the touched project instead of the first.
   const lastProjectDirectory = () => {
@@ -322,24 +248,11 @@ export function NewSidebar() {
   const newSession = () => {
     const directory =
       sessions().find(isActive)?.directory ?? lastProjectDirectory() ?? layout.projects.list()[0]?.worktree
-    // With nothing open there is no project to start in, and returning here made the button dead on a
-    // fresh install — the state a phone is in. The system workspace roots the draft at the filesystem
-    // root instead, so the chat starts there and the agent can range over the machine until a project
-    // is picked.
     if (!directory) {
       openSystemChat()
       return
     }
-    layout.projects.open(directory)
-    server.projects.touch(directory)
-    void tabs.newDraft({ server: server.key, directory })
-  }
-
-  const newProjectSession = (directory: string) => {
-    layout.projects.open(directory)
-    // Records the pick so the home route and the header "+" both land in this project.
-    server.projects.touch(directory)
-    void tabs.newDraft({ server: server.key, directory })
+    history.newDraft(directory)
   }
 
   const importProject = () => {
@@ -357,7 +270,7 @@ export function NewSidebar() {
           layout.projects.open(directory)
         }
         if (dirs[0]) {
-          newProjectSession(dirs[0])
+          history.newDraft(dirs[0])
         }
       },
     })
@@ -371,7 +284,7 @@ export function NewSidebar() {
     if (deletingProjects.has(key)) return
     deletingProjects.add(key)
 
-    const group = projectGroupByKey().get(key)
+    const group = history.groups().get(key)
     const projects = layout.projects.list()
     const project = projects.find((p) => pathKey(p.worktree) === key)
     const allDirs = [directory, ...(project?.sandboxes ?? [])]
@@ -397,7 +310,7 @@ export function NewSidebar() {
     for (const session of group?.sessions ?? []) {
       sessionIDSet.add(session.id)
     }
-    for (const session of homeSessions().sessions(sessionIndex.data, sessionEvents.data)) {
+    for (const session of history.all()) {
       if (dirKeys.has(pathKey(session.directory))) {
         sessionIDSet.add(session.id)
       }
@@ -431,17 +344,15 @@ export function NewSidebar() {
     }
 
     // 7. Refetch session queries to ensure UI is in sync
-    sessionIndex.refetch()
-    sessionEvents.refetch()
+    history.index.refetch()
+    history.events.refetch()
     deletingProjects.delete(key)
   }
 
-  // The unscoped chat: deliberately not tied to a project, it roots the draft at the
-  // filesystem root so the agent can range over the whole machine. Reached only from
-  // `newSession` now, as the fallback for a window with nothing open.
   const openSystemChat = () => {
-    layout.projects.open(SYSTEM_WORKSPACE)
-    void tabs.newDraft({ server: server.key, directory: SYSTEM_WORKSPACE })
+    const directory = ServerConnection.defaultDirectory(server.current) ?? SYSTEM_WORKSPACE
+    layout.projects.open(directory)
+    void tabs.newDraft({ server: server.key, directory })
   }
 
   const openSettings = () => {
@@ -611,12 +522,12 @@ export function NewSidebar() {
           of the whole shell. */}
       <nav class="flex flex-col gap-px flex-1 overflow-y-auto overscroll-contain min-h-0 pb-3 no-scrollbar scroll-fade">
         <Show
-          when={!sessionIndex.isLoading}
+          when={!history.index.isLoading}
           fallback={<Spinner class="size-[15px] mx-2 my-1.5 text-[var(--cc-fg-3)]" />}
         >
-          <For each={projectGroupKeys()}>
+          <For each={history.keys()}>
             {(key) => {
-              const entry = createMemo(() => projectGroupByKey().get(key))
+              const entry = createMemo(() => history.groups().get(key))
               return (
                 <Show when={entry()}>
                   {(group) => (
@@ -654,7 +565,7 @@ export function NewSidebar() {
                             class={ICON_BUTTON_SM}
                             aria-label={language.t("command.session.new")}
                             title={language.t("command.session.new")}
-                            onClick={() => newProjectSession(group().directory)}
+                            onClick={() => history.newDraft(group().directory)}
                           >
                             <svg
                               xmlns="http://www.w3.org/2000/svg"
@@ -680,7 +591,7 @@ export function NewSidebar() {
                               class={`${ROW} ${isActive(session) ? ROW_ACTIVE : ROW_IDLE}`}
                               aria-current={isActive(session) ? "page" : undefined}
                               title={title}
-                              onClick={() => openSession(session)}
+                              onClick={() => history.open(session)}
                             >
                               {/* Status icon: a badge with a check in it once the session is
                                   done, an eight-spoke wheel that turns while it is working.

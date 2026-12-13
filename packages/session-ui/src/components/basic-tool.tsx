@@ -234,6 +234,7 @@ export function BasicTool(props: BasicToolProps) {
   const trigger = () => (
     <div
       data-component="tool-trigger"
+      data-tool-status={props.status}
       data-clickable={props.clickable ? "true" : undefined}
       data-hide-details={props.hideDetails ? "true" : undefined}
     >
@@ -311,7 +312,7 @@ export function BasicTool(props: BasicToolProps) {
   )
 
   return (
-    <Collapsible open={open()} onOpenChange={handleOpenChange} class="tool-collapsible">
+    <Collapsible open={open()} onOpenChange={handleOpenChange} class="tool-collapsible" aria-busy={pending()}>
       <Show
         when={props.triggerAsLink || props.triggerHref}
         fallback={
@@ -340,6 +341,7 @@ export function BasicTool(props: BasicToolProps) {
           ref={contentRef}
           data-slot="collapsible-content"
           data-animated
+          inert={!open()}
           style={{
             height: initialOpen ? "auto" : "0px",
             overflow: initialOpen ? "visible" : "hidden",

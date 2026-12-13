@@ -1,0 +1,17 @@
+export const onboardingCopy = {
+  "workbench.onboarding.welcome": "The best way to code with AI",
+  "workbench.onboarding.start": "Get started",
+  "workbench.onboarding.skip": "Skip setup",
+  "workbench.onboarding.caption": "You can connect a provider anytime in Settings.",
+  "workbench.onboarding.providers": "Connect your agent to AI providers",
+  "workbench.onboarding.browse": "Browse all providers",
+  "workbench.onboarding.empty": "Open the provider list to connect an account or add a custom provider.",
+  "workbench.onboarding.add": "Add {{provider}}",
+  "workbench.onboarding.added": "Added",
+  "workbench.onboarding.sharing": "Chat sharing",
+  "workbench.onboarding.sharingHint": "You control how chat links are created on this server.",
+  "workbench.onboarding.manual": "Create a public link only when you choose to share a chat.",
+  "workbench.onboarding.disabled": "Prevent new public links from being created for your chats.",
+  "workbench.onboarding.automatic": "Automatic sharing is on. Skipping keeps it on.",
+  "workbench.onboarding.finish": "Finish",
+} as const

@@ -47,6 +47,8 @@ export const resolve = Effect.fn("SessionTools.resolve")(function* (input: {
   bypassAgentCheck: boolean
   messages: SessionV1.WithParts[]
   promptOps: TaskPromptOps
+  clarify?: Tool.Context["clarify"]
+  suppressQuestion?: boolean
 }) {
   const tools: Record<string, AITool> = {}
   const run = yield* EffectBridge.make()
@@ -56,6 +58,9 @@ export const resolve = Effect.fn("SessionTools.resolve")(function* (input: {
   const mcp = yield* MCP.Service
   const truncate = yield* Truncate.Service
   const flags = yield* RuntimeFlags.Service
+  const ruleset = Permission.merge(input.agent.permission, input.session.permission ?? [])
+  const enabled = MessageV2.latest(input.messages).user?.tools
+  const remote = Permission.visibleTools(yield* mcp.tools(), ruleset)
 
   const context = (args: Record<string, unknown>, options: ToolExecutionOptions): Tool.Context => ({
     sessionID: input.session.id,
@@ -94,18 +99,31 @@ export const resolve = Effect.fn("SessionTools.resolve")(function* (input: {
           ...req,
           sessionID: input.session.id,
           tool: { messageID: input.processor.message.id, callID: options.toolCallId },
-          ruleset: Permission.merge(input.agent.permission, input.session.permission ?? []),
+          ruleset,
         })
         .pipe(Effect.orDie),
   })
 
-  for (const item of yield* registry.tools({
+  const definitions = yield* registry.tools({
     modelID: ModelV2.ID.make(input.model.api.id),
     providerID: input.model.providerID,
     agent: input.agent,
     permission: input.session.permission,
     sessionID: input.session.id,
-  })) {
+    enabled,
+    remote,
+  })
+  const local = definitions.filter((item) => {
+    if (item.id === "question" && input.suppressQuestion) return false
+    // A child returns text to its caller. Only the parent chat can deliver a review card.
+    if (item.id === "create_pdf" || item.id === "set_alarm") return !input.session.parentID
+    if (item.id !== "history_search") return true
+    return (
+      !input.session.parentID &&
+      input.messages.some(({ info }) => info.role === "assistant" && info.summary && info.finish && !info.error)
+    )
+  })
+  for (const item of local) {
     const schema = ProviderTransform.schema(input.model, ToolJsonSchema.fromTool(item))
     tools[item.id] = tool({
       description: item.description,
@@ -114,6 +132,8 @@ export const resolve = Effect.fn("SessionTools.resolve")(function* (input: {
         return run.promise(
           Effect.gen(function* () {
             const ctx = context(args, options)
+            if (item.id === "question") ctx.clarify = input.clarify
+            if (item.id === "tool_search") ctx.catalog = { ruleset, enabled, local, remote }
             yield* plugin.trigger(
               "tool.execute.before",
               { tool: item.id, sessionID: ctx.sessionID, callID: ctx.callID },
@@ -398,10 +418,12 @@ export const resolve = Effect.fn("SessionTools.resolve")(function* (input: {
 
   if (flags.experimentalCodeMode) return tools
 
-  for (const [key, entry] of Object.entries(yield* mcp.tools())) {
+  const defer = tools.tool_search && DeferredTools.shouldDefer(flags, remote, ruleset, enabled)
+  for (const [key, entry] of Object.entries(remote)) {
+    if (enabled?.[key] === false) continue
     // With deferred tools on, an MCP tool only enters the request once the model
     // has fetched its schema through tool_search.
-    if (flags.experimentalDeferredTools && !DeferredTools.isActivated(input.session.id, key)) continue
+    if (defer && !DeferredTools.isActivated(input.session.id, key)) continue
     const item = McpCatalog.convertTool(entry.def, entry.client, entry.timeout)
     const execute = item.execute
     if (!execute) continue

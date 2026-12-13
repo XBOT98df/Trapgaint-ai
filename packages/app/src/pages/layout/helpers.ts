@@ -87,7 +87,7 @@ export function homeSessionServerStatus(active: boolean, status: () => { working
 const TRAPGAINT_PROJECT_ID = "4b0ea68d7af9a6031a7ffda7ad66e0cb83315750"
 
 export function getProjectAvatarSource(id?: string, icon?: { color?: string; url?: string; override?: string }) {
-  if (id === TRAPGAINT_PROJECT_ID) return "https://trapgaint.studio/favicon.svg"
+  if (id === TRAPGAINT_PROJECT_ID) return "https://trapgaint.bond/brand/trapgaint-icon-192.png"
   if (icon?.override) return icon.override
   if (icon?.color) return undefined
   return icon?.url

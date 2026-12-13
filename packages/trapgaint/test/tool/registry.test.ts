@@ -263,7 +263,8 @@ describe("tool.registry", () => {
       }
       // All three editing tools reach every model, and web search no longer depends on
       // whose API key is in use.
-      for (const id of ["edit", "write", "apply_patch", "websearch"]) expect(reference).toContain(id)
+      for (const id of ["edit", "write", "apply_patch", "websearch", "workspace_search"])
+        expect(reference).toContain(id)
     }),
   )
 

@@ -1,4 +1,23 @@
 import { base64Encode } from "@trapgaint-ai/core/util/encode"
+import { createStore } from "solid-js/store"
+
+// The setting is persistent, but a reply in flight belongs only to this server connection.
+// Requests restored by a reload or left pending after a failed reply need manual controls.
+export function createPermissionReplies() {
+  const [active, setActive] = createStore<Record<string, boolean | undefined>>({})
+  return {
+    active: (id: string) => active[id] === true,
+    async run(id: string, reply: () => Promise<void>) {
+      if (active[id]) return
+      setActive(id, true)
+      try {
+        await reply()
+      } finally {
+        setActive(id, undefined)
+      }
+    },
+  }
+}
 
 export function acceptKey(sessionID: string, directory?: string) {
   if (!directory) return sessionID

@@ -30,6 +30,10 @@ const paths = {
 
 export const Path = paths
 
+export function personalInstructions(configDir: string) {
+  return path.join(configDir, "desktop", "personalization.json")
+}
+
 Flock.setGlobal({ state })
 
 await Promise.all([

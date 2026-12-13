@@ -40,10 +40,10 @@ export namespace TimelineRow {
     previousAssistantPart: boolean
     kind: AssistantPartKind
     previousKind?: AssistantPartKind
+    liveReasoning?: boolean
   }> {}
   export class Thinking extends Data.TaggedClass("Thinking")<{
     userMessageID: string
-    reasoningHeading?: string
     activity: ThinkingActivity
   }> {}
   export class DiffSummary extends Data.TaggedClass("DiffSummary")<{

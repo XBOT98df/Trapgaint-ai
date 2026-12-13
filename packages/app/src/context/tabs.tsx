@@ -5,11 +5,12 @@ import { Persist, persisted, removePersisted, draftPersistedKeys } from "@/utils
 import { ServerConnection, useServer } from "./server"
 import { createEffect, getOwner, onCleanup, startTransition } from "solid-js"
 import { useLocation, useNavigate, useParams } from "@solidjs/router"
-import { usePlatform } from "./platform"
+import { isAgentWorkbench, usePlatform } from "./platform"
+import { useSettings } from "./settings"
 import { uuid } from "@/utils/uuid"
 import { SessionTabsRemovedDetail } from "@/components/titlebar-session-events"
 import { sessionHref } from "@/utils/session-route"
-import { createTabMemory } from "./tab-memory"
+import { createTabMemory, type TabMemoryState } from "./tab-memory"
 import { nextTabAfterClose, pushClosedTab, removeClosedTabs, takeClosedTab, type ClosedTab } from "./closed-tabs"
 import { createDraftPromptSession, type PromptModel } from "./prompt-state"
 import { migrateTabs } from "./tab-migration"
@@ -35,6 +36,8 @@ export type TabInfo = {
   directory?: string
 }
 
+type TabTransfer = { tab: Tab; info?: TabInfo; state?: TabMemoryState }
+
 type RecentTab = {
   key?: string
 }
@@ -53,20 +56,28 @@ export function sessionHasOpenTab(tabs: Tab[], server: ServerConnection.Key, ses
 export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
   name: "Tabs",
   gate: false,
-  init: () => {
+  init: (props: { namespace?: string }) => {
     const server = useServer()
     const platform = usePlatform()
+    const settings = useSettings()
     const fallback = server.key
+    const storage = props.namespace ? `tabs.${props.namespace}` : "tabs"
     const [store, setStore, _, ready] = persisted(
       {
-        ...Persist.window("tabs"),
+        ...Persist.window(storage),
         migrate: (value: unknown) => migrateTabs(value, fallback),
       },
       createStore<Tab[]>([]),
     )
-    const [recent, setRecent, , recentReady] = persisted(Persist.window("tabs.recent"), createStore<RecentTab>({}))
-    const [info, setInfo] = persisted(Persist.window("tabs.info"), createStore<Record<string, TabInfo>>({}))
-    const [closed, setClosed, , closedReady] = persisted(Persist.window("tabs.closed"), createStore<ClosedTab[]>([]))
+    const [recent, setRecent, , recentReady] = persisted(
+      Persist.window(storage + ".recent"),
+      createStore<RecentTab>({}),
+    )
+    const [info, setInfo] = persisted(Persist.window(storage + ".info"), createStore<Record<string, TabInfo>>({}))
+    const [closed, setClosed, , closedReady] = persisted(
+      Persist.window(storage + ".closed"),
+      createStore<ClosedTab[]>([]),
+    )
 
     const params = useParams()
     const navigate = useNavigate()
@@ -177,6 +188,24 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
     }
 
     const actions = {
+      // A pane transfer keeps the draft ID, in-flight persistence, and live prompt state together.
+      take(tab: Tab): TabTransfer | undefined {
+        const key = tabKey(tab)
+        const index = store.findIndex((item) => tabKey(item) === key)
+        if (index === -1) return
+        const transfer = { tab: { ...tab }, info: info[key] && { ...info[key] }, state: memory.take(key) }
+        setStore((items) => items.filter((_, i) => i !== index))
+        if (recentKey() === key) setRecentKey(undefined)
+        removeInfo(key)
+        return transfer
+      },
+      adopt(transfer: TabTransfer) {
+        const key = tabKey(transfer.tab)
+        memory.adopt(key, transfer.state)
+        if (!store.some((tab) => tabKey(tab) === key)) setStore((items) => [...items, transfer.tab])
+        if (transfer.info) setInfo(key, transfer.info)
+        navigateTab(transfer.tab)
+      },
       addSessionTab: (tab: Omit<SessionTab, "type">) => {
         const next = { type: "session" as const, ...tab }
         const existing = store.find((item) => tabKey(item) === tabKey(next))
@@ -207,9 +236,13 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
         return tab
       },
       async newDraft(draft: Omit<DraftTab, "type" | "draftID">, prompt?: string, model?: PromptModel) {
+        if (isAgentWorkbench(platform) && !settings.ready()) await settings.ready.promise
         const draftID = uuid()
         const tab = { type: "draft" as const, draftID, ...draft }
-        memory.ensure(tabKey(tab), "prompt", () => createDraftPromptSession(draftID, { prompt, model }))
+        const preferred = isAgentWorkbench(platform) ? settings.general.defaultModel(draft.server) : undefined
+        memory.ensure(tabKey(tab), "prompt", () =>
+          createDraftPromptSession(draftID, { prompt, model: preferred ?? model }),
+        )
         await startTransition(() => {
           setStore(
             produce((tabs) => {
@@ -307,19 +340,13 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
           setStore(
             produce((tabs) => {
               const sessionIDs = new Set(input.sessionIDs)
-              const currentHref =
-                targetServer === server.key && params.dir && params.id
-                  ? tabHref({
-                      type: "session",
-                      server: targetServer,
-                      sessionId: params.id,
-                    })
-                  : undefined
-              const currentIndex = currentHref
-                ? tabs.findIndex(
-                    (tab) => tab.type === "session" && tab.server === targetServer && tabHref(tab) === currentHref,
-                  )
-                : -1
+              const currentIndex = tabs.findIndex(
+                (tab) =>
+                  tab.type === "session" &&
+                  tab.server === targetServer &&
+                  (tabHref(tab) === location.pathname ||
+                    (targetServer === server.key && !!params.dir && tab.sessionId === params.id)),
+              )
               const currentTab = tabs[currentIndex]
               const removedCurrent =
                 currentTab?.type === "session" &&
@@ -380,6 +407,13 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
       },
     }
 
-    return { ...actions, store, info, ready, recentReady }
+    return {
+      ...actions,
+      store,
+      info,
+      ready,
+      recentReady,
+      recent: () => store.find((tab) => tabKey(tab) === recentKey()),
+    }
   },
 })

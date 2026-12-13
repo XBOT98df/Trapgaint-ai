@@ -10,7 +10,9 @@ export interface DialogProps extends ParentProps {
   class?: ComponentProps<"div">["class"]
   containerClass?: ComponentProps<"div">["class"]
   classList?: ComponentProps<"div">["classList"]
+  onCloseAutoFocus?: ComponentProps<typeof Kobalte.Content>["onCloseAutoFocus"]
   fit?: boolean
+  fullscreen?: boolean
   /**
    * Below 768px, come up from the bottom edge and stay there: full width, square along the bottom,
    * and as tall as the screen allows. A centred card sized off `100vw` is a phone's whole screen with
@@ -96,7 +98,9 @@ export function Dialog(props: DialogProps) {
     "class",
     "containerClass",
     "classList",
+    "onCloseAutoFocus",
     "fit",
+    "fullscreen",
     "sheet",
     "children",
   ])
@@ -106,6 +110,7 @@ export function Dialog(props: DialogProps) {
       data-component="dialog-v2"
       data-variant={local.variant === "settings" ? "settings" : undefined}
       data-fit={local.fit ? true : undefined}
+      data-fullscreen={(local.fullscreen ?? local.variant === "settings") ? "" : undefined}
       data-sheet={local.sheet ? true : undefined}
       data-size={local.size || "normal"}
       data-position={local.position || "center"}
@@ -113,6 +118,7 @@ export function Dialog(props: DialogProps) {
       <Kobalte.Content
         data-slot="dialog-container"
         class={local.containerClass}
+        onCloseAutoFocus={local.onCloseAutoFocus}
         onOpenAutoFocus={(e) => {
           const target = e.currentTarget as HTMLElement | null
           const autofocusEl = target?.querySelector("[autofocus]") as HTMLElement | null

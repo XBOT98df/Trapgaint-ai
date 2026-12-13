@@ -33,6 +33,8 @@ import { NamedError } from "@trapgaint-ai/core/util/error"
 import { SessionProcessor } from "./processor"
 import { Tool } from "@/tool/tool"
 import { Permission } from "@/permission"
+import { Question } from "@/question"
+import { makeClarification } from "./clarification"
 import { SessionStatus } from "./status"
 import { LLM } from "./llm"
 import { Shell } from "@trapgaint-ai/core/shell"
@@ -42,6 +44,7 @@ import { Truncate } from "@/tool/truncate"
 import { Image } from "@/image/image"
 import { decodeDataUrl } from "@/util/data-url"
 import { Process } from "@/util/process"
+import { isRecord } from "@/util/record"
 import { Cause, Effect, Exit, Latch, Layer, Option, Scope, Context, Schema, Types } from "effect"
 import { InstanceState } from "@/effect/instance-state"
 import { TaskTool, type TaskPromptOps } from "@/tool/task"
@@ -134,6 +137,21 @@ function isOrphanedInterruptedTool(part: SessionV1.ToolPart) {
   return part.state.status === "error" && part.state.metadata?.interrupted === true
 }
 
+// Only review a checklist the model actually touched on this user turn. An older task or
+// a failed tool (including a denied permission) must never trigger another request.
+function hasUnfinishedWork(messages: SessionV1.WithParts[], user: MessageID) {
+  const calls = messages
+    .filter((msg) => msg.info.role === "assistant" && msg.info.parentID === user)
+    .flatMap((msg) => msg.parts)
+    .filter((part) => part.type === "tool")
+  if (calls.some((part) => part.state.status !== "completed")) return false
+  const state = calls.findLast((part) => part.tool === "todowrite")?.state
+  if (state?.status !== "completed" || !Array.isArray(state.metadata.todos)) return false
+  return state.metadata.todos.some(
+    (item: unknown) => isRecord(item) && (item.status === "pending" || item.status === "in_progress"),
+  )
+}
+
 // step-start/step-finish/patch are bookkeeping the model never produced, so a
 // turn made only of those said nothing at all.
 function hasAssistantContent(parts: SessionV1.Part[] | undefined) {
@@ -171,6 +189,8 @@ const layer = Layer.effect(
     const commands = yield* Command.Service
     const config = yield* Config.Service
     const permission = yield* Permission.Service
+    const questions = yield* Question.Service
+    const waiting = yield* InstanceState.make(() => Effect.succeed(new Map<SessionID, Latch.Latch>()))
     const fsys = yield* FSUtil.Service
     const mcp = yield* MCP.Service
     const lsp = yield* LSP.Service
@@ -1115,6 +1135,8 @@ const layer = Layer.effect(
       }
 
       if (input.noReply === true) return message
+      const wake = (yield* InstanceState.get(waiting)).get(input.sessionID)
+      if (wake) yield* wake.open
       return yield* loop({ sessionID: input.sessionID })
     })
 
@@ -1131,11 +1153,28 @@ const layer = Layer.effect(
         const ctx = yield* InstanceState.context
         let structured: unknown
         let step = 0
+        let previousResponse: MessageID | undefined
         let resumes = 0
         let editMissingNewStringRetries = 0
-        const session = yield* sessions.get(sessionID).pipe(Effect.orDie)
+        let reviewed: MessageID | undefined
+        let canReview = false
+        const initial = yield* sessions.get(sessionID).pipe(Effect.orDie)
+        const interactive = !initial.parentID && (flags.client === "mobile" || flags.client === "desktop")
+        const clarification = makeClarification({ sessionID, sessions, questions, database })
+        let feedback: ((messages: SessionV1.WithParts[]) => string) | undefined
+        if (interactive) {
+          const active = yield* InstanceState.get(waiting)
+          yield* Effect.addFinalizer(() => {
+            active.delete(sessionID)
+            return clarification.close()
+          })
+          active.set(sessionID, clarification.wake)
+        }
 
         while (true) {
+          // Clear before reading history so a prompt arriving during the read wakes the next wait.
+          yield* clarification.wake.close
+          feedback ??= yield* clarification.collect()
           yield* status.set(sessionID, { type: "busy" })
           yield* Effect.logInfo("loop", { "session.id": sessionID, step })
 
@@ -1158,39 +1197,34 @@ const layer = Layer.effect(
               (part) => part.type === "tool" && !part.metadata?.providerExecuted && !isOrphanedInterruptedTool(part),
             ) ?? false
 
-          // The turn is only over when the model says so. A cut-off response
-          // still has more to say, so hand its own text back and let it carry on
-          // instead of leaving the user with half an answer.
-          const incomplete =
-            !!lastAssistant?.finish &&
-            RESUMABLE_FINISH.has(lastAssistant.finish) &&
-            !lastAssistant.error &&
-            !hasToolCalls &&
-            lastAssistant.parentID === lastUser.id
-          // Silence is not an answer either. A finished turn that carries no
-          // text, no reasoning and no tool call is what the user sees as "the
-          // response just stopped", most often on the step right after a tool
-          // call failed. Retry it rather than ending the loop on nothing.
-          const empty =
-            !!lastAssistant?.finish &&
+          // A saved or imported completion can have no parts. Only retry a response
+          // this loop just received, so reopening history cannot restart its retry budget.
+          const retryFinish =
+            lastAssistant &&
+            !feedback &&
+            lastAssistant.id === previousResponse &&
             !lastAssistant.error &&
             lastAssistant.summary !== true &&
             lastAssistant.parentID === lastUser.id &&
-            !hasAssistantContent(lastAssistantMsg?.parts)
+            !hasToolCalls
+              ? lastAssistant.finish
+              : undefined
+          const incomplete = !!retryFinish && RESUMABLE_FINISH.has(retryFinish)
+          const empty = !!retryFinish && !hasAssistantContent(lastAssistantMsg?.parts)
           // Some OpenAI-compatible providers validate tool JSON themselves and emit this
           // warning as ordinary assistant text, so AI SDK never receives a tool call it can
           // repair. Treat only this exact provider warning as a recoverable malformed call.
           const editMissingNewString =
+            !!retryFinish &&
             editMissingNewStringRetries === 0 &&
-            !!lastAssistant?.finish &&
-            !lastAssistant.error &&
-            lastAssistant.summary !== true &&
-            lastAssistant.parentID === lastUser.id &&
-            !hasToolCalls &&
             (lastAssistantMsg?.parts.some(
               (part) => part.type === "text" && part.text.includes(EDIT_MISSING_NEW_STRING_WARNING),
             ) ??
               false)
+          if (clarification.pending() && retryFinish && (empty || (retryFinish === "stop" && !editMissingNewString))) {
+            yield* clarification.wait()
+            continue
+          }
           const resume = (incomplete || empty || editMissingNewString) && resumes < MAX_RESUMES
           if (resume) {
             resumes++
@@ -1233,6 +1267,7 @@ const layer = Layer.effect(
             lastAssistant?.finish &&
             !["tool-calls"].includes(lastAssistant.finish) &&
             !hasToolCalls &&
+            !feedback &&
             !resume &&
             lastAssistant.parentID === lastUser.id
           ) {
@@ -1247,11 +1282,28 @@ const layer = Layer.effect(
                 callID: orphan.callID,
               })
             }
-            yield* Effect.logInfo("exiting loop", { "session.id": sessionID })
-            break
+            if (clarification.pending() && !lastAssistant.error) {
+              yield* clarification.wait()
+              continue
+            }
+            if (
+              retryFinish !== "stop" ||
+              !canReview ||
+              reviewed === lastUser.id ||
+              clarification.suppress(lastUser.id) ||
+              !hasUnfinishedWork(msgs, lastUser.id)
+            ) {
+              yield* Effect.logInfo("exiting loop", { "session.id": sessionID })
+              break
+            }
+            reviewed = lastUser.id
+            feedback = () =>
+              "Your current task list shows unfinished work. Check the latest request and actual results. Continue authorized steps that remain, verify what you can and correct stale task status. Respect user limits and report any blocker. Never repeat completed actions or retry a denial."
           }
 
           step++
+          // A follow-up can change permission rules while this loop is waiting for a reply.
+          const session = step === 1 ? initial : yield* sessions.get(sessionID).pipe(Effect.orDie)
           if (step === 1)
             yield* title({
               session,
@@ -1345,7 +1397,11 @@ const layer = Layer.effect(
             const bypassAgentCheck = lastUserMsg?.parts.some((p) => p.type === "agent") ?? false
             const promptOps = yield* ops()
 
+            const canClarify = interactive && agent.name === "build" && lastUser.format?.type !== "json_schema"
+            canReview = canClarify && !isLastStep
             const tools = yield* SessionTools.resolve({
+              clarify: canClarify ? (request) => clarification.open(lastUser.id, request) : undefined,
+              suppressQuestion: clarification.suppress(lastUser.id),
               agent,
               session,
               model,
@@ -1394,6 +1450,10 @@ const layer = Layer.effect(
             // A session with a parent is one the task tool created, which is the only
             // way a subagent session exists.
             if (session.parentID) system.push(SUBAGENT_SYSTEM_PROMPT)
+            if (clarification.pending())
+              system.push(
+                "A question is open. Continue and verify the independent parts of the user's task. Do not repeat the question, poll, assume an answer or treat a reply as permission. When only dependent work remains, give a brief progress update and end this step. The session resumes automatically on reply.",
+              )
             const format = lastUser.format ?? { type: "text" as const }
             if (format.type === "json_schema") system.push(STRUCTURED_OUTPUT_SYSTEM_PROMPT)
             const result = yield* handle.process({
@@ -1405,6 +1465,7 @@ const layer = Layer.effect(
               system,
               messages: [
                 ...modelMsgs,
+                ...(feedback ? [{ role: "user" as const, content: feedback(msgs) }] : []),
                 ...(resume
                   ? [
                       {
@@ -1424,6 +1485,8 @@ const layer = Layer.effect(
               toolChoice: format.type === "json_schema" ? "required" : undefined,
             })
 
+            // Overflow can replay the user prompt without the original answered tool.
+            if (result !== "compact" || handle.message.finish) feedback = undefined
             if (structured !== undefined) {
               handle.message.structured = structured
               handle.message.finish = handle.message.finish ?? "stop"
@@ -1471,12 +1534,14 @@ const layer = Layer.effect(
             Effect.onInterrupt(() => finalizeInterruptedAssistant),
           )
           if (outcome === "break") break
+          previousResponse = handle.message.id
           continue
         }
 
         yield* compaction.prune({ sessionID }).pipe(Effect.ignore, Effect.forkIn(scope))
         return yield* lastAssistant(sessionID)
       },
+      Effect.scoped,
     )
 
     const loop: (input: LoopInput) => Effect.Effect<SessionV1.WithParts> = Effect.fn("SessionPrompt.loop")(function* (
@@ -1748,6 +1813,7 @@ export const node = LayerNode.make({
     Command.node,
     Config.node,
     Permission.node,
+    Question.node,
     FSUtil.node,
     MCP.node,
     LSP.node,

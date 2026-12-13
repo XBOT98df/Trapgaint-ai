@@ -209,7 +209,7 @@ export namespace ServerConnection {
     http: HttpBase
   } & (
     | // Regular desktop server
-    { variant: "base" }
+    { variant: "base"; defaultDirectory?: string }
     // WSL server (windows only)
     | {
         variant: "wsl"
@@ -248,6 +248,8 @@ export namespace ServerConnection {
   export const Key = { make: (v: string) => v as Key }
 
   export const builtin = (conn: Any) => conn.type === "sidecar" && conn.variant === "base"
+  export const defaultDirectory = (conn?: Any) =>
+    conn?.type === "sidecar" && conn.variant === "base" ? conn.defaultDirectory : undefined
   export const local = (conn?: Any) =>
     !!conn && (builtin(conn) || (conn.type === "http" && isLocalHost(conn.http.url) === "local"))
 }

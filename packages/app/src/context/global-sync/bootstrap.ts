@@ -478,41 +478,40 @@ export async function bootstrapDirectory(input: {
           }),
         ),
       () =>
-        retry(() =>
-          (async () => {
-            if ((await input.protocol) === "v1") return (await input.sdk.question.list()).data ?? []
-            return input.api.question.request
-              .list({ location: { directory: input.directory } })
-              .then((result) => result.data)
-          })().then((questions) => {
-            const ids = questions.map((question) => question.sessionID)
-            const grouped = groupBySession(
-              questions.filter((question) => !!question.id && !!question.sessionID) as QuestionRequest[],
-            )
-            const warm = input.session
-              ? Promise.all(ids.map((sessionID) => input.session!.resolve(sessionID))).then(() => undefined)
-              : warmSessions({ ids, store: input.store, setStore: input.setStore, api: input.api.session })
-            return warm.then(() =>
-              batch(() => {
-                const current = input.session?.data.question ?? input.store.question
-                for (const sessionID of Object.keys(current)) {
-                  if (grouped[sessionID]) continue
-                  if (input.session?.get(sessionID)?.directory !== input.directory) continue
-                  if (input.session) input.session.set("question", sessionID, [])
-                  if (!input.session) input.setStore("question", sessionID, [])
-                }
-                for (const [sessionID, questions] of Object.entries(grouped)) {
-                  const value = reconcile(
-                    questions.filter((q) => !!q?.id).sort((a, b) => cmp(a.id, b.id)),
-                    { key: "id" },
-                  )
-                  if (input.session) input.session.set("question", sessionID, value)
-                  if (!input.session) input.setStore("question", sessionID, value)
-                }
-              }),
-            )
-          }),
-        ),
+        retry(async () => {
+          const current = input.session?.data.question ?? input.store.question
+          const before = new Set(Object.values(current).flatMap((items) => items.map((item) => item.id)))
+          const questions =
+            (await input.protocol) === "v1"
+              ? ((await input.sdk.question.list()).data ?? [])
+              : (await input.api.question.request.list({ location: { directory: input.directory } })).data
+          const grouped = groupBySession(questions as QuestionRequest[])
+          const ids = Object.keys(grouped)
+          if (input.session) await Promise.all(ids.map((sessionID) => input.session!.resolve(sessionID)))
+          if (!input.session)
+            await warmSessions({ ids, store: input.store, setStore: input.setStore, api: input.api.session })
+          if (providerRev.get(revKey) !== rev) return
+          batch(() => {
+            // Events and acknowledged replies can arrive while the list or its sessions load.
+            // Keep new requests and never restore a question resolved after this refresh began.
+            for (const sessionID of new Set([...ids, ...Object.keys(current)])) {
+              if (!grouped[sessionID] && input.session?.get(sessionID)?.directory !== input.directory) continue
+              const pending = current[sessionID] ?? []
+              if (!pending.length && !grouped[sessionID]) continue
+              const merged = new Map((grouped[sessionID] ?? []).map((item) => [item.id, item]))
+              for (const id of merged.keys()) {
+                if (before.has(id) && !pending.some((item) => item.id === id)) merged.delete(id)
+              }
+              for (const item of pending) if (!before.has(item.id)) merged.set(item.id, item)
+              const value = reconcile(
+                [...merged.values()].sort((a, b) => cmp(a.id, b.id)),
+                { key: "id" },
+              )
+              if (input.session) input.session.set("question", sessionID, value)
+              if (!input.session) input.setStore("question", sessionID, value)
+            }
+          })
+        }),
       () => Promise.resolve(input.loadSessions(input.directory)),
       input.mcp &&
         (() =>

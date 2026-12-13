@@ -2,7 +2,9 @@ import { createStore, reconcile } from "solid-js/store"
 import { batch, createEffect, createMemo, createSignal, onCleanup } from "solid-js"
 import { createSimpleContext } from "@trapgaint-ai/ui/context"
 import { persisted } from "@/utils/persist"
-import { usePlatform } from "@/context/platform"
+import { type Platform, usePlatform } from "@/context/platform"
+import type { ModelKey } from "@/context/models"
+import type { ServerConnection } from "@/context/server"
 
 export interface NotificationSettings {
   agent: boolean
@@ -24,6 +26,9 @@ export interface Settings {
     autoSave: boolean
     releaseNotes: boolean
     followup: "queue" | "steer"
+    submitWithModEnter: boolean
+    showAgentPicker: boolean
+    defaultModels: Record<string, ModelKey | undefined>
     showFileTree: boolean
     showNavigation: boolean
     showSearch: boolean
@@ -94,6 +99,14 @@ export function shouldDisplayTabsToast(
 
 export function hasExistingWebState(settings: Promise<string> | string | null, previousVersion: string | undefined) {
   return settings !== null || previousVersion !== undefined
+}
+
+type Launch = { version?: string; onboarding?: "pending" | "done" }
+
+export function initialOnboarding(platform: Platform["platform"], launch: Launch, hasSettings: boolean) {
+  if (platform !== "desktop") return
+  if (launch.onboarding) return launch.onboarding
+  return launch.version || hasSettings ? "done" : "pending"
 }
 
 export function initialAgentVisibility(initialized: boolean | undefined, existing: boolean, previousVersion?: string) {
@@ -187,6 +200,9 @@ const defaultSettings: Settings = {
     autoSave: true,
     releaseNotes: true,
     followup: "steer",
+    submitWithModEnter: false,
+    showAgentPicker: true,
+    defaultModels: {},
     showFileTree: false,
     showNavigation: false,
     showSearch: false,
@@ -235,15 +251,25 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
   init: () => {
     const platform = usePlatform()
     const [store, setStore, settingsInit, ready] = persisted("settings.v3", createStore<Settings>(defaultSettings))
-    const [launch, setLaunch, , launchReady] = persisted(
-      "app-version.v1",
-      createStore<{ version?: string }>({ version: undefined }),
-    )
+    const [launch, setLaunch, , launchReady] = persisted("app-version.v1", createStore<Launch>({}))
     const [launchState, setLaunchState] = createStore({
       classified: false,
       migrationApplied: false,
       previous: undefined as string | undefined,
+      hasSettings: settingsInit instanceof Promise ? undefined : settingsInit !== null,
+      failed: false,
     })
+    // Android initializes layout defaults on mount. Only the original read indicates an existing profile.
+    if (settingsInit instanceof Promise) {
+      void settingsInit.then(
+        (value) => setLaunchState("hasSettings", value !== null),
+        () => setLaunchState("failed", true),
+      )
+    }
+    void launchReady.promise?.catch(() => setLaunchState("failed", true))
+    const onboardingPending = createMemo(
+      () => platform.platform === "desktop" && launchState.classified && launch.onboarding === "pending",
+    )
     const showFileTree = withFallback(() => store.general?.showFileTree, defaultSettings.general.showFileTree)
     const showSearch = withFallback(() => store.general?.showSearch, defaultSettings.general.showSearch)
     const showStatus = withFallback(() => store.general?.showStatus, defaultSettings.general.showStatus)
@@ -252,7 +278,9 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
       defaultSettings.general.showCustomAgents,
     )
     const sunset = oldInterfaceSunset
-    const [oldInterfaceRetired, setOldInterfaceRetired] = createSignal(sunset ? Date.now() >= sunset.getTime() : false)
+    const [oldInterfaceRetired, setOldInterfaceRetired] = createSignal(
+      platform.os === "android" || (sunset ? Date.now() >= sunset.getTime() : false),
+    )
     const layoutTransitionClassified = createMemo(() => typeof store.general?.layoutTransitionEligible === "boolean")
     const layoutTransitionEligible = withFallback(() => store.general?.layoutTransitionEligible, false)
     const newInterfaceNoticeDismissed = withFallback(() => store.general?.newInterfaceNoticeDismissed, false)
@@ -306,13 +334,15 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
     }
 
     createEffect(() => {
-      if (!launchReady() || launchState.classified) return
+      if (!launchReady() || launchState.classified || launchState.hasSettings === undefined) return
+      const onboarding = initialOnboarding(platform.platform, launch, launchState.hasSettings)
       setLaunchState({
         classified: true,
         previous: launch.version,
       })
-      if (!platform.version || launch.version === platform.version) return
-      setLaunch("version", platform.version)
+      const version = platform.version ?? launch.version
+      if (version === launch.version && onboarding === launch.onboarding) return
+      setLaunch({ version, onboarding })
     })
 
     createEffect(() => {
@@ -354,13 +384,15 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
       root.style.setProperty("--font-family-sans", sansFontFamily(store.appearance?.sans))
     })
 
-    createEffect(() => {
-      if (store.general?.followup !== "queue") return
-      setStore("general", "followup", "steer")
-    })
-
     return {
       ready,
+      onboarding: {
+        ready: () => platform.platform === "web" || launchState.classified || launchState.failed,
+        pending: onboardingPending,
+        finish() {
+          if (onboardingPending()) setLaunch("onboarding", "done")
+        },
+      },
       get current() {
         return store
       },
@@ -373,12 +405,26 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         setReleaseNotes(value: boolean) {
           setStore("general", "releaseNotes", value)
         },
-        followup: withFallback(
-          () => (store.general?.followup === "queue" ? "steer" : store.general?.followup),
-          defaultSettings.general.followup,
-        ),
+        followup: withFallback(() => store.general?.followup, defaultSettings.general.followup),
         setFollowup(value: "queue" | "steer") {
-          setStore("general", "followup", value === "queue" ? "steer" : value)
+          setStore("general", "followup", value)
+        },
+        submitWithModEnter: withFallback(
+          () => store.general?.submitWithModEnter,
+          defaultSettings.general.submitWithModEnter,
+        ),
+        setSubmitWithModEnter(value: boolean) {
+          setStore("general", "submitWithModEnter", value)
+        },
+        showAgentPicker: withFallback(() => store.general?.showAgentPicker, defaultSettings.general.showAgentPicker),
+        setShowAgentPicker(value: boolean) {
+          setStore("general", "showAgentPicker", value)
+        },
+        defaultModel(server: ServerConnection.Key) {
+          return store.general?.defaultModels?.[server]
+        },
+        setDefaultModel(server: ServerConnection.Key, model: ModelKey | undefined) {
+          setStore("general", "defaultModels", (previous) => ({ ...previous, [server]: model }))
         },
         showFileTree,
         setShowFileTree(value: boolean) {

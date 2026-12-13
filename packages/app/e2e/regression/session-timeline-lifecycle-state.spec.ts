@@ -51,23 +51,27 @@ test("shows and expands a running shell command without shimmering it", async ({
 
 test("transitions thinking and hidden reasoning through busy to idle", async ({ page }) => {
   const reasoningID = "prt_reasoning_hidden"
-  const assistant = assistantMessage([reasoningPart(reasoningID, "## Inspecting stability")], { completed: false })
+  const assistant = assistantMessage(
+    [reasoningPart(reasoningID, "## Inspecting stability\n\nChecking the chat layout.")],
+    { completed: false },
+  )
   const timeline = await setupTimeline(page, {
     messages: [userMessage(), assistant],
     settings: { showReasoningSummaries: false },
     cpuRate: 4,
   })
-  await timeline.send(status("busy"), 150)
-
-  await expect(page.locator('[data-timeline-row="Thinking"]')).toBeVisible()
-  await expect(page.getByText("Inspecting stability", { exact: true })).toBeVisible()
+  const progress = page.locator('[data-timeline-row="Thinking"]')
+  await expect(progress.getByLabel("Thinking", { exact: true })).toBeVisible()
+  await expect(page.getByText("Inspecting stability", { exact: true })).toHaveCount(0)
+  await expect(page.getByText("Checking the chat layout.", { exact: true })).toHaveCount(0)
   await expect(page.locator(`[data-timeline-part-id="${reasoningID}"]`)).toHaveCount(0)
-  await timeline.send(partUpdated(shell("prt_reasoning_shell", "running")), 160)
-  await expect(page.locator('[data-timeline-row="Thinking"]')).toBeVisible()
-  await timeline.send(partUpdated(shell("prt_reasoning_shell", "completed", "done")), 180)
-  await timeline.send(messageUpdated(completedAssistantInfo(assistant.info)), 100)
-  await timeline.send(status("idle"), 300)
-  await expect(page.locator('[data-timeline-row="Thinking"]')).toHaveCount(0)
+  await timeline.send(partUpdated(shell("prt_reasoning_shell", "running")))
+  await expect(progress.getByLabel("Running commands", { exact: true })).toBeVisible()
+  await timeline.send(partUpdated(shell("prt_reasoning_shell", "completed", "done")))
+  await expect(progress.getByLabel("Thinking", { exact: true })).toBeVisible()
+  await timeline.send(messageUpdated(completedAssistantInfo(assistant.info)))
+  await timeline.send(status("idle"))
+  await expect(progress).toHaveCount(0)
   await expect(page.locator(`[data-timeline-part-id="${reasoningID}"]`)).toHaveCount(0)
 })
 

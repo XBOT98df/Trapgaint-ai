@@ -1,7 +1,9 @@
 import { DESKTOP_NATIVE_ENGLISH } from "./desktop-native"
+import { workbenchEnglish } from "./workbench"
 
 export const dict = {
   ...DESKTOP_NATIVE_ENGLISH,
+  ...workbenchEnglish,
   "command.category.suggested": "Suggested",
   "command.category.view": "View",
   "command.category.project": "Project",
@@ -590,8 +592,6 @@ export const dict = {
   "toast.session.listFailed.title": "Failed to load sessions for {{project}}",
   "toast.project.reloadFailed.title": "Failed to reload {{project}}",
 
-  "toast.update.title": "Update available",
-  "toast.update.description": "A new version of TrapGaint ({{version}}) is now available to install.",
   "toast.update.action.installRestart": "Install and restart",
   "toast.update.action.notYet": "Not yet",
 

@@ -26,7 +26,8 @@ export const useComposerCommands = (input: { model?: ModelSelection } = {}) => {
 
   const chooseModel = async () => {
     const owner = sessionOwnership.capture()
-    const editor = document.querySelector<HTMLElement>('[data-component="prompt-input"]')
+    const pane = document.querySelector('[data-slot="workbench-chat"][data-active="true"]') ?? document
+    const editor = pane.querySelector<HTMLElement>('[data-component="prompt-input"]')
     const selection = window.getSelection()
     const cursor =
       editor && selection?.rangeCount && editor.contains(selection.anchorNode) ? getCursorPosition(editor) : null
@@ -34,8 +35,7 @@ export const useComposerCommands = (input: { model?: ModelSelection } = {}) => {
       // Kobalte restores focus during its teardown effect; defer past it so the
       // composer keeps focus and the caret returns to where the user left it.
       requestAnimationFrame(() => {
-        const editor = document.querySelector<HTMLElement>('[data-component="prompt-input"]')
-        if (!editor) return
+        if (!editor?.isConnected) return
         editor.focus()
         if (cursor !== null) setCursorPosition(editor, cursor)
       })

@@ -1,107 +1,35 @@
-/* The terminal window's own bits. The card itself — frame, head, body — is the
-   shared `session-window` chrome; only the tab strip and the terminal surface are
-   specific to this window. */
-
-/* One terminal needs no tab strip — its name is already the window's title.
-
-   With two or more it becomes a Chrome tab strip: the frame (head + strip) steps up
-   to a lighter grey, and the active tab is a piece of the terminal surface pushed
-   into it, top corners rounded and bottom corners flared out by the little skirts
-   below. Inactive tabs stay flat on the frame, so the active one reads as physically
-   continuous with the body — which is the whole trick Chrome plays. */
-[data-window="terminal"]:has([data-slot="terminal-window-tabs"]) [data-slot="session-window-head"] {
-  background: var(--v2-background-bg-layer-01);
-  border-bottom: none;
-}
-
 [data-slot="terminal-window-tabs"] {
-  position: relative;
   display: flex;
-  align-items: flex-end;
-  gap: 0;
   flex-shrink: 0;
-  height: 34px;
-  padding-inline: 8px;
-  background: var(--v2-background-bg-layer-01);
   overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-}
-
-[data-slot="terminal-window-tabs"]::-webkit-scrollbar {
-  display: none;
+  border-bottom: 1px solid var(--v2-border-border-base);
+  scrollbar-width: thin;
 }
 
 [data-slot="terminal-window-tab"] {
-  position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
-  height: 28px;
-  min-width: 0;
-  max-width: 180px;
   flex-shrink: 0;
-  padding-inline: 12px 6px;
-  border: none;
-  background: none;
-  border-start-start-radius: 8px;
-  border-start-end-radius: 8px;
+  gap: 8px;
+  min-height: 34px;
+  max-width: 200px;
+  padding-inline: 12px 8px;
   font-size: 12px;
   line-height: 16px;
   color: var(--v2-text-text-muted);
   cursor: pointer;
-}
 
-/* Chrome parts neighbouring inactive tabs with a hairline, and drops it next to the
-   active tab or a hovered one, where the fill already separates them. The active tab
-   keeps its own `::before` for the skirt below, so it is excluded here outright. */
-[data-slot="terminal-window-tab"] + [data-slot="terminal-window-tab"]:not([data-active="true"])::before {
-  content: "";
-  position: absolute;
-  inset-inline-start: 0;
-  inset-block: 7px;
-  width: 1px;
-  background: var(--v2-border-border-muted);
-}
-
-[data-slot="terminal-window-tab"]:hover:not([data-active="true"])::before,
-[data-slot="terminal-window-tab"]:hover + [data-slot="terminal-window-tab"]:not([data-active="true"])::before,
-[data-slot="terminal-window-tab"][data-active="true"]
-  + [data-slot="terminal-window-tab"]:not([data-active="true"])::before {
-  background: none;
-}
-
-[data-slot="terminal-window-tab"]:hover:not([data-active="true"]) {
-  background: var(--v2-overlay-simple-overlay-hover);
-  color: var(--v2-text-text-base);
-}
-
-[data-slot="terminal-window-tab"][data-active="true"] {
-  background: var(--v2-background-bg-base);
-  color: var(--v2-text-text-base);
-}
-
-/* The skirts: a square of body colour at each bottom corner with a quarter circle
-   carved out of it, which is what turns the rounded top into Chrome's flare. */
-[data-slot="terminal-window-tab"][data-active="true"]::before,
-[data-slot="terminal-window-tab"][data-active="true"]::after {
-  content: "";
-  position: absolute;
-  inset-block-end: 0;
-  width: 8px;
-  height: 8px;
-  background: none;
-  pointer-events: none;
-}
-
-[data-slot="terminal-window-tab"][data-active="true"]::before {
-  inset-inline-start: -8px;
-  background: radial-gradient(circle at 0 0, transparent 8px, var(--v2-background-bg-base) 8px);
-}
-
-[data-slot="terminal-window-tab"][data-active="true"]::after {
-  inset-inline-end: -8px;
-  background: radial-gradient(circle at 100% 0, transparent 8px, var(--v2-background-bg-base) 8px);
+  &:hover {
+    background: var(--v2-overlay-simple-overlay-hover);
+  }
+  &[data-active="true"] {
+    color: var(--v2-text-text-base);
+    box-shadow: inset 0 -2px currentColor;
+  }
+  &:focus-visible {
+    outline: 1px solid var(--v2-border-border-focus);
+    outline-offset: -2px;
+  }
 }
 
 [data-slot="terminal-window-tab-label"] {
@@ -128,6 +56,13 @@
 [data-slot="terminal-window-tab-close"]:hover {
   opacity: 1;
   background: var(--v2-overlay-simple-overlay-hover);
+}
+
+@media (pointer: coarse), (max-width: 767px) {
+  [data-slot="terminal-window-tab-close"] {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 [data-slot="terminal-window-surface"] {

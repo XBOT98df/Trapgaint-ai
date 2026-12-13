@@ -11,7 +11,7 @@ export const HIDDEN_TOOLS = new Set(["todowrite"])
 
 /** Addressed to the reader instead of reporting to them. Folding a question into
  *  a summary row is how it goes unanswered. */
-const UNGROUPED_TOOLS = new Set(["question"])
+const UNGROUPED_TOOLS = new Set(["question", "create_pdf", "set_alarm"])
 
 /** Kept on its own row for what opening it shows — a subagent's whole transcript.
  *  A call that failed has none of that to show, only its error, so it rejoins the
@@ -20,6 +20,30 @@ const UNGROUPED_UNLESS_FAILED = new Set(["task"])
 
 export function toolFailed(part: ToolPart) {
   return part.state.status === "error"
+}
+
+// A failed call stays visible while the rest of the group keeps working.
+export function toolGroupActivity(parts: readonly ToolPart[], busy = false) {
+  const running = parts.some((part) => part.state.status === "running")
+  const queued = !running && parts.some((part) => part.state.status === "pending")
+  const pending = busy || running || queued
+  return {
+    pending,
+    status: parts.some(toolFailed) ? "error" : queued ? "pending" : pending ? "running" : "completed",
+  }
+}
+
+// A background clarification returns from its tool call before the user replies.
+export function questionState(part: ToolPart) {
+  if (part.tool !== "question") return
+  const state = part.state
+  if (state.status === "running" || state.status === "pending") return "pending"
+  if (state.status === "error") {
+    if (typeof state.error === "string" && state.error.includes("dismissed this question")) return "dismissed"
+    return
+  }
+  if (state.metadata?.pending === true) return "pending"
+  if (state.metadata?.dismissed === true) return "dismissed"
 }
 
 /** Whether a part belongs to the run around it rather than to a row of its own. */

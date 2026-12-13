@@ -5,7 +5,7 @@
   height: 100%;
 }
 
-[data-component="dialog-v2"][data-variant="settings"] {
+body:not([data-workbench-theme]) [data-component="dialog-v2"][data-variant="settings"] {
   --v2-background-bg-layer-01: #0a0a0a;
 }
 

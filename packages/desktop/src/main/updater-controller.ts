@@ -6,7 +6,11 @@ export type UpdaterReadyRecord = { version: string }
 export type UpdaterDownloadProgress = { percent?: number }
 
 export type UpdaterBackend = {
-  checkForUpdates(): Promise<{ isUpdateAvailable?: boolean; updateInfo?: { version?: string } } | null | undefined>
+  checkForUpdates(): Promise<{
+    isUpdateAvailable: boolean
+    updateInfo: { version: string }
+    openDownload?: () => Promise<void>
+  }>
   downloadUpdate(): Promise<unknown>
   onDownloadProgress?: (listener: (progress: UpdaterDownloadProgress) => void) => () => void
   quitAndInstall(): void
@@ -29,10 +33,12 @@ export function createUpdaterController(input: {
   backend: UpdaterBackend
   persistence: UpdaterPersistence
   stop: () => Promise<void>
+  errorMessage?: () => string
   log?: (message: string, data?: object) => void
 }) {
   let state: UpdaterState = input.enabled ? { status: "idle" } : { status: "disabled" }
   let pending: Promise<UpdaterState> | undefined
+  let openDownload: (() => Promise<void>) | undefined
   const listeners = new Set<(state: UpdaterState) => void>()
 
   const transition = (next: UpdaterState) => {
@@ -43,17 +49,23 @@ export function createUpdaterController(input: {
   }
 
   const check = () => {
-    if (!input.enabled) return Promise.resolve(state)
-    if (state.status === "ready") return Promise.resolve(state)
+    if (!input.enabled || state.status === "ready" || state.status === "installing") return Promise.resolve(state)
     if (pending) return pending
 
     pending = (async () => {
-      transition({ status: "checking" })
+      // Keep an offered download visible during background rechecks.
+      if (state.status !== "available") transition({ status: "checking" })
       const result = await input.backend.checkForUpdates()
-      const version = result?.updateInfo?.version
-      if (!result?.isUpdateAvailable || !version || version === input.currentVersion) {
+      const version = result.updateInfo.version
+      if (!result.isUpdateAvailable || version === input.currentVersion) {
         await input.persistence.clear()
         return transition({ status: "up-to-date" })
+      }
+
+      if (result.openDownload) {
+        await input.persistence.clear()
+        openDownload = result.openDownload
+        return transition({ status: "available", version })
       }
 
       transition({ status: "downloading", version })
@@ -67,9 +79,11 @@ export function createUpdaterController(input: {
       await input.persistence.set({ version })
       return transition({ status: "ready", version })
     })()
-      .catch((error) =>
-        transition({ status: "error", message: error instanceof Error ? error.message : String(error) }),
-      )
+      .catch((error) => {
+        const message = error instanceof Error ? error.message : String(error)
+        input.log?.("update check failed", { message })
+        return transition({ status: "error", message: input.errorMessage?.() ?? message })
+      })
       .finally(() => {
         pending = undefined
       })
@@ -84,12 +98,14 @@ export function createUpdaterController(input: {
       return () => listeners.delete(listener)
     },
     async start() {
+      if (!input.enabled) return state
       const ready = await input.persistence.get()
       if (ready?.version === input.currentVersion) await input.persistence.clear()
       return check()
     },
     check,
     async install() {
+      if (state.status === "available" && openDownload) return openDownload()
       if (state.status !== "ready") throw new Error("Update is not ready to install")
       const version = state.version
       transition({ status: "installing", version })

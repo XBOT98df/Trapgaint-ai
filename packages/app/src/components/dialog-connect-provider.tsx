@@ -56,6 +56,7 @@ export function useProviderConnectController(options: { onBack?: () => void } = 
 export const DialogConnectProvider: Component<{
   directory?: Accessor<string | undefined>
   controller?: ReturnType<typeof useProviderConnectController>
+  onComplete?: () => void
 }> = (props) => {
   const fallback = useProviderConnectController()
   const controller = props.controller ?? fallback
@@ -75,10 +76,10 @@ export const DialogConnectProvider: Component<{
     return (
       <Switch>
         <Match when={controller.selected() === CUSTOM_ID}>
-          <CustomProviderForm autofocus={!newLayout()} format="openai" />
+          <CustomProviderForm autofocus={!newLayout()} format="openai" onSuccess={props.onComplete} />
         </Match>
         <Match when={controller.selected() === CUSTOM_ANTHROPIC_ID}>
-          <CustomProviderForm autofocus={!newLayout()} format="anthropic" />
+          <CustomProviderForm autofocus={!newLayout()} format="anthropic" onSuccess={props.onComplete} />
         </Match>
         <Match when={controller.selected() && controller.selected() !== CUSTOM_ID && controller.selected() !== CUSTOM_ANTHROPIC_ID ? controller.selected() : undefined}>
           {(provider) => (
@@ -86,6 +87,7 @@ export const DialogConnectProvider: Component<{
               provider={provider()}
               directory={props.directory}
               onBack={reset}
+              onComplete={props.onComplete}
               setBack={(handler) => (back.current = handler)}
             />
           )}

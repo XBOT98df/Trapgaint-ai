@@ -319,6 +319,10 @@ export const DESKTOP_NATIVE_ENGLISH = {
 
   "desktop.picker.error.notSelected": "File was not selected by the picker",
   "desktop.picker.error.sizeLimit": "Selected attachments exceed the {{limit}} MB limit",
+
+  "toast.update.title": "Update available",
+  "toast.update.description": "A new version of TrapGaint ({{version}}) is now available to install.",
+  "settings.updates.action.download": "Download",
 } as const
 
 export type DesktopNativeKey = keyof typeof DESKTOP_NATIVE_ENGLISH

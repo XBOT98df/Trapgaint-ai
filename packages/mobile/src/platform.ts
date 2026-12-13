@@ -1,14 +1,31 @@
 import { App } from "@capacitor/app"
+import { Capacitor, registerPlugin } from "@capacitor/core"
 import { Browser } from "@capacitor/browser"
 import { LocalNotifications } from "@capacitor/local-notifications"
 import { Preferences } from "@capacitor/preferences"
 import { createBrowserDraftStore, ServerConnection, type Platform } from "@trapgaint-ai/app"
 import pkg from "../package.json"
-import { registerBackDismiss } from "./back-button"
-import { stopEmbeddedServer } from "./embedded-server"
+import { createAppUpdater, type AppUpdatesPlugin } from "./app-updates"
+import { dismissOnBack, registerBackDismiss } from "./back-button"
+import { EmbeddedServerHost, stopEmbeddedServer } from "./embedded-server"
+import { createReadAloud } from "./read-aloud"
+import { saveExportFile } from "./export-document"
 import { keysInStore, scopedKey, storagePrefix } from "./storage-keys"
 
 type Store = ReturnType<NonNullable<Platform["storage"]>>
+
+const speech = registerPlugin<{
+  available(): Promise<{ available: boolean }>
+  listen(): Promise<{ text?: string }>
+}>("SystemDictation")
+
+const actions =
+  Capacitor.getPlatform() === "android" && Capacitor.isPluginAvailable("DeviceActions")
+    ? registerPlugin<{
+        savePdf(input: { title: string; content: string }): Promise<{ saved: boolean }>
+        openAlarm(input: { hour: number; minute: number; label?: string }): Promise<void>
+      }>("DeviceActions")
+    : undefined
 
 /** Android reports the native-shell tier, not the web one: it owns its own embedded server and
  *  hands the UI real storage and notifications, which is what "desktop" means to the app. The
@@ -79,11 +96,16 @@ async function notificationsAllowed() {
   return asked?.display === "granted"
 }
 
-export function createPlatform(): Platform {
+export function createPlatform(setSystemBarsDimmed: (dimmed: boolean) => void): Platform {
   return {
     platform: "desktop",
     os: "android",
+    setSystemBarsDimmed,
     version: pkg.version,
+    updater:
+      import.meta.env.PROD && Capacitor.getPlatform() === "android" && Capacitor.isPluginAvailable("AppUpdates")
+        ? createAppUpdater(registerPlugin<AppUpdatesPlugin>("AppUpdates"), pkg.version)
+        : undefined,
 
     // Never reached: directoryPickerKind() routes android to the server-side directory browser,
     // because a WebView has no native directory dialog to open. The member exists because the
@@ -99,11 +121,24 @@ export function createPlatform(): Platform {
     },
 
     storage,
+    saveExportFile,
+    savePdf: actions && (async (input) => (await actions.savePdf(input)).saved),
+    openAlarm: actions && ((input) => actions.openAlarm(input)),
+    dictation: {
+      available: async () => (await speech.available()).available,
+      listen: async () => (await speech.listen()).text ?? null,
+    },
+    readAloud: createReadAloud(),
     draftStore: createBrowserDraftStore(),
+    personalInstructions: {
+      read: async () => (await EmbeddedServerHost.readPersonalInstructions()).raw,
+      write: async (previous, next) => (await EmbeddedServerHost.writePersonalInstructions({ previous, next })).saved,
+    },
 
     // The one capability the app asks for that only exists here: an open drawer or overlay takes the
     // back press before it reaches the router (src/index.tsx).
     onSystemBack: registerBackDismiss,
+    dispatchSystemBack: dismissOnBack,
 
     restart: async () => {
       // Stopping the runtime first means the reloaded UI starts a server that owns its port and

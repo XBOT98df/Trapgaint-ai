@@ -302,6 +302,7 @@ exports[`tool parameters JSON Schema (wire shape) question 1`] = `
           },
           "question": {
             "description": "Complete question",
+            "pattern": "\\S",
             "type": "string",
           },
         },
@@ -312,6 +313,7 @@ exports[`tool parameters JSON Schema (wire shape) question 1`] = `
         ],
         "type": "object",
       },
+      "minItems": 1,
       "type": "array",
     },
   },

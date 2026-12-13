@@ -22,3 +22,9 @@ export const pathKey = (path: string) => {
   if (isDrive(trimmed)) return `${trimmed}/` as PathKey
   return trimmed as PathKey
 }
+
+/** Android exposes the primary user's private app directory at both paths. */
+export const androidProjectKey = (path: string) =>
+  pathKey(
+    path.replace(/^\/data\/user\/0\/(ai\.trapgaint\.mobile(?:\.(?:dev|beta))?)(?=\/files(?:\/|$))/, "/data/data/$1"),
+  )

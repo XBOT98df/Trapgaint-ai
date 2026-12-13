@@ -2,9 +2,50 @@
 
 set -euo pipefail
 
-if [ "$#" -ne 0 ]; then
-  printf 'Usage: script/release (bump packages/desktop/package.json before releasing)\n' >&2
+check=false
+if [ "${1:-}" = --check ]; then
+  check=true
+  shift
+fi
+if [ "$#" -gt 1 ]; then
+  printf 'Usage: script/release [--check] [signed-android-arm64.apk]\n' >&2
   exit 2
 fi
 
-gh workflow run release.yml --repo XBOT98df/Trapgaint-ai
+repo=XBOT98df/Trapgaint-ai
+version="$(python3 script/verify-release.py version)"
+apk="${1:-outputs/TrapGaint-$version-android-arm64.apk}"
+if [ -n "${ANDROID_HOME:-}" ]; then
+  export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+fi
+python3 script/verify-release.py apk "$apk"
+python3 script/verify-release.py repository --next
+if [ "$check" = true ]; then
+  printf 'Verified the signed Android APK and GitHub release target for v%s. No uploads made.\n' "$version"
+  exit 0
+fi
+
+# Keep staging private and tied to the same commit Actions builds for desktop.
+commit="$(git rev-parse HEAD)"
+if [ -n "$(git status --porcelain -- .github/workflows/release.yml script packages package.json bun.lock)" ]; then
+  printf 'Commit or set aside local build and release changes before staging the APK.\n' >&2
+  exit 1
+fi
+if [ "$(gh api "repos/$repo/commits/dev" --jq .sha)" != "$commit" ]; then
+  printf 'Push the release commit to the private dev branch before staging the APK.\n' >&2
+  exit 1
+fi
+tag="android-v$version-$commit"
+stage="$(mktemp -d)"
+trap 'rm -f "$stage/trapgaint-android-arm64.apk"; rmdir "$stage"' EXIT
+cp "$apk" "$stage/trapgaint-android-arm64.apk"
+if ! gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
+  gh release create "$tag" "$stage/trapgaint-android-arm64.apk" --repo "$repo" --target "$commit" \
+    --prerelease --latest=false --title "Android staging $version" --notes "Signed Android installer for release validation."
+fi
+remote="$(gh release view "$tag" --repo "$repo" --json assets --jq '.assets[] | select(.name == "trapgaint-android-arm64.apk") | .digest')"
+if [ "$remote" != "sha256:$(shasum -a 256 < "$stage/trapgaint-android-arm64.apk" | cut -d ' ' -f 1)" ]; then
+  printf 'Private staging digest differs from the local APK. Check release %s before retrying.\n' "$tag" >&2
+  exit 1
+fi
+gh workflow run release.yml --repo "$repo" --ref dev

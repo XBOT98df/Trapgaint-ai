@@ -78,6 +78,7 @@ export function createTimelineProjection(input: {
     messageByID,
     messageRowIndex,
     messageLastRowIndex,
+    parts: (messageID: string) => projection().parts(messageID),
     rowByKey,
     rowIndexByKey,
     rows,

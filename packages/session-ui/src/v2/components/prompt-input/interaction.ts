@@ -207,10 +207,15 @@ export function createPromptInputV2Controller(input: {
     })
     if (handled) event.preventDefault()
     if (handled && event.key !== "Enter" && event.key !== "Tab" && state.popover.type !== "closed") {
-      const activeID = state.popover.activeID ?? ""
-      requestAnimationFrame(() =>
-        document.querySelector(`[data-suggestion-id="${CSS.escape(activeID)}"]`)?.scrollIntoView({ block: "nearest" }),
-      )
+      const listID = editor?.getAttribute("aria-controls")
+      const activeID = state.popover.activeID
+      if (listID && activeID)
+        requestAnimationFrame(() =>
+          document
+            .getElementById(listID)
+            ?.querySelector(`[data-suggestion-id="${CSS.escape(activeID)}"]`)
+            ?.scrollIntoView({ block: "nearest" }),
+        )
     }
     if (handled) return true
     const stop =

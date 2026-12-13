@@ -106,6 +106,7 @@ function win() {
 }
 
 async function unix() {
+  if (process.platform === "android") return ["/system/bin/sh"]
   const text = await readFile("/etc/shells", "utf8").catch(() => "")
   if (text) return Array.from(new Set(text.split("\n").filter((line) => line.trim() && !line.startsWith("#"))))
   return ["/bin/bash", "/bin/zsh", "/bin/sh"]
@@ -130,6 +131,7 @@ export function gitbash() {
 }
 
 function fallback() {
+  if (process.platform === "android") return "/system/bin/sh"
   if (process.platform === "darwin") return "/bin/zsh"
   const bash = which("bash")
   if (bash) return bash

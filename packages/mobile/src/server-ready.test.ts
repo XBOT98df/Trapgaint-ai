@@ -38,6 +38,13 @@ describe("parseServerReady", () => {
     )
     expect(parseServerReady({ url: "http://[::1]:4096", username: "u", password: "p" })?.url).toBe("http://[::1]:4096")
   })
+
+  test("preserves the installed app's writable default workspace", () => {
+    const ready = { url: "http://127.0.0.1:4096", username: "local", password: "secret" }
+    const defaultDirectory = "/data/user/10/ai.trapgaint.mobile/files/Projects"
+    expect(parseServerReady({ ...ready, defaultDirectory })?.defaultDirectory).toBe(defaultDirectory)
+    expect(parseServerReady({ ...ready, defaultDirectory: "relative" })?.defaultDirectory).toBeUndefined()
+  })
 })
 
 describe("describeStartFailure", () => {

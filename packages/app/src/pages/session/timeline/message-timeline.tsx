@@ -45,10 +45,9 @@ import { SessionRetry } from "@trapgaint-ai/session-ui/session-retry"
 import { isScrollKeyTarget, scrollKey, scrollKeyOwner, ScrollView } from "@trapgaint-ai/ui/scroll-view"
 import { StickyAccordionHeader } from "@trapgaint-ai/ui/sticky-accordion-header"
 import { TextField } from "@trapgaint-ai/ui/text-field"
-import { TextReveal } from "@trapgaint-ai/ui/text-reveal"
 import { TextShimmer } from "@trapgaint-ai/ui/text-shimmer"
 import { SolidThinkingOrb } from "@trapgaint-ai/session-ui/thinking-orb"
-import { createIdlePhrase } from "@trapgaint-ai/session-ui/turn-activity"
+import { turnActivityLabel } from "@trapgaint-ai/session-ui/turn-activity"
 import type {
   AssistantMessage,
   Message as MessageType,
@@ -68,7 +67,7 @@ import { useDialog } from "@trapgaint-ai/ui/context/dialog"
 import { useLanguage } from "@/context/language"
 import { useSessionKey } from "@/pages/session/session-layout"
 import { useServerSDK } from "@/context/server-sdk"
-import { usePlatform } from "@/context/platform"
+import { isAgentWorkbench, usePlatform } from "@/context/platform"
 import { useSettings } from "@/context/settings"
 import { useTabs } from "@/context/tabs"
 import { legacySessionHref, requireServerKey, sessionHref } from "@/utils/session-route"
@@ -76,6 +75,7 @@ import { useSDK } from "@/context/sdk"
 import { useSync } from "@/context/sync"
 import { notifySessionTabsRemoved } from "@/components/titlebar-session-events"
 import { sessionTitle } from "@/utils/session-title"
+import { WorkbenchReplyActions, WorkbenchThought } from "@/pages/workbench/chat-turn"
 import { createConnectedMeasure } from "./measure"
 import { createRowSizeEstimator, rowSizeBucket } from "./row-size-estimate"
 import { observeElementOffsetReconnectAware, observeElementRectReconnectAware } from "./observe-element-offset"
@@ -136,64 +136,12 @@ const markBoundaryGesture = (input: {
   }
 }
 
-/* The label the status line wears. Written out case by case so `t()` keeps its
-   literal-key typing instead of widening to a bare string. */
-function thinkingActivityLabel(activity: ThinkingActivity, language: ReturnType<typeof useLanguage>, idle: number) {
-  switch (activity) {
-    case "runningCommands":
-      return language.t("ui.sessionTurn.status.runningCommands")
-    case "gatheringContext":
-      return language.t("ui.sessionTurn.status.gatheringContext")
-    case "searchingCodebase":
-      return language.t("ui.sessionTurn.status.searchingCodebase")
-    case "searchingWeb":
-      return language.t("ui.sessionTurn.status.searchingWeb")
-    case "makingEdits":
-      return language.t("ui.sessionTurn.status.makingEdits")
-    case "delegating":
-      return language.t("ui.sessionTurn.status.delegating")
-    case "planning":
-      return language.t("ui.sessionTurn.status.planning")
-    case "thinking":
-      return idleLabel(idle, language)
-  }
-}
-
-/* With no call in flight the wording rotates, so a long stretch of reasoning
-   does not sit under one frozen phrase. */
-function idleLabel(index: number, language: ReturnType<typeof useLanguage>) {
-  switch (index) {
-    case 0:
-      return language.t("ui.sessionTurn.status.idle.planning")
-    case 1:
-      return language.t("ui.sessionTurn.status.idle.working")
-    case 2:
-      return language.t("ui.sessionTurn.status.idle.weighing")
-    case 3:
-      return language.t("ui.sessionTurn.status.idle.lining")
-    case 4:
-      return language.t("ui.sessionTurn.status.idle.mulling")
-    default:
-      return language.t("ui.sessionTurn.status.idle.deciding")
-  }
-}
-
-function TimelineThinkingRow(props: {
-  reasoningHeading?: string
-  showReasoningSummaries: boolean
-  activity: ThinkingActivity
-}) {
+function TimelineThinkingRow(props: { activity: ThinkingActivity }) {
   const language = useLanguage()
-  const idle = createIdlePhrase()
-  const label = createMemo(() => thinkingActivityLabel(props.activity, language, idle()))
-
   return (
-    <div data-slot="session-turn-thinking">
+    <div data-slot="session-turn-thinking" role="status">
       <SolidThinkingOrb state="composing" size={20} />
-      <TextShimmer text={label()} />
-      <Show when={!props.showReasoningSummaries}>
-        <TextReveal text={props.reasoningHeading} class="session-turn-thinking-heading" travel={25} duration={700} />
-      </Show>
+      <TextShimmer text={turnActivityLabel(props.activity, language)} />
     </div>
   )
 }
@@ -330,6 +278,7 @@ export function MessageTimeline(props: {
   const initialMeasurements = cached?.measurements
   const coldBottomMount = !initialMeasurements?.length && props.shouldAnchorBottom()
   const platform = usePlatform()
+  const workbench = isAgentWorkbench(platform)
 
   const [listRoot, setListRoot] = createSignal<HTMLDivElement>()
   const sessionID = createMemo(() => params.id)
@@ -387,7 +336,9 @@ export function MessageTimeline(props: {
     if (value) return value
     return language.t("command.session.new")
   })
-  const showHeader = createMemo(() => !settings.general.newLayoutDesigns() && !!(titleValue() || parentID()))
+  const showHeader = createMemo(
+    () => !workbench && !settings.general.newLayoutDesigns() && !!(titleValue() || parentID()),
+  )
   const projection = createTimelineProjection({
     messages: sessionMessages,
     userMessages: () => props.userMessages,
@@ -458,21 +409,36 @@ export function MessageTimeline(props: {
       prependTrackFrame = undefined
     })
   }
-  const readVisibleAnchor = (root: HTMLDivElement): VisibleAnchor | undefined => {
+  const readVisibleAnchor = (root: HTMLDivElement, position: "middle" | "start" = "middle"): VisibleAnchor | undefined => {
     const view = root.getBoundingClientRect()
+    // Reflow above the reading position can move the middle message even when the first row stays put.
+    const middle = (view.top + view.bottom) / 2
+    let nearest: VisibleAnchor | undefined
+    let distance = Infinity
     for (const element of root.querySelectorAll<HTMLElement>("[data-timeline-key]")) {
       const rect = element.getBoundingClientRect()
       if (rect.bottom <= view.top) continue
       if (rect.top >= view.bottom) break
       const key = element.dataset.timelineKey
-      if (!key) break
-      return { key, offset: rect.top - view.top }
+      if (!key || !rect.height) continue
+      const offset = rect.top - view.top
+      nearest ??= { key, offset }
+      if (position === "start") return nearest
+      if (!element.querySelector("[data-message-id]")) continue
+      const center = (rect.top + rect.bottom) / 2
+      const gap = Math.abs(center - middle)
+      if (gap < distance) {
+        nearest = { key, offset }
+        distance = gap
+      }
+      if (center >= middle) break
     }
+    return nearest
   }
   const updatePrependAnchor = () => {
     const root = listRoot()
     if (!root) return
-    prependAnchor = readVisibleAnchor(root)
+    prependAnchor = readVisibleAnchor(root, "start")
   }
   const restorePrependAnchor = (done: boolean) => {
     if (done) prependLoading = false
@@ -567,7 +533,8 @@ export function MessageTimeline(props: {
   }
   const restoreViewportAnchor = () => {
     const root = listRoot()
-    if (!root || !viewportAnchor || viewportAnchorFrame !== undefined) return
+    if (!root || !viewportAnchor) return
+    if (viewportAnchorFrame !== undefined) cancelAnimationFrame(viewportAnchorFrame)
     let frames = 0
     let stable = 0
     let stableWidth = viewportWidth
@@ -610,7 +577,8 @@ export function MessageTimeline(props: {
       }
       viewportAnchorFrame = requestAnimationFrame(apply)
     }
-    viewportAnchorFrame = requestAnimationFrame(apply)
+    // ResizeObserver runs before paint. Correct this frame even during a quick open/close.
+    apply()
   }
 
   const [toolOpen, setToolOpen] = createStore<Record<string, boolean | undefined>>(cached?.toolOpen ?? {})
@@ -751,7 +719,7 @@ export function MessageTimeline(props: {
     },
     overscan: 50,
     paddingEnd: 64,
-    paddingStart: 64,
+    paddingStart: platform.os === "android" ? 16 : 64,
     rangeExtractor: (range) => {
       const id = activeMessageID()
       const active = id ? (messageLastRowIndex().get(id) ?? -1) : -1
@@ -832,6 +800,11 @@ export function MessageTimeline(props: {
     // While a card the reader opened is growing, hold their place the way a scrolled-up
     // timeline does: compensate for growth above the range, leave the visible row alone.
     if (props.shouldAnchorBottom() && !hasToolResize()) return false
+    // During a split resize even the visible rows above the reading position can rewrap.
+    if (viewportCorrecting && viewportAnchor) {
+      const index = untrack(timelineRowIndexByKey).get(viewportAnchor.key)
+      if (index !== undefined) return item.index < index
+    }
     const first = virtualizer.range?.startIndex
     return first !== undefined && item.index < first
   }
@@ -1390,7 +1363,7 @@ export function MessageTimeline(props: {
       const message = messages[i]
       if (!message) continue
 
-      const parts = getMsgParts(message.id)
+      const parts = projection.parts(message.id)
       for (let j = parts.length - 1; j >= 0; j--) {
         const part = parts[j]
         if (!part || part.type !== "text" || !part.text?.trim()) continue
@@ -1404,12 +1377,12 @@ export function MessageTimeline(props: {
      switch (row-reconciliation.ts) so its measured height and open state survive the
      promotion, which means the branch below has to be reactive: a plain `if` read the
      group type once and left a promoted run drawing only its first call. */
-  function AssistantContextGroup(props: { row: Accessor<TimelineRowMap["AssistantPart"]>; onSizeChange?: () => void }) {
+  function AssistantToolGroup(props: { row: Accessor<TimelineRowMap["AssistantPart"]>; onSizeChange?: () => void }) {
     const row = () => props.row()
     const onSizeChange = () => props.onSizeChange?.()
     const parts = createMemo(() => {
       const group = row().group
-      if (group.type !== "context") return emptyTools
+      if (group.type === "part") return emptyTools
       return group.refs
         .map((ref) => getMsgPart(ref.messageID, ref.partID))
         .filter((part): part is ToolPart => part?.type === "tool")
@@ -1428,43 +1401,49 @@ export function MessageTimeline(props: {
       ),
     )
 
-    return (
-      <ContextToolGroup
-        parts={parts()}
-        open={open()}
-        defaultOpen={defaultOpen()}
-        onOpenChange={(value) => setToolOpenByUser(row(), contextOpenKey(), value)}
-        busy={workingTurn(row().userMessageID) && lastAssistantGroupKey().get(row().userMessageID) === row().group.key}
-        onSizeChange={onSizeChange}
-        renderPart={(part) => {
-          const message = createMemo(() => messageByID().get(part().messageID))
-          const memberDefaultOpen = createMemo(() =>
-            partDefaultOpen(
-              part(),
-              settings.general.shellToolPartsExpanded(),
-              settings.general.editToolPartsExpanded(),
-            ),
-          )
+    const renderPart = (part: Accessor<ToolPart>) => {
+      const message = createMemo(() => messageByID().get(part().messageID))
+      const memberDefaultOpen = createMemo(() =>
+        partDefaultOpen(part(), settings.general.shellToolPartsExpanded(), settings.general.editToolPartsExpanded()),
+      )
+      return (
+        <Show when={message()}>
+          {(message) => (
+            <MessagePart
+              part={part()}
+              message={message()}
+              useV2Actions={settings.general.newLayoutDesigns()}
+              defaultOpen={memberDefaultOpen()}
+              toolOpen={toolOpen[part().id] ?? memberDefaultOpen()}
+              onToolOpenChange={(value) => setToolOpenByUser(row(), part().id, value)}
+              deferToolContent
+              virtualizeDiff={false}
+              onContentRendered={onSizeChange}
+            />
+          )}
+        </Show>
+      )
+    }
 
-          return (
-            <Show when={message()}>
-              {(message) => (
-                <MessagePart
-                  part={part()}
-                  message={message()}
-                  useV2Actions={settings.general.newLayoutDesigns()}
-                  defaultOpen={memberDefaultOpen()}
-                  toolOpen={toolOpen[part().id] ?? memberDefaultOpen()}
-                  onToolOpenChange={(value) => setToolOpenByUser(row(), part().id, value)}
-                  deferToolContent
-                  virtualizeDiff={false}
-                  onContentRendered={onSizeChange}
-                />
-              )}
-            </Show>
-          )
-        }}
-      />
+    return (
+      <Show
+        when={row().group.type === "context"}
+        fallback={
+          <div data-component="tool-error-group">
+            <Index each={parts()}>{(part) => <div data-slot="tool-error-group-item">{renderPart(part)}</div>}</Index>
+          </div>
+        }
+      >
+        <ContextToolGroup
+          parts={parts()}
+          open={open()}
+          defaultOpen={defaultOpen()}
+          onOpenChange={(value) => setToolOpenByUser(row(), contextOpenKey(), value)}
+          busy={workingTurn(row().userMessageID) && lastAssistantGroupKey().get(row().userMessageID) === row().group.key}
+          onSizeChange={onSizeChange}
+          renderPart={renderPart}
+        />
+      </Show>
     )
   }
 
@@ -1486,25 +1465,42 @@ export function MessageTimeline(props: {
       if (!item) return
       return partDefaultOpen(item, settings.general.shellToolPartsExpanded(), settings.general.editToolPartsExpanded())
     })
+    const thought = createMemo(() => {
+      const item = part()
+      if (workbench && item?.type === "reasoning") return item
+    })
+    const response = createMemo(() => {
+      const item = message()
+      if (workbench && item?.role === "assistant") return item
+    })
 
     return (
       <Show when={message()}>
         {(message) => (
           <Show when={part()}>
             {(part) => (
-              <MessagePart
-                part={part()}
-                message={message()}
-                showAssistantCopyPartID={assistantCopyPartID(row().userMessageID)}
-                turnDurationMs={turnDurationMs(row().userMessageID)}
-                useV2Actions={settings.general.newLayoutDesigns()}
-                defaultOpen={defaultOpen()}
-                toolOpen={toolOpen[part().id] ?? defaultOpen()}
-                onToolOpenChange={(open) => setToolOpenByUser(row(), part().id, open)}
-                deferToolContent
-                virtualizeDiff={false}
-                onContentRendered={onSizeChange}
-              />
+              <Show
+                when={thought()}
+                fallback={
+                  <MessagePart
+                    part={part()}
+                    message={message()}
+                    getParts={projection.parts}
+                    showAssistantCopyPartID={assistantCopyPartID(row().userMessageID)}
+                    turnDurationMs={turnDurationMs(row().userMessageID)}
+                    useV2Actions={settings.general.newLayoutDesigns()}
+                    afterCopy={<Show when={response()}>{(item) => <WorkbenchReplyActions message={item()} />}</Show>}
+                    defaultOpen={defaultOpen()}
+                    toolOpen={toolOpen[part().id] ?? defaultOpen()}
+                    onToolOpenChange={(open) => setToolOpenByUser(row(), part().id, open)}
+                    deferToolContent
+                    virtualizeDiff={false}
+                    onContentRendered={onSizeChange}
+                  />
+                }
+              >
+                {(item) => <WorkbenchThought part={item()} finished={!row().liveReasoning} />}
+              </Show>
             )}
           </Show>
         )}
@@ -1514,10 +1510,10 @@ export function MessageTimeline(props: {
 
   const renderAssistantPartGroup = (row: Accessor<TimelineRowMap["AssistantPart"]>, onSizeChange?: () => void) => (
     <Show
-      when={row().group.type === "context"}
+      when={row().group.type !== "part"}
       fallback={<AssistantSinglePart row={row} onSizeChange={onSizeChange} />}
     >
-      <AssistantContextGroup row={row} onSizeChange={onSizeChange} />
+      <AssistantToolGroup row={row} onSizeChange={onSizeChange} />
     </Show>
   )
 
@@ -1664,7 +1660,7 @@ export function MessageTimeline(props: {
               >
                 <div data-slot="session-turn-thinking">
                   <SolidThinkingOrb state="composing" size={20} paused={true} />
-                  <span class="text-14-medium text-text-weak -ml-1">Hold that thought...</span>
+                  <span class="text-14-medium text-text-weak -ml-1">{language.t("ui.message.interrupted")}</span>
                 </div>
               </Show>
             </div>
@@ -1676,10 +1672,7 @@ export function MessageTimeline(props: {
         return (
           <TimelineRowFrame row={assistantPartRow}>
             <div data-slot="session-turn-message-container" class="w-full px-4 md:px-5">
-              <div
-                data-slot="session-turn-assistant-content"
-                aria-hidden={workingTurn(assistantPartRow().userMessageID)}
-              >
+              <div data-slot="session-turn-assistant-content" aria-live="off">
                 {renderAssistantPartGroup(assistantPartRow, onSizeChange)}
               </div>
             </div>
@@ -1691,11 +1684,7 @@ export function MessageTimeline(props: {
         return (
           <TimelineRowFrame row={thinkingRow}>
             <div data-slot="session-turn-message-container" class="w-full px-4 md:px-5">
-              <TimelineThinkingRow
-                reasoningHeading={thinkingRow().reasoningHeading}
-                showReasoningSummaries={settings.general.showReasoningSummaries()}
-                activity={thinkingRow().activity}
-              />
+              <TimelineThinkingRow activity={thinkingRow().activity} />
             </div>
           </TimelineRowFrame>
         )

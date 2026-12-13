@@ -132,8 +132,7 @@ beforeAll(async () => {
     },
   }))
 
-  mock.module("@trapgaint-ai/ui/toast", () => ({
-    Toast: { Region: () => null },
+  mock.module("@/utils/toast", () => ({
     showToast: () => 0,
   }))
 
@@ -492,6 +491,38 @@ describe("prompt submit worktree selection", () => {
     expect((promptInputs[0] as { legacyParts?: { id: string; type: string; text?: string }[] }).legacyParts).toEqual([
       { id: expect.stringMatching(/^prt_/), type: "text", text: "ls" },
     ])
+  })
+
+  test("a follow-up during an open question steers even when busy messages normally queue", async () => {
+    params = { id: "session-1" }
+    const { shouldQueueFollowup } = await import("./submit")
+    const queued = mock(() => {})
+    const state = { preference: "queue" as const, busy: true, blocked: true, child: false }
+    const submit = createPromptSubmit({
+      prompt,
+      info: () => ({ id: "session-1" }),
+      imageAttachments: () => [],
+      commentCount: () => 0,
+      autoAccept: () => false,
+      mode: () => "normal",
+      working: () => state.busy,
+      editor: () => undefined,
+      queueScroll: () => undefined,
+      promptLength: () => 2,
+      addToHistory: () => undefined,
+      resetHistoryNavigation: () => undefined,
+      setMode: () => undefined,
+      setPopover: () => undefined,
+      shouldQueue: () => shouldQueueFollowup(state),
+      onQueue: queued,
+    })
+
+    await submit.handleSubmit(new Event("submit"))
+    await Bun.sleep(0)
+    expect(queued).not.toHaveBeenCalled()
+    expect(promptInputs).toHaveLength(1)
+    expect(promptInputs[0]).toMatchObject({ sessionID: "session-1", text: "ls" })
+    expect(shouldQueueFollowup({ ...state, blocked: false })).toBe(true)
   })
 
   test("submits slash commands through the current session API", async () => {

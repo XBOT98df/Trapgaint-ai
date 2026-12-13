@@ -1,4 +1,4 @@
-import { For, Show } from "solid-js"
+import { For, Show, type JSX } from "solid-js"
 import type { PermissionRequest } from "@trapgaint-ai/sdk/v2"
 import { Button } from "@trapgaint-ai/ui/button"
 import { DockPrompt } from "@trapgaint-ai/session-ui/dock-prompt"
@@ -7,6 +7,7 @@ import { useLanguage } from "@/context/language"
 
 export function SessionPermissionDock(props: {
   request: PermissionRequest
+  stop?: JSX.Element
   responding: boolean
   onDecide: (response: "once" | "always" | "reject") => void
 }) {
@@ -27,7 +28,10 @@ export function SessionPermissionDock(props: {
           <span data-slot="permission-icon">
             <Icon name="warning" size="normal" />
           </span>
-          <div data-slot="permission-header-title">{language.t("notification.permission.title")}</div>
+          <div class="flex items-center justify-between" data-slot="permission-header-title">
+            {language.t("notification.permission.title")}
+            {props.stop}
+          </div>
         </div>
       }
       footer={
