@@ -1,4 +1,9 @@
-export const dict = {
+import { withWorkbench } from "./workbench"
+
+export const dict = withWorkbench({
+  "workbench.customize.add": "Dodaj",
+  "workbench.sidebar.error": "Napaka",
+  "workbench.sidebar.showLess": "Prikaži manj",
   "desktop.menu.app": "TrapGaint",
   "desktop.menu.file": "Datoteka",
   "desktop.menu.edit": "Uredi",
@@ -1183,4 +1188,4 @@ export const dict = {
   "provider.custom.format.openai": "OpenAI-compatible",
   "provider.custom.format.anthropic": "Anthropic-compatible",
   "settings.providers.customAnthropic.description": "Add an Anthropic-compatible provider by base URL.",
-}
+})

@@ -1,0 +1,15 @@
+export const accountSettingsCopy = {
+  "settings.account.title": "Account",
+  "settings.account.organizations": "Console organizations",
+  "settings.account.empty": "No Console organizations are linked to this server.",
+  "settings.account.loadError": "Couldn’t load Console organizations from this server.",
+  "settings.account.retry": "Try again",
+  "settings.account.active": "Active",
+  "settings.account.switch": "Switch",
+  "settings.account.switchTo": "Switch to {{organization}} for {{account}}",
+  "settings.account.switchError": "Couldn’t switch Console organizations.",
+  "settings.account.refreshError": "The organization changed, but its providers couldn’t be refreshed.",
+  "settings.account.providers": "Provider access",
+  "settings.account.providersHint": "Manage the provider accounts and API keys this server uses for model access.",
+  "settings.account.manageProviders": "Manage providers",
+} as const

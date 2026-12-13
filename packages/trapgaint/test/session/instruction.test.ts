@@ -231,6 +231,21 @@ describe("Instruction.resolve", () => {
 })
 
 describe("Instruction.system", () => {
+  it.live("loads a desktop profile alongside the global Claude fallback and project rules", () =>
+    Effect.gen(function* () {
+      const global = yield* tmpWithFiles({ ".claude/CLAUDE.md": "Global fallback", "desktop/personalization.json": '{"nickname":"Sam"}' })
+      const project = yield* tmpWithFiles({ "AGENTS.md": "Project rules" })
+      yield* Effect.gen(function* () {
+        const service = yield* Instruction.Service
+        expect(yield* service.system()).toEqual([
+          `Instructions from: ${path.join(global, ".claude", "CLAUDE.md")}\nGlobal fallback`,
+          `Instructions from: ${Global.personalInstructions(global)}\n{"nickname":"Sam"}`,
+          `Instructions from: ${path.join(project, "AGENTS.md")}\nProject rules`,
+        ])
+      }).pipe(provideInstance(project), provideInstruction({ home: global, config: global }))
+    }),
+  )
+
   it.live("loads both project and global AGENTS.md when both exist", () =>
     Effect.gen(function* () {
       const globalTmp = yield* tmpWithFiles({ "AGENTS.md": "# Global Instructions" })

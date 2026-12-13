@@ -27,6 +27,7 @@ import { usePlatform } from "@/context/platform"
 import { useCommand } from "@/context/command"
 import { useLanguage } from "@/context/language"
 import { useSettings } from "@/context/settings"
+import { useUpdaterAction } from "./updater-action"
 import { WindowsAppMenu } from "./windows-app-menu"
 import { applyPath, backPath, forwardPath } from "./titlebar-history"
 import { TitlebarTabStrip } from "@/components/titlebar-tab-strip"
@@ -46,12 +47,6 @@ const v2TitlebarHeight = 36
 const minTitlebarZoom = 0.25
 const windowsControlsBaseWidth = 138 // 3 native Windows caption buttons at 46px each.
 const macTrafficLightsBaseWidth = 84
-
-export type TitlebarUpdate = {
-  version: () => string | undefined
-  installing: () => boolean
-  install: () => void
-}
 
 export function useTitlebarRightMount() {
   const language = useLanguage()
@@ -77,7 +72,6 @@ export function useTitlebarLeftMount() {
 }
 
 export function Titlebar(props: {
-  update?: TitlebarUpdate
   debugTools?: { visible: boolean; toggle: () => void }
   sidebarDocked?: boolean
 }) {
@@ -141,16 +135,18 @@ export function Titlebar(props: {
   const canForward = createMemo(() => history.index < history.stack.length - 1)
   const hasProjects = createMemo(() => layout.projects.list().length > 0)
   const nav = createMemo(() => (useV2Titlebar() ? settings.general.showNavigation() : true))
+  const updater = useUpdaterAction()
   const updateState = createMemo<TitlebarUpdatePillState>(() => {
-    const installing = props.update?.installing() ?? false
-    const version = props.update?.version()
+    const state = platform.updater?.state()
+    const installing = state?.status === "installing"
+    const version = state?.status === "available" || state?.status === "ready" ? state.version : undefined
     return {
       visible: version !== undefined || installing,
       installing,
       label: language.t("titlebar.update"),
-      ariaLabel: language.t("toast.update.action.installRestart"),
+      ariaLabel: language.t(updater.action().label),
       title: version ? language.t("titlebar.updateVersion", { version }) : undefined,
-      onInstall: () => props.update?.install(),
+      onInstall: updater.run,
     }
   })
   const v2RightState = createMemo<TitlebarV2RightState>(() => ({

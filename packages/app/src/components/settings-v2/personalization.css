@@ -1,0 +1,46 @@
+.settings-v2-profile,
+.settings-v2-profile-field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.settings-v2-profile {
+  gap: 20px;
+}
+
+.settings-v2-profile > button {
+  align-self: flex-end;
+}
+
+.settings-v2-profile-field {
+  gap: 8px;
+  color: var(--v2-text-text-base);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.settings-v2-profile-field textarea {
+  resize: vertical;
+  min-height: 60px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--v2-border-border-base);
+  border-radius: 7px;
+  background: var(--v2-background-bg-base);
+  font: inherit;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.settings-v2-profile-field textarea:focus-visible {
+  outline: 1px solid var(--v2-text-text-muted);
+  outline-offset: 1px;
+}
+
+.settings-v2-profile-field textarea::placeholder,
+.settings-v2-profile-note {
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}

@@ -1,5 +1,6 @@
 import { createPromptProjectController } from "@/components/prompt-project-selector"
 import { useTitlebarRightMount } from "@/components/titlebar"
+import { usePlatform } from "@/context/platform"
 import { useSettings } from "@/context/settings"
 import { createEffect, createResource } from "solid-js"
 import { createNewSessionDraftController } from "./new-session/new-session-draft-controller"
@@ -10,6 +11,7 @@ import { useNewSessionCommands } from "./new-session/use-new-session-commands"
 /** The draft-only V2 session page. Submitting promotes the draft into a real session. */
 export default function NewSessionPage() {
   const settings = useSettings()
+  const platform = usePlatform()
   const rightMount = useTitlebarRightMount()
   const workspace = createNewSessionWorkspaceController()
   const draft = createNewSessionDraftController({
@@ -18,7 +20,9 @@ export default function NewSessionPage() {
   })
   const project = createPromptProjectController({
     controls: draft.project.controls,
-    onDone: draft.input.restoreFocus,
+    onDone: () => {
+      if (platform.os !== "android") draft.input.restoreFocus()
+    },
   })
   useNewSessionCommands({
     restoreFocus: draft.input.restoreFocus,
@@ -28,7 +32,7 @@ export default function NewSessionPage() {
     },
   })
   createEffect(() => {
-    if (!draft.prompt.ready()) return
+    if (platform.os === "android" || !draft.prompt.ready()) return
     draft.input.restoreFocus()
   })
   const ready = Promise.resolve()

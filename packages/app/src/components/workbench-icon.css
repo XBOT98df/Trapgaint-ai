@@ -1,0 +1,13 @@
+.wb-icon {
+  display: inline-block;
+  width: var(--wb-icon-size, 20px);
+  height: var(--wb-icon-size, 20px);
+  flex: none;
+  object-fit: contain;
+  vertical-align: middle;
+  pointer-events: none;
+}
+
+body[data-workbench-theme="light"] .wb-icon {
+  filter: invert(1);
+}

@@ -1,0 +1,71 @@
+.wb-chat-thought {
+  width: 100%;
+  min-width: 0;
+  color: var(--wb-muted, var(--v2-text-text-muted));
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.wb-chat-thought-heading {
+  font-weight: 500;
+}
+.wb-chat-thought-preview {
+  max-height: 8.75rem;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.wb-chat-thought-heading + .wb-chat-thought-preview,
+.wb-chat-thought details[open] > .wb-chat-thought-preview {
+  margin-block-start: 4px;
+}
+.wb-chat-thought-preview [data-component="markdown"] {
+  color: var(--wb-subtle, var(--v2-text-text-muted));
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.wb-chat-thought-preview
+  [data-component="markdown"]
+  :is(h1, h2, h3, h4, h5, h6, strong, b, blockquote, a, :not(pre) > code) {
+  color: inherit;
+}
+.wb-chat-thought-preview [data-component="markdown"] :is(h1, h2, h3, h4, h5, h6) {
+  font-size: inherit;
+  line-height: inherit;
+  margin-block: 12px 4px;
+}
+.wb-chat-thought-preview [data-component="markdown"] pre {
+  white-space: pre-wrap;
+}
+.wb-chat-thought summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font: inherit;
+  list-style: none;
+  cursor: pointer;
+}
+.wb-chat-thought summary:hover {
+  color: var(--wb-text, var(--v2-text-text-base));
+}
+.wb-chat-thought :is(summary, .wb-chat-thought-preview):focus-visible {
+  outline: 1px solid var(--wb-muted, var(--v2-text-text-muted));
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+.wb-chat-thought summary::-webkit-details-marker {
+  display: none;
+}
+.wb-chat-thought summary .codicon {
+  font-size: 11px;
+}
+.wb-chat-thought details[open] summary .codicon {
+  rotate: 90deg;
+}
+
+@media (pointer: coarse) {
+  .wb-chat-thought summary {
+    min-height: 44px;
+  }
+}

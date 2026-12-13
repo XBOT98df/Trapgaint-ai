@@ -29,7 +29,6 @@ const PROVIDER_ICON_SIZE = 16
 
 export const SettingsProvidersV2: Component<{
   directory: Accessor<string | undefined>
-  onBack?: () => void
 }> = (props) => {
   const dialog = useDialog()
   const language = useLanguage()

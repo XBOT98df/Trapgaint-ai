@@ -5,7 +5,7 @@
  *  Pure and importless so the rule can be tested without a device. */
 export function backButtonAction(currentUrl: string): "back" | "exit" {
   const path = currentUrl.split("?")[0]?.split("#")[0] ?? "/"
-  return path === "/" || path === "" ? "exit" : "back"
+  return path === "/" || path === "" || path === "/new-session" ? "exit" : "back"
 }
 
 /** What is on top of the page and would rather close than let the press through — the sidebar drawer

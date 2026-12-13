@@ -223,6 +223,7 @@ export function ModelSelectorPopover(props: {
 }
 
 export function ModelSelectorPopoverV2(props: {
+  workbench?: boolean
   provider?: string
   model?: ModelState
   trigger: ModelSelectorTrigger
@@ -237,6 +238,7 @@ export function ModelSelectorPopoverV2(props: {
 
   return (
     <ModelSelectorPopoverV2View
+      workbench={props.workbench}
       trigger={props.trigger}
       models={controller.models}
       groups={controller.groups}
@@ -292,6 +294,7 @@ function createModelSelectorController(input: {
 }
 
 function ModelSelectorPopoverV2View(props: {
+  workbench?: boolean
   trigger: ModelSelectorTrigger
   models: (search: string) => ModelItem[]
   groups: (models: ModelItem[]) => { category: string; items: ModelItem[] }[]
@@ -373,12 +376,21 @@ function ModelSelectorPopoverV2View(props: {
   })
 
   return (
-    <MenuV2 open={store.open} modal={false} placement="top-start" gutter={6} flip={false} onOpenChange={setOpen}>
+    <MenuV2
+      open={store.open}
+      modal={false}
+      placement="top-start"
+      gutter={6}
+      flip={!!props.workbench}
+      fitViewport={props.workbench}
+      onOpenChange={setOpen}
+    >
       <MenuV2.Trigger as={props.trigger} />
       <MenuV2.Portal>
         <MenuV2.Content
           ref={(element: HTMLDivElement) => (contentRef = element)}
-          class="w-[235px] overflow-hidden !rounded-[14px] border border-v2-border-border-base bg-v2-background-bg-layer-01 !p-1.5 shadow-[var(--v2-elevation-floating)] focus:outline-none select-none"
+          classList={{ "wb-chat-control-menu": props.workbench, "!rounded-[14px] !p-1.5": !props.workbench }}
+          class="w-[235px] overflow-hidden border border-v2-border-border-base bg-v2-background-bg-layer-01 shadow-[var(--v2-elevation-floating)] focus:outline-none select-none"
           onPointerDownOutside={dismiss.preventTriggerRestore}
           onFocusOutside={dismiss.preventTriggerRestore}
           onCloseAutoFocus={dismiss.onCloseAutoFocus}

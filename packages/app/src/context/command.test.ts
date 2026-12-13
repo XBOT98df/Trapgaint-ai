@@ -51,6 +51,19 @@ describe("command registrations", () => {
     expect(next[0]?.options).toBe(two)
     expect(next[1]?.options).toBe(one)
   })
+
+  test("routes shared shortcuts to the focused chat pane", () => {
+    const main = { key: "composer", options: () => [] }
+    const side = { key: "composer", options: () => [] }
+    const selected = { pane: "side" }
+    const registrations = [
+      { ...side, active: () => selected.pane === "side" },
+      { ...main, active: () => selected.pane === "main" },
+    ]
+    expect(activeCommandRegistrations(registrations).map((entry) => entry.options)).toEqual([side.options])
+    selected.pane = "main"
+    expect(activeCommandRegistrations(registrations).map((entry) => entry.options)).toEqual([main.options])
+  })
 })
 
 describe("resolveKeybindOption", () => {

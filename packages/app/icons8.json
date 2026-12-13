@@ -1,0 +1,168 @@
+{
+  "version": 2,
+  "icons": {
+    "pack": "liquid-glass",
+    "sizes": [13, 14, 16, 18, 20],
+    "color": "original",
+    "source": "https://icons8.com/icons",
+    "license": "https://icons8.com/license",
+    "items": {
+      "account": {
+        "id": "p8UFrp2VUgHR",
+        "commonName": "user"
+      },
+      "settings": {
+        "id": "xyFoc6U1Hu3c",
+        "commonName": "settings"
+      },
+      "appearance": {
+        "id": "k7i7OwqV5Mj4",
+        "commonName": "contrast"
+      },
+      "notifications": {
+        "id": "oStKNuPVzV7A",
+        "commonName": "appointment-reminders"
+      },
+      "personalization": {
+        "id": "z078Ek55ARvX",
+        "commonName": "horizontal-settings-mixer"
+      },
+      "data": {
+        "id": "87bMYCFypMXe",
+        "commonName": "database"
+      },
+      "security": {
+        "id": "Hae8z4kvwcFs",
+        "commonName": "shield"
+      },
+      "agents": {
+        "id": "WrYqjxAKhgxQ",
+        "commonName": "bot"
+      },
+      "models": {
+        "id": "Ipj1zfqPRar1",
+        "commonName": "layers"
+      },
+      "providers": {
+        "id": "BEcSpiQoEA87",
+        "commonName": "key"
+      },
+      "apps": {
+        "id": "ZfgOOjxmscX6",
+        "commonName": "puzzle"
+      },
+      "servers": {
+        "id": "TxbvOG9IZePh",
+        "commonName": "server"
+      },
+      "shortcuts": {
+        "id": "YG3uQci07id5",
+        "commonName": "keyboard"
+      },
+      "back": {
+        "id": "81iygwWJnoDA",
+        "commonName": "left"
+      },
+      "search": {
+        "id": "WwWusvLMTFd7",
+        "commonName": "search"
+      },
+      "new-chat": {
+        "id": "x87sgK7Juzfz",
+        "commonName": "speech-bubble-with-dots"
+      },
+      "files": {
+        "id": "DHOunydDcKfC",
+        "commonName": "document"
+      },
+      "changes": {
+        "id": "RoP0ykzbpEys",
+        "commonName": "compare-git"
+      },
+      "terminal": {
+        "id": "XMDXhehSPREO",
+        "commonName": "console"
+      },
+      "browser": {
+        "id": "TEcvhDoDbTkh",
+        "commonName": "globe"
+      },
+      "canvas": {
+        "id": "7dEB2atIqO6T",
+        "commonName": "pencil"
+      },
+      "docs": {
+        "id": "50hQyQ88wo9P",
+        "commonName": "open-book"
+      },
+      "report": {
+        "id": "MC4pt1iFw8Aw",
+        "commonName": "bug"
+      },
+      "sidebar": {
+        "id": "nv4Ij9dbsjdu",
+        "commonName": "select-left-column"
+      },
+      "folder": {
+        "id": "iHTa5C9wd0Fi",
+        "commonName": "opened-folder"
+      },
+      "folder-closed": {
+        "id": "nazeM3keVtFJ",
+        "commonName": "folder-invoices"
+      },
+      "add": {
+        "id": "1OvPrBUWbMke",
+        "commonName": "plus-math"
+      },
+      "chevron": {
+        "id": "4i560BZBIJFF",
+        "commonName": "chevron-right"
+      },
+      "filter": {
+        "id": "lIPVBw1hMKkS",
+        "commonName": "filter"
+      },
+      "history": {
+        "id": "oCWZJGzTjznj",
+        "commonName": "time-machine"
+      },
+      "computer": {
+        "id": "6EMFcrxY7Ma9",
+        "commonName": "monitor"
+      },
+      "activity": {
+        "id": "qjJFaJsfpFEH",
+        "commonName": "activity"
+      },
+      "remote": {
+        "id": "0RmfW9o12FSH",
+        "commonName": "remote-desktop"
+      },
+      "status-dot": {
+        "id": "AcieSO2EAsml",
+        "commonName": "filled-circle"
+      },
+      "check": {
+        "id": "2WnpVEXfzAbC",
+        "commonName": "checkmark"
+      },
+      "close": {
+        "id": "pfF6HpODcjW0",
+        "commonName": "delete-sign"
+      },
+      "menu": {
+        "id": "0mAtpPoNoAEd",
+        "commonName": "menu"
+      },
+      "more": {
+        "id": "tVOEZhvYNBN0",
+        "commonName": "more"
+      },
+      "github": {
+        "id": "vjqZo0sZlesU",
+        "commonName": "github"
+      }
+    }
+  }
+}

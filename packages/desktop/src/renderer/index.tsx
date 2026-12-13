@@ -120,9 +120,23 @@ function DesktopMemoryRouter(props: BaseRouterProps & { windowID: string }) {
   return <MemoryRouter {...props} history={history} />
 }
 
+function dismissLaunchSplash() {
+  const splash = document.getElementById("desktop-launch")
+  if (!splash || splash.getAnimations().length) return
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return splash.remove()
+
+  const fade = splash.animate([{ opacity: 1 }, { opacity: 0 }], {
+    duration: 200,
+    easing: "cubic-bezier(0.165, 0.84, 0.44, 1)",
+    fill: "forwards",
+  })
+  fade.oncancel = fade.onfinish = () => splash.remove()
+}
+
 const createPlatform = (windowState: DesktopWindowState): Platform => {
   const attachmentPaths = new WeakMap<File, string>()
   const os = (() => {
+    if (import.meta.env.DEV && import.meta.env.VITE_TRAPGAINT_DESKTOP_ANDROID) return "android"
     const ua = navigator.userAgent
     if (ua.includes("Mac")) return "macos"
     if (ua.includes("Windows")) return "windows"
@@ -180,6 +194,7 @@ const createPlatform = (windowState: DesktopWindowState): Platform => {
     os,
     version: pkg.version,
     windowID: windowState.id,
+    dismissLaunchSplash,
 
     async openDirectoryPickerDialog(opts) {
       return window.api.openDirectoryPicker({
@@ -236,6 +251,10 @@ const createPlatform = (windowState: DesktopWindowState): Platform => {
     },
 
     storage,
+    personalInstructions: {
+      read: window.api.readPersonalInstructions,
+      write: window.api.writePersonalInstructions,
+    },
     draftStore: createDraftStore({
       get: window.api.draftGet,
       set: window.api.draftSet,
@@ -339,7 +358,7 @@ listenForDeepLinks()
 
 function LoadingSplash() {
   return (
-    <div class="h-dvh w-screen flex flex-col items-center justify-center bg-background-base">
+    <div class="h-dvh w-screen flex flex-col items-center justify-center bg-v2-background-bg-deep">
       <Splash class="w-16 h-20 opacity-50 animate-pulse" />
     </div>
   )
@@ -369,7 +388,10 @@ function BootFailure(props: { error: unknown; reset: () => void }) {
     return error.stack ?? error.message ?? String(error)
   }
 
-  onMount(() => bootRecovery()?.fail?.(props.error))
+  onMount(() => {
+    dismissLaunchSplash()
+    bootRecovery()?.fail?.(props.error)
+  })
 
   return (
     <div

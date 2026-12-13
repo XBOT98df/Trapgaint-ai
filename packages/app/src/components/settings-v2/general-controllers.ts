@@ -2,6 +2,8 @@ import { createMemo, createResource, onMount, type Accessor } from "solid-js"
 import type { ColorScheme } from "@trapgaint-ai/ui/theme/context"
 import { useTheme } from "@trapgaint-ai/ui/theme/context"
 import { usePermission } from "@/context/permission"
+import { usePlatform } from "@/context/platform"
+import { ServerConnection } from "@/context/server"
 import { useServerSDK } from "@/context/server-sdk"
 import { useServerSync } from "@/context/server-sync"
 import {
@@ -24,11 +26,13 @@ export type { ShellOption, ShellSelectOption } from "./general-controller-behavi
 
 export function createPermissionScopeController(sessionID: Accessor<string | undefined>) {
   const permission = usePermission()
+  const sdk = useServerSDK()
   const serverSync = useServerSync()
+  const state = () => permission.ensureServerState(ServerConnection.key(sdk().server))
   const directory = createMemo(() => {
     const id = sessionID()
     if (!id) return undefined
-    return serverSync().session.lineage.peek(id)?.session.directory
+    return serverSync().session.get(id)?.directory
   })
 
   return {
@@ -36,15 +40,15 @@ export function createPermissionScopeController(sessionID: Accessor<string | und
       const id = sessionID()
       const dir = directory()
       if (!id || !dir) return false
-      return permission.isAutoAccepting(id, dir)
+      return state().isAutoAccepting(id, dir)
     }),
-    enabled: createMemo(() => !!directory()),
+    enabled: createMemo(() => !!directory() && state().ready()),
     set: (checked: boolean) => {
       const id = sessionID()
       const dir = directory()
-      if (!id || !dir) return
-      if (checked) return permission.enableAutoAccept(id, dir)
-      permission.disableAutoAccept(id, dir)
+      if (!id || !dir || !state().ready()) return
+      if (checked) return state().enableAutoAccept(id, dir)
+      state().disableAutoAccept(id, dir)
     },
   }
 }
@@ -53,10 +57,13 @@ export function createShellSettingsController() {
   const serverSdk = useServerSDK()
   const serverSync = useServerSync()
   const [shells] = createResource(
-    async () => {
-      const sdk = serverSdk()
-      if ((await sdk.protocol) === "v1") return (await sdk.client.pty.shells()).data ?? []
-      return [] as ShellOption[]
+    serverSdk,
+    async (sdk) => {
+      if ((await sdk.protocol) !== "v1") return []
+      const result = await sdk.client.pty.shells().catch(() => undefined)
+      return Array.isArray(result?.data)
+        ? result.data.filter((shell) => shell && typeof shell.path === "string" && typeof shell.name === "string")
+        : []
     },
     { initialValue: [] as ShellOption[] },
   )
@@ -75,6 +82,7 @@ export function createShellSettingsController() {
 export function createAppearanceSettingsController() {
   const settings = useSettings()
   const theme = useTheme()
+  const defaultFont = usePlatform().os === "android" ? "Manrope" : undefined
   const themes = createMemo(() => theme.ids().map((id) => ({ id, name: theme.name(id) })))
 
   onMount(() => void theme.loadThemes())
@@ -92,8 +100,8 @@ export function createAppearanceSettingsController() {
     fonts: {
       ui: createMemo(() => ({
         value: sansInput(settings.appearance.uiFont()),
-        family: sansFontFamily(settings.appearance.uiFont()),
-        placeholder: sansDefault,
+        family: sansFontFamily(settings.appearance.uiFont() || defaultFont),
+        placeholder: defaultFont ?? sansDefault,
       })),
       code: createMemo(() => ({
         value: monoInput(settings.appearance.font()),

@@ -122,7 +122,7 @@ const showRequestError = (language: ReturnType<typeof useLanguage>, err: unknown
   })
 }
 
-export function useOpenInApp(input: { directory: () => string }) {
+export function useOpenInApp(input: { directory: () => string; enabled?: () => boolean }) {
   const platform = usePlatform()
   const server = useServer()
   const language = useLanguage()
@@ -136,6 +136,7 @@ export function useOpenInApp(input: { directory: () => string }) {
   })
 
   createEffect(() => {
+    if (input.enabled && !input.enabled()) return
     if (platform.platform !== "desktop") return
     if (!platform.checkAppExists) return
 

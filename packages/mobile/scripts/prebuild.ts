@@ -1,6 +1,8 @@
 import { $ } from "bun"
 import * as fs from "node:fs/promises"
 import * as path from "node:path"
+import pkg from "../package.json"
+import { configureAndroidManifest } from "./manifest"
 
 const dir = path.resolve(import.meta.dirname, "..")
 const source = path.resolve(dir, "../trapgaint/dist/node")
@@ -30,9 +32,8 @@ await fs.rm(path.join(target, "node_modules"), { recursive: true, force: true })
 await fs.mkdir(path.join(target, "node_modules"), { recursive: true })
 await fs.cp(jsonc, path.join(target, "node_modules/jsonc-parser"), {
   recursive: true,
-  // Its published files and nothing else: dot directories in an installed package are the local
-  // machine's, not the dependency's, and this tree is about to be packaged into an APK.
-  filter: (entry) => !path.basename(entry).startsWith("."),
+  // Recreate the dependency tree each time so older builds cannot leave declarations or source maps.
+  filter: (entry) => !path.basename(entry).startsWith(".") && !entry.endsWith(".d.ts") && !entry.endsWith(".map"),
 })
 
 await stageRuntimeLibraries()
@@ -70,15 +71,30 @@ async function installNativeSources() {
 
   const plugin = await fs.readFile(path.join(template, "EmbeddedServerPlugin.java"), "utf8")
   const security = await fs.readFile(path.join(template, "network_security_config.xml"), "utf8")
+  await fs.cp(path.join(template, "res"), path.join(main, "res"), { recursive: true })
   await write(path.join(main, "java/ai/trapgaint/mobile/runtime/EmbeddedServerPlugin.java"), plugin)
+  await Promise.all(
+    [
+      "AppUpdate.java",
+      "AppUpdatesPlugin.java",
+      "ExportDocumentPlugin.java",
+      "ReplySpeechPlugin.java",
+      "SystemDictationPlugin.java",
+    ].map((file) => fs.copyFile(path.join(template, file), path.join(main, "java/ai/trapgaint/mobile/runtime", file))),
+  )
   await write(path.join(main, "res/xml/network_security_config.xml"), security)
-  // The generated MainActivity is the one file that has to know the applicationId, which differs per
-  // channel (…mobile.dev against …mobile), so it is written from the namespace the project was
-  // generated with rather than kept in android-template/ as a fourth thing to update by hand.
-  await write(path.join(main, `java/${namespace.split(".").join("/")}/MainActivity.java`), mainActivity(namespace))
+  await fs.cp(path.join(template, "test"), path.join(android, "app/src/test/java/ai/trapgaint/mobile/runtime"), {
+    recursive: true,
+  })
+  // The bridge activity must live in the namespace of the selected release channel.
+  const activity = await fs.readFile(path.join(template, "MainActivity.java"), "utf8")
+  await write(
+    path.join(main, `java/${namespace.split(".").join("/")}/MainActivity.java`),
+    activity.replace("package ai.trapgaint.mobile;", `package ${namespace};`),
+  )
   await stageRuntime(main)
   await patchAppGradle()
-  await patchManifest()
+  await patchManifest(namespace)
 }
 
 /** The Node build the plugin execs, taken from android-runtime/<abi>/libnode.so — put there by
@@ -104,7 +120,15 @@ async function stageRuntime(main: string) {
  *  and a project regenerated tomorrow comes back with both. */
 async function patchAppGradle() {
   const file = path.join(android, "app/build.gradle")
-  const build = await fs.readFile(file, "utf8")
+  const original = await fs.readFile(file, "utf8")
+  // The bundled ARM64 Node and its libraries target Android API 24. Capacitor 7 defaults to 23.
+  const build = original
+    .replace(
+      /minSdkVersion\s+rootProject\.ext\.minSdkVersion\b/,
+      "minSdkVersion Math.max(24, rootProject.ext.minSdkVersion)",
+    )
+    .replace(/^(\s*versionCode\s+)\d+/m, (_, prefix: string) => prefix + pkg.androidVersionCode)
+    .replace(/^(\s*versionName\s+)["'][^"']*["']/m, (_, prefix: string) => prefix + JSON.stringify(pkg.version))
   const blocks = []
   // Without legacy packaging the runtime is never a real file on disk — it stays compressed inside
   // the APK, where nothing can exec it.
@@ -132,7 +156,21 @@ async function patchAppGradle() {
       ]),
     )
   }
-  if (blocks.length === 0) return
+  // The shared public directory also carries unused web artwork, including two copies of both
+  // storage animations. Together these add over 100 MB to each phone download.
+  if (!build.includes("document-storage-box-white.gif")) {
+    blocks.push(
+      gradleBlock("omit unused web artwork from the APK", [
+        "    androidResources.ignoreAssetsPatterns.addAll([",
+        "        '3d-surfaced-blue-ai-keycap-on-custom-keyboard-automation-tools.gif',",
+        "        'document-storage-box-white.gif',",
+        "        'document-storage-box.gif',",
+        "        'techny-psychological-problem-solving-with-interconnected-puzzle-mind.gif',",
+        "    ])",
+      ]),
+    )
+  }
+  if (blocks.length === 0 && build === original) return
   await fs.writeFile(file, `${build.trimEnd()}\n${blocks.join("")}`)
 }
 
@@ -140,60 +178,11 @@ function gradleBlock(why: string, lines: Array<string>) {
   return ["", `// Added by scripts/prebuild.ts: ${why}.`, "android {", ...lines, "}", ""].join("\n")
 }
 
-/** Rotation. `cap add android` declares the activity with no android:screenOrientation at all, which
- *  leaves the choice to the device: a phone whose auto-rotate switch is off keeps the app in portrait
- *  however it is held, and an emulator with a fixed instance profile never turns it at all. fullSensor
- *  asks the sensor for all four orientations instead, so the app rotates on its own account rather than
- *  on the system setting's — swap it for "fullUser" to hand that decision back to the rotation lock.
- *  resizeableActivity says the same thing to the window manager, which is what split screen, freeform
- *  windows and foldables read.
- *
- *  The turn itself costs nothing: the generated activity already lists orientation|screenSize in
- *  configChanges, so it is handed the new size and resizes the WebView, rather than being destroyed and
- *  recreated — which here would tear down the bridge and reload the UI mid-session.
- *
- *  Patched rather than kept whole in android-template/, for the same reason app/build.gradle is: the
- *  rest of the manifest is Capacitor's to generate, and this is two attributes on one element of it. */
-async function patchManifest() {
+async function patchManifest(namespace: string) {
   const file = path.join(android, "app/src/main/AndroidManifest.xml")
   const manifest = await fs.readFile(file, "utf8")
-  if (manifest.includes("android:screenOrientation")) return
-  const patched = manifest.replace(
-    /^([ \t]*)(android:name="\.MainActivity")$/m,
-    // No marker comment alongside them: this is the inside of a start tag, where XML has no comments.
-    (_line, indent: string, name: string) =>
-      [
-        `${indent}android:screenOrientation="fullSensor"`,
-        `${indent}android:resizeableActivity="true"`,
-        `${indent}${name}`,
-      ].join("\n"),
-  )
-  if (patched === manifest) throw new Error("no .MainActivity in android/app/src/main/AndroidManifest.xml")
-  await fs.writeFile(file, patched)
-}
-
-/** Registers the runtime host with the bridge. `registerPlugin` has to run before super.onCreate,
- *  which is where Capacitor builds the bridge from the plugins registered so far; called after it,
- *  the UI's first EmbeddedServer.start() rejects with UNIMPLEMENTED. */
-function mainActivity(namespace: string) {
-  return [
-    `package ${namespace};`,
-    "",
-    "import ai.trapgaint.mobile.runtime.EmbeddedServerPlugin;",
-    "import android.os.Bundle;",
-    "import com.getcapacitor.BridgeActivity;",
-    "",
-    "/** Generated by packages/mobile/scripts/prebuild.ts. Edits here are overwritten. */",
-    "public class MainActivity extends BridgeActivity {",
-    "",
-    "    @Override",
-    "    protected void onCreate(Bundle savedInstanceState) {",
-    "        registerPlugin(EmbeddedServerPlugin.class);",
-    "        super.onCreate(savedInstanceState);",
-    "    }",
-    "}",
-    "",
-  ].join("\n")
+  const configured = configureAndroidManifest(manifest, namespace)
+  if (configured !== manifest) await fs.writeFile(file, configured)
 }
 
 async function write(file: string, content: string) {

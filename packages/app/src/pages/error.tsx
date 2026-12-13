@@ -4,6 +4,7 @@ import { Logo } from "@trapgaint-ai/ui/logo"
 import { Button } from "@trapgaint-ai/ui/button"
 import { Component, createSignal, onMount, Show } from "solid-js"
 import { createStore } from "solid-js/store"
+import { useUpdaterAction } from "@/components/updater-action"
 import { usePlatform } from "@/context/platform"
 import { useLanguage } from "@/context/language"
 import { Icon } from "@trapgaint-ai/ui/icon"
@@ -244,24 +245,10 @@ export const ErrorPage: Component<ErrorPageProps> = (props) => {
     void ensureFatalErrorRecorded().catch(() => undefined)
   })
 
-  async function checkForUpdates() {
-    const state = await platform.updater?.check()
-    setStore("actionError", state?.status === "error" ? state.message : undefined)
-  }
-
-  async function installUpdate() {
-    await platform.updater
-      ?.install()
-      .then(() => setStore("actionError", undefined))
-      .catch((err) => {
-        setStore("actionError", formatError(err, language.t))
-      })
-  }
-
-  const updateVersion = () => {
-    const state = platform.updater?.state()
-    if (state?.status !== "ready") return
-    return state.version
+  const updater = useUpdaterAction()
+  async function updateApp() {
+    setStore("actionError", undefined)
+    setStore("actionError", await updater.execute())
   }
 
   async function exportDebugLogs() {
@@ -322,27 +309,16 @@ export const ErrorPage: Component<ErrorPageProps> = (props) => {
             }}
           </Show>
           <Show when={platform.updater}>
-            <Show
-              when={updateVersion()}
-              fallback={
-                <Button
-                  size="large"
-                  variant="ghost"
-                  onClick={checkForUpdates}
-                  disabled={["checking", "downloading", "installing"].includes(platform.updater?.state().status ?? "")}
-                >
-                  {platform.updater?.state().status === "checking"
-                    ? language.t("error.page.action.checking")
-                    : language.t("error.page.action.checkUpdates")}
-                </Button>
-              }
+            <Button
+              size="large"
+              variant={updater.action().run === "install" ? "primary" : "ghost"}
+              onClick={updateApp}
+              disabled={!updater.action().run}
             >
-              {(version) => (
-                <Button size="large" onClick={installUpdate}>
-                  {language.t("error.page.action.updateTo", { version: version() })}
-                </Button>
-              )}
-            </Show>
+              {updater.action().run === "check"
+                ? language.t("error.page.action.checkUpdates")
+                : language.t(updater.action().label)}
+            </Button>
           </Show>
         </div>
         <Show when={store.actionError}>

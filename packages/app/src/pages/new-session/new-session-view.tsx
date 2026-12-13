@@ -7,7 +7,8 @@ import { Show, createMemo, createSignal, type Accessor } from "solid-js"
 import { createStore } from "solid-js/store"
 import { Portal } from "solid-js/web"
 import createPresence from "solid-presence"
-import { usePrompt } from "@/context/prompt"
+import { isAgentWorkbench, usePlatform } from "@/context/platform"
+import { WorkbenchChatTargets } from "@/pages/workbench/chat-targets"
 import { PromptInputV2Composer } from "@/components/prompt-input-v2"
 import { PromptGitStatus, PromptWorkspaceSelector } from "@/components/prompt-workspace-selector"
 import {
@@ -23,6 +24,7 @@ import { useProviders } from "@/hooks/use-providers"
 import { CodingActivityGraph } from "@/components/coding-activity-graph"
 import { NEW_SESSION_CONTENT_WIDTH } from "@/pages/session/new-session-layout"
 import { Persist, persisted } from "@/utils/persist"
+import { MobileAgentDraft } from "./mobile-agent-draft"
 import type { NewSessionDraftController } from "./new-session-draft-controller"
 import type { NewSessionWorkspaceController } from "./new-session-workspace-controller"
 
@@ -33,7 +35,60 @@ export function NewSessionView(props: {
   project: PromptProjectController
   workspace: NewSessionWorkspaceController
 }) {
-  const prompt = usePrompt()
+  const platform = usePlatform()
+  const language = useLanguage()
+  if (platform.os === "android") return <MobileAgentDraft input={props.input} project={props.project} />
+  if (isAgentWorkbench(platform)) {
+    const modes = () => props.input.view.agent
+    const available = (id: string) =>
+      modes()
+        ?.options()
+        .some((option) => option.id === id)
+    const select = (id: string) => {
+      modes()?.onSelect(id)
+      props.input.restoreFocus()
+    }
+    return (
+      <div
+        class="wb-chat-draft"
+        onKeyDown={(event) => {
+          if (
+            event.key !== "Tab" ||
+            !event.shiftKey ||
+            props.input.value() ||
+            !available("plan") ||
+            modes()?.current() === "plan"
+          )
+            return
+          if (!(event.target instanceof HTMLElement) || event.target.dataset.component !== "prompt-input") return
+          event.preventDefault()
+          select("plan")
+        }}
+      >
+        <div class="wb-chat-draft-content">
+          <WorkbenchChatTargets project={props.project} workspace={props.workspace} />
+          <PromptInputV2Composer controller={props.input} />
+          <div class="wb-chat-suggestions">
+            <Show when={modes()?.current() !== "plan"}>
+              <button type="button" disabled={!available("plan")} onClick={() => select("plan")}>
+                {language.t("workbench.chat.planIdea")} <kbd>⇧Tab</kbd>
+              </button>
+            </Show>
+            <Show when={modes()?.current() !== "multitask"}>
+              <button
+                type="button"
+                disabled={!available("multitask")}
+                title={available("multitask") ? undefined : language.t("workbench.chat.modeUnavailable")}
+                onClick={() => select("multitask")}
+              >
+                {language.t("workbench.chat.multitask")}
+              </button>
+            </Show>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div class="@container relative flex flex-col min-h-0 h-full flex-1 overflow-hidden">

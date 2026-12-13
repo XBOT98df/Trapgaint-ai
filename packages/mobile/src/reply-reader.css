@@ -1,0 +1,131 @@
+html[data-native-mobile]
+  [data-platform="android"]
+  [data-slot="workbench-chat"]
+  [data-slot="text-part-copy-wrapper"]
+  button.wb-phone-read-reply {
+  --wb-icon-size: 16px;
+  display: inline-flex;
+  width: auto;
+  min-height: 44px;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 8px;
+  border-radius: 8px;
+  font: var(--phone-type-caption);
+  color: var(--wb-subtle);
+}
+
+html[data-native-mobile] body[data-workbench-theme] [data-component="dialog-v2"] .wb-phone-reader {
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  background: var(--wb-editor);
+  color: var(--wb-text);
+  box-shadow: none;
+
+  .wb-phone-reader-content {
+    min-height: 0 !important;
+    align-items: stretch;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    overflow: hidden;
+  }
+
+  [data-slot="dialog-header"] {
+    min-height: 52px;
+    align-items: center;
+    padding: 4px 8px 4px var(--phone-inset);
+    border-block-end: 1px solid var(--wb-line);
+  }
+
+  [data-slot="dialog-header-title"] {
+    font: var(--phone-type-label);
+  }
+
+  .wb-phone-reader-close {
+    --wb-icon-size: 18px;
+    display: grid;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    border-radius: 50%;
+  }
+
+  .wb-phone-reader-body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 24px clamp(20px, 5vw, 32px) 40px;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  [data-component="markdown"] {
+    max-width: 62ch;
+    margin-inline: auto;
+    font: var(--phone-type-body);
+    font-size: 1.0625rem;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+
+    h1 {
+      font: var(--phone-type-title);
+      letter-spacing: -0.02em;
+    }
+    h2 {
+      font: var(--phone-type-label);
+      font-size: 1.125rem;
+      line-height: 1.45;
+      font-weight: 600;
+    }
+    :is(h3, h4, h5, h6) {
+      font: var(--phone-type-label);
+      font-weight: 600;
+    }
+    > p:not(:last-child),
+    > [data-markdown-block]:not(:last-child) > p {
+      margin-block-end: 1em;
+    }
+    pre {
+      line-height: 1.55;
+      overflow-wrap: normal;
+    }
+  }
+
+  [data-component="markdown"] + [data-component="markdown"] {
+    margin-block-start: 1em;
+  }
+
+  .wb-phone-reader-footer {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 8px var(--phone-inset);
+    border-block-start: 1px solid var(--wb-line);
+  }
+
+  .wb-phone-reader-footer button {
+    min-height: 44px;
+    padding-inline: 16px;
+    border-radius: 24px;
+    background: var(--phone-field);
+    color: var(--wb-text);
+    font: var(--phone-type-control);
+  }
+
+  .wb-phone-reader-footer [role="status"] {
+    flex-basis: 100%;
+    font: var(--phone-type-caption);
+  }
+
+  button:active {
+    background: var(--wb-active);
+  }
+
+  :is(button, article):focus-visible {
+    outline: 2px solid var(--wb-focus);
+    outline-offset: -2px;
+  }
+}

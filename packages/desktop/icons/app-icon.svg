@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>TrapGaint desktop app icon</title>
+  <desc>A satin silver eight-ray mark with a four-point opening, on a soft black tile. The lower-right reflection falls out of focus.</desc>
+  <defs>
+    <path id="tile" d="M 350 99 H 674 C 758 99 802 101 839 121 C 868 137 890 159 905 189 C 923 226 924 268 924 349 V 669 C 924 752 922 795 902 833 C 887 862 864 885 835 900 C 798 920 754 923 674 923 H 350 C 269 923 226 920 188 900 C 158 884 136 862 121 833 C 101 795 100 751 100 669 V 349 C 100 267 101 225 121 187 C 136 158 159 136 188 121 C 226 101 270 99 350 99 Z"/>
+    <path id="mark" fill-rule="evenodd" clip-rule="evenodd" d="
+        M -39 -255 L 39 -255 Q 49 -255 49 -245 L 49 -122.3 Q 49 -118.3 51.83 -121.12 L 138.59 -207.89
+        Q 145.66 -214.96 152.74 -207.89 L 207.89 -152.74 Q 214.96 -145.66 207.89 -138.59 L 121.12 -51.83 Q 118.3 -49 122.3 -49 L 245 -49
+        Q 255 -49 255 -39 L 255 39 Q 255 49 245 49 L 122.3 49 Q 118.3 49 121.12 51.83 L 207.89 138.59
+        Q 214.96 145.66 207.89 152.74 L 152.74 207.89 Q 145.66 214.96 138.59 207.89 L 51.83 121.12 Q 49 118.3 49 122.3 L 49 245
+        Q 49 255 39 255 L -39 255 Q -49 255 -49 245 L -49 122.3 Q -49 118.3 -51.83 121.12 L -138.59 207.89
+        Q -145.66 214.96 -152.74 207.89 L -207.89 152.74 Q -214.96 145.66 -207.89 138.59 L -121.12 51.83 Q -118.3 49 -122.3 49 L -245 49
+        Q -255 49 -255 39 L -255 -39 Q -255 -49 -245 -49 L -122.3 -49 Q -118.3 -49 -121.12 -51.83 L -207.89 -138.59
+        Q -214.96 -145.66 -207.89 -152.74 L -152.74 -207.89 Q -145.66 -214.96 -138.59 -207.89 L -51.83 -121.12 Q -49 -118.3 -49 -122.3 L -49 -245
+        Q -49 -255 -39 -255 Z M 0 -151 C 5 -65 60 -6 151 0 C 62 5 5 63 0 151 C -5 63 -62 5 -151 0 C -60 -6 -5 -65 0 -151 Z"/>
+    <clipPath id="tile-clip"><use xlink:href="#tile"/></clipPath>
+    <clipPath id="mark-clip"><use xlink:href="#mark" clip-rule="evenodd"/></clipPath>
+
+    <radialGradient id="graphite" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(512 415) scale(506 479)">
+      <stop stop-color="#575556"/>
+      <stop offset=".22" stop-color="#4b494a"/>
+      <stop offset=".42" stop-color="#393738"/>
+      <stop offset=".63" stop-color="#262425"/>
+      <stop offset=".81" stop-color="#1a1a1a"/>
+      <stop offset="1" stop-color="#080808"/>
+    </radialGradient>
+    <linearGradient id="tile-rim" x1="380" y1="99" x2="590" y2="923" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#686868"/>
+      <stop offset=".31" stop-color="#454545"/>
+      <stop offset=".69" stop-color="#333333"/>
+      <stop offset="1" stop-color="#515151"/>
+    </linearGradient>
+    <linearGradient id="metal" x1="-178" y1="-119" x2="208" y2="48" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#757475"/>
+      <stop offset=".19" stop-color="#a3a2a3"/>
+      <stop offset=".39" stop-color="#c2c1c2"/>
+      <stop offset=".65" stop-color="#e7e7e7"/>
+      <stop offset=".86" stop-color="#fafafa"/>
+      <stop offset="1" stop-color="#dedede"/>
+    </linearGradient>
+    <path id="flute" d="M 0 0 L -124.264 -300 H 124.264 Z"/>
+    <radialGradient id="arm-weight" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="255">
+      <stop offset=".26" stop-color="black"/><stop offset=".61" stop-color="#8a8a8a"/>
+      <stop offset=".84" stop-color="white"/>
+    </radialGradient>
+    <mask id="arm-ends" maskUnits="userSpaceOnUse" x="-260" y="-260" width="520" height="520">
+      <rect x="-260" y="-260" width="520" height="520" fill="url(#arm-weight)"/>
+    </mask>
+    <linearGradient id="light-left" x1="-49" y1="-225" x2="49" y2="-208" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#858485" stop-opacity=".50"/>
+      <stop offset=".12" stop-color="#ffffff" stop-opacity=".58"/>
+      <stop offset=".43" stop-color="#f8f8f8" stop-opacity=".50"/>
+      <stop offset=".56" stop-color="#e4e3e4" stop-opacity=".28"/>
+      <stop offset=".82" stop-color="#444344" stop-opacity=".29"/>
+      <stop offset="1" stop-color="#3b3a3b" stop-opacity=".29"/>
+    </linearGradient>
+    <linearGradient id="light-right" xlink:href="#light-left" x1="49" y1="-225" x2="-49" y2="-208" gradientUnits="userSpaceOnUse"/>
+    <filter id="reflection" x="-20%" y="-85%" width="140%" height="270%"><feGaussianBlur stdDeviation="13"/></filter>
+    <filter id="brushed" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".015 .64" numOctaves="2" seed="9"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+    <linearGradient id="wall" x1="-201" y1="-155" x2="202" y2="190" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#454445"/><stop offset=".26" stop-color="#909090"/>
+      <stop offset=".46" stop-color="#424142"/><stop offset=".72" stop-color="#686768"/><stop offset="1" stop-color="#353435"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="-171" y1="-190" x2="174" y2="207" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fafafa"/><stop offset=".31" stop-color="#eaeaea"/><stop offset=".51" stop-color="#8b8a8b"/>
+      <stop offset=".75" stop-color="#bdbdbd"/><stop offset="1" stop-color="#f4f4f4"/>
+    </linearGradient>
+    <filter id="ambient-shadow" x="-25%" y="-25%" width="150%" height="160%"><feGaussianBlur stdDeviation="15"/></filter>
+    <filter id="contact-shadow" x="-25%" y="-25%" width="150%" height="160%"><feGaussianBlur stdDeviation="4.5"/></filter>
+    <filter id="cast-shadow" x="-30%" y="-30%" width="170%" height="180%"><feGaussianBlur stdDeviation="15"/></filter>
+    <filter id="rim-diffusion" x="-15%" y="-15%" width="130%" height="130%"><feGaussianBlur stdDeviation="10"/></filter>
+    <filter id="defocus" x="-22%" y="-22%" width="144%" height="144%"><feGaussianBlur stdDeviation="14"/></filter>
+    <filter id="spill" x="-28%" y="-28%" width="156%" height="156%"><feGaussianBlur stdDeviation="27"/></filter>
+
+    <!-- Opposing masks keep the northwest edge in focus and soften the southeast reflection. -->
+    <linearGradient id="focus-weight" x1="-127" y1="-155" x2="171" y2="167" gradientUnits="userSpaceOnUse">
+      <stop offset=".44" stop-color="white"/><stop offset=".56" stop-color="#ededed"/>
+      <stop offset=".73" stop-color="#555"/><stop offset=".88" stop-color="black"/>
+    </linearGradient>
+    <linearGradient id="diffusion-weight" x1="-127" y1="-155" x2="171" y2="167" gradientUnits="userSpaceOnUse">
+      <stop offset=".38" stop-color="black"/><stop offset=".48" stop-color="#4b4b4b"/>
+      <stop offset=".66" stop-color="white"/>
+    </linearGradient>
+    <mask id="in-focus" maskUnits="userSpaceOnUse" x="-360" y="-360" width="720" height="720">
+      <rect x="-360" y="-360" width="720" height="720" fill="url(#focus-weight)"/>
+    </mask>
+    <mask id="diffused" maskUnits="userSpaceOnUse" x="-360" y="-360" width="720" height="720">
+      <rect x="-360" y="-360" width="720" height="720" fill="url(#diffusion-weight)"/>
+    </mask>
+    <filter id="grain" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".64" numOctaves="2" seed="17" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+    <g id="metalwork">
+      <g fill="url(#wall)">
+        <use xlink:href="#mark" transform="translate(1 5)"/>
+        <use xlink:href="#mark" transform="translate(.5 3)"/>
+      </g>
+      <use xlink:href="#mark" fill="url(#metal)"/>
+      <g clip-path="url(#mark-clip)">
+        <g mask="url(#arm-ends)">
+          <use xlink:href="#flute" transform="rotate(0)" fill="url(#light-left)" opacity="0.720"/>
+          <use xlink:href="#flute" transform="rotate(45)" fill="url(#light-left)" opacity="0.997"/>
+          <use xlink:href="#flute" transform="rotate(90)" fill="url(#light-left)" opacity="0.690"/>
+          <use xlink:href="#flute" transform="rotate(135)" fill="url(#light-right)" opacity="0.021"/>
+          <use xlink:href="#flute" transform="rotate(180)" fill="url(#light-right)" opacity="0.720"/>
+          <use xlink:href="#flute" transform="rotate(225)" fill="url(#light-right)" opacity="0.997"/>
+          <use xlink:href="#flute" transform="rotate(270)" fill="url(#light-right)" opacity="0.690"/>
+          <use xlink:href="#flute" transform="rotate(315)" fill="url(#light-left)" opacity="0.021"/>
+        </g>
+        <path d="M -320 -180 C -131 -74 75 -24 290 -82" fill="none" stroke="#fffffd" stroke-width="36" opacity=".25" filter="url(#reflection)"/>
+        <rect x="-260" y="-260" width="520" height="520" filter="url(#brushed)" opacity=".028"/>
+        <path d="M 0 -163 C 8 -69 67 -8 163 0 L 151 0 C 60 -6 5 -65 0 -151 Z" transform="rotate(0)" fill="#f5f5f5" opacity=".3"/>
+        <path d="M 0 -163 C 8 -69 67 -8 163 0 L 151 0 C 60 -6 5 -65 0 -151 Z" transform="rotate(90)" fill="#ffffff" opacity=".38"/>
+        <path d="M 0 -163 C 8 -69 67 -8 163 0 L 151 0 C 60 -6 5 -65 0 -151 Z" transform="rotate(180)" fill="#6e6d6e" opacity=".35"/>
+        <path d="M 0 -163 C 8 -69 67 -8 163 0 L 151 0 C 60 -6 5 -65 0 -151 Z" transform="rotate(270)" fill="#373637" opacity=".38"/>
+        <use xlink:href="#mark" fill="none" stroke="url(#edge)" stroke-width="2.2"/>
+      </g>
+    </g>
+  </defs>
+
+  <use xlink:href="#tile" transform="translate(0 15)" fill="#050505" opacity=".29" filter="url(#ambient-shadow)"/>
+  <use xlink:href="#tile" transform="translate(0 4)" fill="#080808" opacity=".60" filter="url(#contact-shadow)"/>
+  <use xlink:href="#tile" fill="url(#graphite)"/>
+  <g clip-path="url(#tile-clip)">
+    <use xlink:href="#tile" fill="none" stroke="url(#tile-rim)" stroke-width="23" filter="url(#rim-diffusion)" opacity=".82"/>
+    <rect x="99" y="98" width="826" height="826" filter="url(#grain)" opacity=".010"/>
+    <use xlink:href="#tile" fill="none" stroke="#989898" stroke-width="3" opacity=".40"/>
+  </g>
+
+  <g transform="translate(512 501)">
+    <use xlink:href="#mark" transform="translate(1 11)" fill="#000" opacity=".42" filter="url(#cast-shadow)"/>
+    <use xlink:href="#mark" transform="translate(1 6)" fill="#050505" opacity=".52" filter="url(#contact-shadow)"/>
+    <g mask="url(#diffused)">
+      <use xlink:href="#metalwork" opacity=".20" filter="url(#spill)"/>
+      <use xlink:href="#metalwork" filter="url(#defocus)"/>
+    </g>
+    <use xlink:href="#metalwork" mask="url(#in-focus)"/>
+  </g>
+</svg>

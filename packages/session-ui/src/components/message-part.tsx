@@ -96,12 +96,13 @@ import { groupableTool, HIDDEN_TOOLS, toolFailed, toolGroupBreaks } from "./tool
 import { readShellTokens, writeShellTokens } from "./shell-token-cache"
 import { readTerminalScroll, terminalAtBottom, terminalFollowTop, writeTerminalScroll } from "./terminal-scroll"
 import { toolGroupSummary } from "./tool-group-summary"
+export { completedToolEditChanges } from "./tool-group-summary"
 import { animate, type AnimationPlaybackControls } from "motion"
 import { attached, inline, kind, typeLabel } from "./message-file"
 import { readPartText } from "./message-part-text"
 import { SessionProgressIndicatorV2 } from "../v2/components/session-progress-indicator-v2"
 
-async function writeClipboard(text: string): Promise<boolean> {
+export async function writeClipboard(text: string): Promise<boolean> {
   const body = typeof document === "undefined" ? undefined : document.body
   if (body) {
     const textarea = document.createElement("textarea")
@@ -376,6 +377,7 @@ export type UserMessageComment = {
 export interface MessagePartProps {
   part: PartType
   message: MessageType
+  getParts?: (messageID: string) => PartType[]
   hideDetails?: boolean
   defaultOpen?: boolean
   toolOpen?: boolean
@@ -386,6 +388,7 @@ export interface MessagePartProps {
   showAssistantCopyPartID?: string | null
   turnDurationMs?: number
   useV2Actions?: boolean
+  afterCopy?: JSX.Element
 }
 
 function MessageActionButton(
@@ -516,7 +519,7 @@ function createPacedValue(getValue: () => string, live?: () => boolean) {
   return value
 }
 
-function PacedMarkdown(props: { text: string; cacheKey: string; streaming: boolean }) {
+export function PacedMarkdown(props: { text: string; cacheKey: string; streaming: boolean }) {
   const value = createPacedValue(
     () => props.text,
     () => props.streaming,
@@ -1127,6 +1130,7 @@ export { partDefaultOpen } from "./part-default-open"
 
 export function AssistantParts(props: {
   messages: AssistantMessage[]
+  getParts?: (messageID: string) => PartType[]
   showAssistantCopyPartID?: string | null
   turnDurationMs?: number
   useV2Actions?: boolean
@@ -1139,18 +1143,16 @@ export function AssistantParts(props: {
   const emptyParts: PartType[] = []
   const emptyTools: ToolPart[] = []
   const msgs = createMemo(() => index(props.messages))
+  const getParts = (messageID: string) => props.getParts?.(messageID) ?? list(data.store.part?.[messageID], emptyParts)
   const part = createMemo(
-    () =>
-      new Map(
-        props.messages.map((message) => [message.id, index(list(data.store.part?.[message.id], emptyParts))] as const),
-      ),
+    () => new Map(props.messages.map((message) => [message.id, index(getParts(message.id))] as const)),
   )
 
   const grouped = createMemo(
     () =>
       groupParts(
         props.messages.flatMap((message) =>
-          list(data.store.part?.[message.id], emptyParts)
+          getParts(message.id)
             .filter((part) => renderable(part, props.showReasoningSummaries ?? true))
             .map((part) => ({
               messageID: message.id,
@@ -1270,6 +1272,7 @@ export function AssistantParts(props: {
                       <Part
                         part={item()!}
                         message={message()!}
+                        getParts={getParts}
                         showAssistantCopyPartID={props.showAssistantCopyPartID}
                         turnDurationMs={props.turnDurationMs}
                         useV2Actions={props.useV2Actions}
@@ -1510,6 +1513,7 @@ export function AssistantMessageDisplay(props: {
                     <Part
                       part={item()!}
                       message={props.message}
+                      getParts={() => props.parts}
                       showAssistantCopyPartID={props.showAssistantCopyPartID}
                       useV2Actions={props.useV2Actions}
                     />
@@ -1995,6 +1999,7 @@ export function Part(props: MessagePartProps) {
         component={component()}
         part={props.part}
         message={props.message}
+        getParts={props.getParts}
         hideDetails={props.hideDetails}
         defaultOpen={props.defaultOpen}
         toolOpen={props.toolOpen}
@@ -2005,6 +2010,7 @@ export function Part(props: MessagePartProps) {
         showAssistantCopyPartID={props.showAssistantCopyPartID}
         turnDurationMs={props.turnDurationMs}
         useV2Actions={props.useV2Actions}
+        afterCopy={props.afterCopy}
       />
     </Show>
   )
@@ -2304,16 +2310,13 @@ PART_MAPPING["text"] = function TextPartDisplay(props) {
     return formatDurationSeconds(i18n, numfmt(), Math.round(ms / 1000))
   })
 
-  const meta = createMemo(() => "")
-
   const streaming = createMemo(
     () => props.message.role === "assistant" && typeof (props.message as AssistantMessage).time.completed !== "number",
   )
   const text = () => readPartText(data.store.part_text_accum_delta, part())
+  const messageParts = () => props.getParts?.(props.message.id) ?? data.store.part?.[props.message.id] ?? []
   const isLastTextPart = createMemo(() => {
-    const last = (data.store.part?.[props.message.id] ?? [])
-      .filter((item): item is TextPart => item?.type === "text" && !!item.text?.trim())
-      .at(-1)
+    const last = messageParts().findLast((item) => item?.type === "text" && !!item.text?.trim())
     return last?.id === part().id
   })
   const showCopy = createMemo(() => {
@@ -2331,7 +2334,7 @@ PART_MAPPING["text"] = function TextPartDisplay(props) {
      in grey so the one thing at full contrast is the answer the turn ends on. */
   const commentary = createMemo(() => {
     if (props.message.role !== "assistant") return false
-    const parts = data.store.part?.[props.message.id] ?? []
+    const parts = messageParts()
     const index = parts.findIndex((item) => item?.id === part().id)
     if (index < 0) return false
     return parts
@@ -2368,11 +2371,7 @@ PART_MAPPING["text"] = function TextPartDisplay(props) {
               onClick={handleCopy}
               aria-label={copied() ? i18n.t("ui.message.copied") : i18n.t("ui.message.copyResponse")}
             />
-            <Show when={meta()}>
-              <span data-slot="text-part-meta" class="text-12-regular text-text-weak cursor-default">
-                {meta()}
-              </span>
-            </Show>
+            {props.afterCopy}
           </div>
         </Show>
       </div>

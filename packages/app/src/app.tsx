@@ -47,10 +47,10 @@ import { GlobalProvider, useGlobal } from "@/context/global"
 import { HighlightsProvider } from "@/context/highlights"
 import { LanguageProvider, type Locale, useLanguage } from "@/context/language"
 import { LayoutProvider } from "@/context/layout"
-import { ModelsProvider } from "@/context/models"
+import { ModelPreferencesProvider, ModelsProvider } from "@/context/models"
 import { NotificationProvider } from "@/context/notification"
 import { PermissionProvider } from "@/context/permission"
-import { usePlatform } from "@/context/platform"
+import { isAgentWorkbench, usePlatform } from "@/context/platform"
 import { PromptProvider } from "@/context/prompt"
 import { ServerConnection, ServerProvider, serverName, useServer } from "@/context/server"
 import { SettingsProvider, useSettings } from "@/context/settings"
@@ -71,6 +71,7 @@ import { NewHome } from "@/pages/home"
 import { LegacyHome } from "@/pages/home/legacy-home"
 
 const NewSession = lazy(() => import("@/pages/new-session"))
+const DesktopWorkbench = lazy(() => import("@/pages/workbench/desktop-workbench"))
 
 const SessionRoute = () => {
   const settings = useSettings()
@@ -128,7 +129,7 @@ function TargetServerRoute(props: ParentProps) {
   )
 }
 
-const TargetSessionRoute = () => (
+export const TargetSessionRoute = () => (
   <TargetServerRoute>
     <TargetSessionRouteContent />
   </TargetServerRoute>
@@ -183,7 +184,7 @@ function LegacyServerLayout(props: ParentProps<{ serverScoped?: JSX.Element }>) 
   )
 }
 
-function DraftRoute() {
+export function DraftRoute() {
   const [search] = useSearchParams<{ draftId?: string }>()
   const settings = useSettings()
   const tabs = useTabs()
@@ -317,7 +318,9 @@ function SharedProviders(props: ParentProps) {
       <BodyDesignClass />
       <CommandProvider>
         <DesktopCommands />
-        <HighlightsProvider>{props.children}</HighlightsProvider>
+        <ModelPreferencesProvider>
+          <HighlightsProvider>{props.children}</HighlightsProvider>
+        </ModelPreferencesProvider>
       </CommandProvider>
     </>
   )
@@ -370,10 +373,12 @@ function LegacyServerScopedShell(props: ServerScopedShellProps) {
 }
 
 function NewAppLayout(props: ParentProps<{ serverScoped?: JSX.Element }>) {
+  const platform = usePlatform()
+  const Layout = isAgentWorkbench(platform) ? DesktopWorkbench : NewLayout
   return (
     <SelectedServerProviders>
       <ServerScopedProviders serverScoped={props.serverScoped}>
-        <NewLayout>{props.children}</NewLayout>
+        <Layout>{props.children}</Layout>
       </ServerScopedProviders>
     </SelectedServerProviders>
   )
@@ -425,10 +430,12 @@ export function AppBaseProviders(
     onNativeTranslations?: Parameters<typeof LanguageProvider>[0]["onNativeTranslations"]
   }>,
 ) {
+  const platform = usePlatform()
   return (
     <MetaProvider>
       <Font />
       <ThemeProvider
+        enableColorScheme={isAgentWorkbench(platform)}
         onThemeApplied={(_, mode, scheme) => {
           void window.api?.setTitlebar?.({ mode, scheme })
         }}
@@ -437,6 +444,7 @@ export function AppBaseProviders(
           <UiI18nBridge>
             <ErrorBoundary
               fallback={(error) => {
+                platform.dismissLaunchSplash?.()
                 Sentry.captureException(error)
                 return <ErrorPage error={error} />
               }}
@@ -458,6 +466,7 @@ export function AppBaseProviders(
 }
 
 function ConnectionGate(props: ParentProps<{ disableHealthCheck?: boolean; startup?: Promise<void> }>) {
+  const platform = usePlatform()
   const server = useServer()
   const checkServerHealth = useCheckServerHealth()
 
@@ -497,6 +506,12 @@ function ConnectionGate(props: ParentProps<{ disableHealthCheck?: boolean; start
     () => startupHealthCheck.latest === true && ["unresolved", "pending"].includes(startup.state),
   )
   const loading = createMemo(() => checking() || startupChecking())
+
+  createEffect(() => {
+    if (!platform.dismissLaunchSplash || startupHealthCheck.state !== "ready") return
+    if (startupHealthCheck.latest && startup.state !== "ready") return
+    platform.dismissLaunchSplash()
+  })
 
   return (
     <>

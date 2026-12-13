@@ -1,6 +1,6 @@
 // @refresh reload
 
-import { createEffect, onMount } from "solid-js"
+import { createEffect, createMemo, onMount } from "solid-js"
 import { createStore } from "solid-js/store"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { createSimpleContext } from "../context/helper"
@@ -125,24 +125,16 @@ function ensureThemeStyleElement(): HTMLStyleElement {
   return element
 }
 
-function getSystemMode(): "light" | "dark" {
-  return "dark"
-}
-
-function applyThemeCss(theme: DesktopTheme, themeId: string, _mode: "light" | "dark") {
-  const isDark = true
-  const variant = theme.dark
+function applyThemeCss(theme: DesktopTheme, themeId: string, mode: "light" | "dark") {
+  const isDark = mode === "dark"
+  const variant = theme[mode]
   const tokens = resolveThemeVariant(variant, isDark)
   const css = themeToCss(tokens)
   const v2 = themeV2ToCss(resolveThemeVariantV2(variant, isDark))
 
-  if (themeId !== "oc-2") {
-    write(STORAGE_KEYS.THEME_CSS_DARK, `${css}\n  ${v2}`)
-  }
-
   const fullCss = `:root {
-  color-scheme: dark;
-  --text-mix-blend-mode: plus-lighter;
+  color-scheme: ${mode};
+  --text-mix-blend-mode: ${isDark ? "plus-lighter" : "multiply"};
   ${css}
   ${v2}
 }`
@@ -150,12 +142,13 @@ function applyThemeCss(theme: DesktopTheme, themeId: string, _mode: "light" | "d
   document.getElementById("oc-theme-preload")?.remove()
   ensureThemeStyleElement().textContent = fullCss
   document.documentElement.dataset.theme = themeId
-  document.documentElement.dataset.colorScheme = "dark"
-  document.documentElement.style.backgroundColor = "#080808"
+  document.documentElement.dataset.colorScheme = mode
+  const background =
+    document.documentElement.style.getPropertyValue("--shell-bg-" + mode).trim() || (isDark ? "#080808" : "#fafafa")
+  document.documentElement.style.backgroundColor = background
 
-  // Update theme-color meta tag to match light/dark mode
   const meta = document.querySelector('meta[name="theme-color"]')
-  if (meta) meta.setAttribute("content", "#080808")
+  if (meta) meta.setAttribute("content", background)
 }
 
 function cacheThemeVariants(theme: DesktopTheme, themeId: string) {
@@ -174,22 +167,32 @@ export const { use: useTheme, provider: ThemeProvider } = createSimpleContext({
   name: "Theme",
   init: (props: {
     defaultTheme?: string
+    enableColorScheme?: boolean
     onThemeApplied?: (theme: DesktopTheme, mode: "light" | "dark", scheme: ColorScheme) => void
   }) => {
     const themeId = normalize(read(STORAGE_KEYS.THEME_ID) ?? props.defaultTheme) ?? "oc-2"
-    const colorScheme: ColorScheme = "dark"
-    const mode: "light" | "dark" = "dark"
+    const allowedScheme = (value: string | null): ColorScheme =>
+      props.enableColorScheme && (value === "light" || value === "system") ? value : "dark"
+    const media =
+      props.enableColorScheme && typeof window === "object"
+        ? window.matchMedia("(prefers-color-scheme: dark)")
+        : undefined
     const [store, setStore] = createStore({
       themes: {
         "oc-2": oc2Theme,
       } as Record<string, DesktopTheme>,
       themeId,
-      colorScheme: colorScheme as ColorScheme,
-      mode: mode as "light" | "dark",
+      colorScheme: allowedScheme(read(STORAGE_KEYS.COLOR_SCHEME)),
+      systemDark: media?.matches ?? true,
       previewThemeId: null as string | null,
       previewScheme: null as ColorScheme | null,
     })
 
+    const scheme = () => store.previewScheme ?? store.colorScheme
+    const mode = createMemo(() => {
+      const value = scheme()
+      return value === "system" ? (store.systemDark ? "dark" : "light") : value
+    })
     const loads = new Map<string, Promise<DesktopTheme | undefined>>()
 
     const load = (id: string) => {
@@ -212,11 +215,6 @@ export const { use: useTheme, provider: ThemeProvider } = createSimpleContext({
         })
       loads.set(next, task)
       return task
-    }
-
-    const applyTheme = (theme: DesktopTheme, themeId: string, _mode: "light" | "dark", _scheme: ColorScheme) => {
-      applyThemeCss(theme, themeId, "dark")
-      props.onThemeApplied?.(theme, "dark", "dark")
     }
 
     const ids = () => {
@@ -245,31 +243,25 @@ export const { use: useTheme, provider: ThemeProvider } = createSimpleContext({
           cacheThemeVariants(theme, next)
         })
       }
-      if (e.key === STORAGE_KEYS.COLOR_SCHEME && e.newValue) {
-        setStore("colorScheme", "dark")
-        setStore("mode", "dark")
-      }
+      if (e.key === STORAGE_KEYS.COLOR_SCHEME || e.key === null)
+        setStore("colorScheme", allowedScheme(read(STORAGE_KEYS.COLOR_SCHEME)))
     }
 
     onMount(() => {
       makeEventListener(window, "storage", onStorage)
 
-      const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)")
-      const onMedia = () => {
-        setStore("mode", "dark")
-      }
-      makeEventListener(mediaQuery, "change", onMedia)
+      if (media) makeEventListener(media, "change", (event) => setStore("systemDark", event.matches))
 
       const rawTheme = read(STORAGE_KEYS.THEME_ID)
       const savedTheme = normalize(rawTheme ?? props.defaultTheme) ?? "oc-2"
-      write(STORAGE_KEYS.COLOR_SCHEME, "dark")
+      const savedScheme = allowedScheme(read(STORAGE_KEYS.COLOR_SCHEME))
+      write(STORAGE_KEYS.COLOR_SCHEME, savedScheme)
       if (rawTheme && rawTheme !== savedTheme) {
         write(STORAGE_KEYS.THEME_ID, savedTheme)
         clear()
       }
       if (savedTheme !== store.themeId) setStore("themeId", savedTheme)
-      setStore("colorScheme", "dark")
-      setStore("mode", "dark")
+      setStore("colorScheme", savedScheme)
       void load(savedTheme).then((theme) => {
         if (!theme || store.themeId !== savedTheme) return
         cacheThemeVariants(theme, savedTheme)
@@ -277,9 +269,15 @@ export const { use: useTheme, provider: ThemeProvider } = createSimpleContext({
     })
 
     createEffect(() => {
-      const theme = store.themes[store.themeId]
+      const id = store.previewThemeId ?? store.themeId
+      const theme = store.themes[id]
       if (!theme) return
-      applyTheme(theme, store.themeId, store.mode, store.colorScheme)
+      applyThemeCss(theme, id, mode())
+      if (props.enableColorScheme) {
+        document.documentElement.classList.toggle("dark", mode() === "dark")
+        document.documentElement.style.colorScheme = mode()
+      }
+      props.onThemeApplied?.(theme, mode(), scheme())
     })
 
     const setTheme = (id: string) => {
@@ -305,16 +303,16 @@ export const { use: useTheme, provider: ThemeProvider } = createSimpleContext({
       })
     }
 
-    const setColorScheme = (_scheme: ColorScheme) => {
-      setStore("colorScheme", "dark")
-      write(STORAGE_KEYS.COLOR_SCHEME, "dark")
-      setStore("mode", "dark")
+    const setColorScheme = (value: ColorScheme) => {
+      const next = allowedScheme(value)
+      write(STORAGE_KEYS.COLOR_SCHEME, next)
+      setStore("colorScheme", next)
     }
 
     return {
       themeId: () => store.themeId,
       colorScheme: () => store.colorScheme,
-      mode: () => store.mode,
+      mode,
       ids,
       name: (id: string) => store.themes[id]?.name ?? names[id] ?? id,
       loadThemes,
@@ -327,20 +325,9 @@ export const { use: useTheme, provider: ThemeProvider } = createSimpleContext({
         if (!next) return
         if (next !== "oc-2" && !knownThemes().has(next) && !store.themes[next]) return
         setStore("previewThemeId", next)
-        void load(next).then((theme) => {
-          if (!theme || store.previewThemeId !== next) return
-          applyTheme(theme, next, "dark", "dark")
-        })
+        void load(next)
       },
-      previewColorScheme: (_scheme: ColorScheme) => {
-        setStore("previewScheme", "dark")
-        const id = store.previewThemeId ?? store.themeId
-        void load(id).then((theme) => {
-          if (!theme) return
-          if ((store.previewThemeId ?? store.themeId) !== id) return
-          applyTheme(theme, id, "dark", "dark")
-        })
-      },
+      previewColorScheme: (value: ColorScheme) => setStore("previewScheme", allowedScheme(value)),
       commitPreview: () => {
         if (store.previewThemeId) {
           setTheme(store.previewThemeId)
@@ -348,17 +335,9 @@ export const { use: useTheme, provider: ThemeProvider } = createSimpleContext({
         if (store.previewScheme) {
           setColorScheme(store.previewScheme)
         }
-        setStore("previewThemeId", null)
-        setStore("previewScheme", null)
+        setStore({ previewThemeId: null, previewScheme: null })
       },
-      cancelPreview: () => {
-        setStore("previewThemeId", null)
-        setStore("previewScheme", null)
-        void load(store.themeId).then((theme) => {
-          if (!theme) return
-          applyTheme(theme, store.themeId, store.mode, store.colorScheme)
-        })
-      },
+      cancelPreview: () => setStore({ previewThemeId: null, previewScheme: null }),
     }
   },
 })

@@ -2,6 +2,7 @@ export type EmbeddedServer = {
   url: string
   username: string
   password: string
+  defaultDirectory?: string
 }
 
 /** Why one `start()` did not produce a server. `permanent` is the difference between a runtime that
@@ -65,5 +66,11 @@ export function parseServerReady(raw: unknown): EmbeddedServer | undefined {
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return
   if (!LOOPBACK.has(parsed.hostname)) return
-  return { url: parsed.origin, username, password }
+  const directory = value.defaultDirectory
+  return {
+    url: parsed.origin,
+    username,
+    password,
+    defaultDirectory: typeof directory === "string" && directory.startsWith("/") ? directory : undefined,
+  }
 }

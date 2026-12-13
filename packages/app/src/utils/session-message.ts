@@ -6,7 +6,10 @@ import type {
   SessionMessageUser,
 } from "@trapgaint-ai/client/promise"
 import type { AssistantMessage, FilePart, Message, Part, ToolPart, UserMessage } from "@trapgaint-ai/sdk/v2"
+import { sessionMessagePartID } from "@trapgaint-ai/session-ui/message-part-order"
 import { Option, Schema } from "effect"
+
+export { sessionMessagePartID }
 
 const emptyTokens = { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } }
 const emptyModel: { id: string; providerID: string; variant?: string } = { id: "", providerID: "" }
@@ -180,10 +183,6 @@ function shellPart(sessionID: string, message: SessionMessageShell): ToolPart {
     tool: "bash",
     state,
   }
-}
-
-export function sessionMessagePartID(messageID: string, type: "text" | "reasoning", ordinal: number) {
-  return `${messageID}:${type}:${ordinal}`
 }
 
 function userMessage(

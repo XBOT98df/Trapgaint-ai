@@ -1,6 +1,6 @@
 import { createSimpleContext } from "@trapgaint-ai/ui/context"
 import { useDialog } from "@trapgaint-ai/ui/context/dialog"
-import { type Accessor, createEffect, createMemo, onCleanup, onMount } from "solid-js"
+import { type Accessor, createContext, createEffect, createMemo, onCleanup, onMount, useContext } from "solid-js"
 import { createStore } from "solid-js/store"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { useLanguage } from "@/context/language"
@@ -109,9 +109,12 @@ export type CommandCatalogItem = {
   hidden?: boolean
 }
 
+export const CommandScope = createContext<Accessor<boolean>>(() => true)
+
 export type CommandRegistration = {
   key?: string
   options: Accessor<CommandOption[]>
+  active?: Accessor<boolean>
 }
 
 export function addCommandRegistration(registrations: CommandRegistration[], entry: CommandRegistration) {
@@ -121,6 +124,7 @@ export function addCommandRegistration(registrations: CommandRegistration[], ent
 export function activeCommandRegistrations(registrations: CommandRegistration[]) {
   const keys = new Set<string>()
   return registrations.filter((entry) => {
+    if (entry.active && !entry.active()) return false
     if (entry.key === undefined) return true
     if (keys.has(entry.key)) return false
     keys.add(entry.key)
@@ -391,6 +395,8 @@ export const { use: useCommand, provider: CommandProvider } = createSimpleContex
     }
 
     const showPalette = () => {
+      const search = optionMap().get("workbench.search")
+      if (search?.onSelect && !search.disabled) return search.onSelect("palette")
       run(PALETTE_ID, "palette")
     }
 
@@ -433,6 +439,7 @@ export const { use: useCommand, provider: CommandProvider } = createSimpleContex
       const entry: CommandRegistration = {
         key: id,
         options,
+        active: useContext(CommandScope),
       }
       setStore("registrations", (arr) => addCommandRegistration(arr, entry))
       onCleanup(() => {

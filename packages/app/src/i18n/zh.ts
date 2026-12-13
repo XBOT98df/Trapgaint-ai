@@ -1,8 +1,14 @@
 import { dict as en } from "./en"
+import { withWorkbench } from "./workbench"
 
 type Keys = keyof typeof en
 
-export const dict = {
+export const dict = withWorkbench({
+  "workbench.customize.add": "添加",
+  "workbench.sidebar.docs": "文档",
+  "workbench.sidebar.error": "错误",
+  "workbench.sidebar.retry": "重试",
+  "workbench.sidebar.showLess": "收起",
   "desktop.menu.app": "TrapGaint",
   "desktop.menu.file": "文件",
   "desktop.menu.edit": "编辑",
@@ -1247,4 +1253,4 @@ export const dict = {
   "provider.custom.format.openai": "OpenAI-compatible",
   "provider.custom.format.anthropic": "Anthropic-compatible",
   "settings.providers.customAnthropic.description": "Add an Anthropic-compatible provider by base URL.",
-} satisfies Partial<Record<Keys, string>>
+} satisfies Partial<Record<Keys, string>>)

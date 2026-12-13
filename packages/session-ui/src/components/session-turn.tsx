@@ -14,7 +14,8 @@ import { getDirectory, getFilename } from "@trapgaint-ai/core/util/path"
 import { createEffect, createMemo, createSignal, For, on, ParentProps, Show } from "solid-js"
 import { createStore } from "solid-js/store"
 import { Dynamic } from "solid-js/web"
-import { AssistantParts, Message, MessageDivider, PART_MAPPING, type UserActions } from "./message-part"
+import { AssistantParts, Message, MessageDivider, type UserActions } from "./message-part"
+import { orderedSessionParts } from "./message-part-order"
 import { Card } from "@trapgaint-ai/ui/card"
 import { Accordion } from "@trapgaint-ai/ui/accordion"
 import { StickyAccordionHeader } from "@trapgaint-ai/ui/sticky-accordion-header"
@@ -23,53 +24,10 @@ import { DiffChanges } from "@trapgaint-ai/ui/diff-changes"
 import { Icon } from "@trapgaint-ai/ui/icon"
 import { TextShimmer } from "@trapgaint-ai/ui/text-shimmer"
 import { SessionRetry } from "./session-retry"
-import { TextReveal } from "@trapgaint-ai/ui/text-reveal"
 import { createAutoScroll } from "@trapgaint-ai/ui/hooks"
 import { useI18n } from "@trapgaint-ai/ui/context/i18n"
-import { createIdlePhrase, turnActivity, type TurnActivity } from "./turn-activity"
+import { turnActivityLabel, turnProgress } from "./turn-activity"
 import { normalize } from "./session-diff"
-
-/* The status line names the call the turn is waiting on. Written out case by
-   case so `t()` keeps its literal-key typing. */
-function activityLabel(activity: TurnActivity, i18n: ReturnType<typeof useI18n>, idle: number) {
-  switch (activity) {
-    case "runningCommands":
-      return i18n.t("ui.sessionTurn.status.runningCommands")
-    case "gatheringContext":
-      return i18n.t("ui.sessionTurn.status.gatheringContext")
-    case "searchingCodebase":
-      return i18n.t("ui.sessionTurn.status.searchingCodebase")
-    case "searchingWeb":
-      return i18n.t("ui.sessionTurn.status.searchingWeb")
-    case "makingEdits":
-      return i18n.t("ui.sessionTurn.status.makingEdits")
-    case "delegating":
-      return i18n.t("ui.sessionTurn.status.delegating")
-    case "planning":
-      return i18n.t("ui.sessionTurn.status.planning")
-    case "thinking":
-      return idleLabel(idle, i18n)
-  }
-}
-
-/* With no call in flight the wording rotates, so a long stretch of reasoning
-   does not sit under one frozen phrase. */
-function idleLabel(index: number, i18n: ReturnType<typeof useI18n>) {
-  switch (index) {
-    case 0:
-      return i18n.t("ui.sessionTurn.status.idle.planning")
-    case 1:
-      return i18n.t("ui.sessionTurn.status.idle.working")
-    case 2:
-      return i18n.t("ui.sessionTurn.status.idle.weighing")
-    case 3:
-      return i18n.t("ui.sessionTurn.status.idle.lining")
-    case 4:
-      return i18n.t("ui.sessionTurn.status.idle.mulling")
-    default:
-      return i18n.t("ui.sessionTurn.status.idle.deciding")
-  }
-}
 
 function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value)
@@ -139,59 +97,6 @@ type SummaryDiff = (SnapshotFileDiff & { file: string }) | FileDiffInfo
 
 function summaryDiff(value: SnapshotFileDiff): value is SummaryDiff {
   return typeof value.file === "string"
-}
-
-const hidden = new Set(["todowrite"])
-
-function partState(part: PartType, showReasoningSummaries: boolean) {
-  if (part.type === "tool") {
-    if (hidden.has(part.tool)) return
-    if (part.tool === "question" && (part.state.status === "pending" || part.state.status === "running")) return
-    return "visible" as const
-  }
-  if (part.type === "text") return part.text?.trim() ? ("visible" as const) : undefined
-  if (part.type === "reasoning") {
-    if (showReasoningSummaries && part.text?.trim()) return "visible" as const
-    return
-  }
-  if (PART_MAPPING[part.type]) return "visible" as const
-  return
-}
-
-function clean(value: string) {
-  return value
-    .replace(/`([^`]+)`/g, "$1")
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-    .replace(/[*_~]+/g, "")
-    .trim()
-}
-
-function heading(text: string) {
-  const markdown = text.replace(/\r\n?/g, "\n")
-
-  const html = markdown.match(/<h[1-6][^>]*>([\s\S]*?)<\/h[1-6]>/i)
-  if (html?.[1]) {
-    const value = clean(html[1].replace(/<[^>]+>/g, " "))
-    if (value) return value
-  }
-
-  const atx = markdown.match(/^\s{0,3}#{1,6}[ \t]+(.+?)(?:[ \t]+#+[ \t]*)?$/m)
-  if (atx?.[1]) {
-    const value = clean(atx[1])
-    if (value) return value
-  }
-
-  const setext = markdown.match(/^([^\n]+)\n(?:=+|-+)\s*$/m)
-  if (setext?.[1]) {
-    const value = clean(setext[1])
-    if (value) return value
-  }
-
-  const strong = markdown.match(/^\s*(?:\*\*|__)(.+?)(?:\*\*|__)\s*$/m)
-  if (strong?.[1]) {
-    const value = clean(strong[1])
-    if (value) return value
-  }
 }
 
 export function SessionTurn(
@@ -342,6 +247,11 @@ export function SessionTurn(
   const error = createMemo(
     () => assistantMessages().find((m) => m.error && m.error.name !== "MessageAbortedError")?.error,
   )
+  const orderedParts = createMemo(() =>
+    orderedSessionParts(data.store.session_message?.[props.sessionID] ?? [], (id) =>
+      list(data.store.part?.[id], emptyParts),
+    ),
+  )
   const showAssistantCopyPartID = createMemo(() => {
     const messages = assistantMessages()
 
@@ -349,7 +259,7 @@ export function SessionTurn(
       const message = messages[i]
       if (!message) continue
 
-      const parts = list(data.store.part?.[message.id], emptyParts)
+      const parts = orderedParts()(message.id)
       for (let j = parts.length - 1; j >= 0; j--) {
         const part = parts[j]
         if (!part || part.type !== "text" || !part.text?.trim()) continue
@@ -394,38 +304,14 @@ export function SessionTurn(
     if (end < start) return undefined
     return end - start
   })
-  const assistantDerived = createMemo(() => {
-    let visible = 0
-    let reason: string | undefined
-    const show = showReasoningSummaries()
-    for (const message of assistantMessages()) {
-      for (const part of list(data.store.part?.[message.id], emptyParts)) {
-        if (partState(part, show) === "visible") {
-          visible++
-        }
-        if (part.type === "reasoning" && part.text) {
-          const h = heading(part.text)
-          if (h) reason = h
-        }
-      }
-    }
-    return { visible, reason }
-  })
-  const assistantVisible = createMemo(() => assistantDerived().visible)
-  const reasoningHeading = createMemo(() => assistantDerived().reason)
-  const idlePhrase = createIdlePhrase()
-  const thinkingLabel = createMemo(() =>
-    activityLabel(
-      turnActivity(assistantMessages().flatMap((message) => list(data.store.part?.[message.id], emptyParts))),
-      i18n,
-      idlePhrase(),
-    ),
-  )
-  const showThinking = createMemo(() => {
-    if (!working() || !!error()) return false
-    if (status().type === "retry") return false
-    if (showReasoningSummaries()) return assistantVisible() === 0
-    return true
+  const progress = createMemo(() => {
+    const latest = assistantMessages().at(-1)
+    if (!working() || status().type !== "busy" || latest?.error || compaction()) return
+    return turnProgress(
+      latest ? orderedParts()(latest.id) : emptyParts,
+      showReasoningSummaries(),
+      typeof latest?.time.completed === "number",
+    ).activity
   })
 
   const autoScroll = createAutoScroll({
@@ -459,9 +345,10 @@ export function SessionTurn(
                 </div>
               </Show>
               <Show when={assistantMessages().length > 0}>
-                <div data-slot="session-turn-assistant-content" aria-hidden={working()}>
+                <div data-slot="session-turn-assistant-content" aria-live="off">
                   <AssistantParts
                     messages={assistantMessages()}
+                    getParts={orderedParts()}
                     showAssistantCopyPartID={assistantCopyPartID()}
                     turnDurationMs={turnDurationMs()}
                     working={working()}
@@ -471,19 +358,13 @@ export function SessionTurn(
                   />
                 </div>
               </Show>
-              <Show when={showThinking()}>
-                <div data-slot="session-turn-thinking">
-                  <SolidThinkingOrb state="composing" size={20} />
-                  <TextShimmer text={thinkingLabel()} />
-                  <Show when={!showReasoningSummaries()}>
-                    <TextReveal
-                      text={reasoningHeading()}
-                      class="session-turn-thinking-heading"
-                      travel={25}
-                      duration={700}
-                    />
-                  </Show>
-                </div>
+              <Show when={progress()}>
+                {(activity) => (
+                  <div data-slot="session-turn-thinking" role="status">
+                    <SolidThinkingOrb state="composing" size={20} />
+                    <TextShimmer text={turnActivityLabel(activity(), i18n)} />
+                  </div>
+                )}
               </Show>
               <SessionRetry status={status()} show={active()} />
               <Show when={edited() > 0 && !working()}>

@@ -1,5 +1,5 @@
 import type { Part } from "@trapgaint-ai/sdk/v2"
-import { createSignal, onCleanup } from "solid-js"
+import type { UiI18n } from "@trapgaint-ai/ui/context/i18n"
 
 /** What a turn is busy with right now. The status line at the foot of an
  *  in-flight turn wears it, so a run of calls reads as "Running commands"
@@ -14,9 +14,8 @@ export type TurnActivity =
   | "delegating"
   | "planning"
 
-/** The last call to start is the one the turn is waiting on, so that is the one
- *  the status names. A turn with nothing in flight is back to thinking. */
-export function turnActivity(parts: readonly Part[]): TurnActivity {
+/** An unrecognized running tool already has its name and status on its own row. */
+export function turnActivity(parts: readonly Part[]): TurnActivity | undefined {
   const running = parts.findLast(
     (part) => part.type === "tool" && (part.state.status === "pending" || part.state.status === "running"),
   )
@@ -54,20 +53,27 @@ export function turnActivity(parts: readonly Part[]): TurnActivity {
     case "plan_exit":
       return "planning"
     default:
-      return "thinking"
+      return undefined
   }
 }
 
-/** How many wordings the idle status rotates through. Kept here so the two
- *  status lines that render it agree on the range. */
-export const IDLE_PHRASES = 6
+/** Only the current assistant message can own a live preview or a progress label. */
+export function turnProgress(
+  parts: readonly Part[],
+  showReasoning: boolean,
+  completed: boolean,
+): { activity?: TurnActivity; liveReasoningID?: string } {
+  const latest = parts.findLast(
+    (part) => part.type === "tool" || ((part.type === "text" || part.type === "reasoning") && !!part.text?.trim()),
+  )
+  if (latest?.type === "text") return {}
+  if (latest?.type === "reasoning") {
+    if (showReasoning && !completed && latest.time?.end === undefined) return { liveReasoningID: latest.id }
+    return { activity: "thinking" }
+  }
+  return { activity: completed ? "thinking" : turnActivity(parts) }
+}
 
-/** The idle status changes its wording while it waits, so a long stretch with no
- *  call in flight does not read as a frozen line. It rotates on its own slow
- *  clock -- the shimmer keeps sweeping across whatever word is up. */
-export function createIdlePhrase(count = IDLE_PHRASES, every = 5000) {
-  const [index, setIndex] = createSignal(Math.floor(Math.random() * count))
-  const timer = setInterval(() => setIndex((current) => (current + 1) % count), every)
-  onCleanup(() => clearInterval(timer))
-  return index
+export function turnActivityLabel(activity: TurnActivity, i18n: Pick<UiI18n, "t">) {
+  return i18n.t(`ui.sessionTurn.status.${activity}`)
 }

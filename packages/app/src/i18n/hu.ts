@@ -1,4 +1,5 @@
 import { DESKTOP_NATIVE_KEYS } from "./desktop-native"
+import { withWorkbench } from "./workbench"
 
 const desktop = [
   "TrapGaint",
@@ -93,8 +94,11 @@ const desktop = [
   "A kiválasztott mellékletek meghaladják a(z) {{limit}} MB-os korlátot",
 ]
 
-export const dict = {
-  ...Object.fromEntries(DESKTOP_NATIVE_KEYS.map((key, index) => [key, desktop[index]])),
+export const dict = withWorkbench({
+  "workbench.customize.add": "Hozzáadás",
+  "workbench.sidebar.error": "Hiba",
+  "workbench.sidebar.showLess": "Mutass kevesebbet",
+  ...Object.fromEntries(desktop.map((label, index) => [DESKTOP_NATIVE_KEYS[index], label])),
   "command.category.suggested": "Javasolt",
   "command.category.view": "Nézet",
   "command.category.project": "Projekt",
@@ -1191,4 +1195,4 @@ export const dict = {
   "provider.custom.format.openai": "OpenAI-compatible",
   "provider.custom.format.anthropic": "Anthropic-compatible",
   "settings.providers.customAnthropic.description": "Add an Anthropic-compatible provider by base URL.",
-}
+})

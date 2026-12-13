@@ -43,6 +43,8 @@ export type FatalRendererError = {
 }
 
 export type ElectronAPI = {
+  readPersonalInstructions: () => Promise<string | null>
+  writePersonalInstructions: (previous: string | null, next: string | null) => Promise<boolean>
   killSidecar: () => Promise<void>
   installCli: () => Promise<string>
   awaitInitialization: () => Promise<ServerReadyData>

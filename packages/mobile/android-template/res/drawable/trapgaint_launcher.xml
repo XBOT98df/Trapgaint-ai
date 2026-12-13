@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The 108dp foreground contains padding for adaptive icons. Keep only the 54dp inner square. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/trapgaint_mark"
+    android:inset="-27dp" />

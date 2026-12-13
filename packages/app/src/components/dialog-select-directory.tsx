@@ -74,7 +74,12 @@ export function DialogSelectDirectory(props: DialogSelectDirectoryProps) {
 
   const home = createMemo(() => sync.data.path.home || fallbackPath()?.home || "")
   const start = createMemo(
-    () => sync.data.path.home || sync.data.path.directory || fallbackPath()?.home || fallbackPath()?.directory,
+    () =>
+      ServerConnection.defaultDirectory(props.server) ||
+      sync.data.path.home ||
+      sync.data.path.directory ||
+      fallbackPath()?.home ||
+      fallbackPath()?.directory,
   )
 
   const directories = createDirectorySearch({
@@ -116,6 +121,8 @@ export function DialogSelectDirectory(props: DialogSelectDirectoryProps) {
 
   const items = async (value: string) => {
     const results = await directories(value)
+    const initial = ServerConnection.defaultDirectory(props.server)
+    if (!value && initial) results.unshift(initial)
     const directoryRows = results.map((absolute) => toRow(absolute, home(), "folders"))
     // Cap the idle list only. Once a query narrows the results, every project stays searchable.
     const recent = recentProjects()

@@ -20,12 +20,8 @@ export function NewHome() {
     const open = projects?.list() ?? []
     const last = projects?.last()
     const project = open.find((item) => pathKey(item.worktree) === pathKey(last ?? "")) ?? open[0]
-    // A fresh install has no project at all, and this route is the app's entry point, so the
-    // draft it made was rooted at "" — which renders nothing, i.e. the black screen on first
-    // launch. Pressing "+" appeared to fix it only because the sidebar already falls back to
-    // the system workspace; home now falls back to the same place, so the first screen after
-    // an install is the one that button opens.
-    tabs.newDraft({ server: server.key, directory: project?.worktree ?? SYSTEM_WORKSPACE }, "")
+    const directory = project?.worktree ?? ServerConnection.defaultDirectory(current) ?? SYSTEM_WORKSPACE
+    tabs.newDraft({ server: server.key, directory }, "")
   })
 
   return null

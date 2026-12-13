@@ -2,7 +2,8 @@ import { parseCommentNote, readCommentMetadata } from "@/utils/comment-note"
 import type { SessionMessageInfo } from "@trapgaint-ai/client/promise"
 import { AssistantMessage, Part, SessionStatus, UserMessage } from "@trapgaint-ai/sdk/v2"
 import { groupParts, renderable, type PartGroup } from "@trapgaint-ai/session-ui/message-part"
-import { turnActivity } from "@trapgaint-ai/session-ui/turn-activity"
+import { orderedSessionParts } from "@trapgaint-ai/session-ui/message-part-order"
+import { turnProgress } from "@trapgaint-ai/session-ui/turn-activity"
 import { TimelineRow, type AssistantPartKind, type SummaryDiff, type ThinkingActivity } from "./timeline-row"
 import { uniqueSummaryDiffs } from "./summary-diffs"
 import { compareMessages } from "@/utils/session-message"
@@ -29,8 +30,9 @@ export type TimelineRowMap = {
     previousAssistantPart: boolean
     kind: AssistantPartKind
     previousKind?: AssistantPartKind
+    liveReasoning?: boolean
   }
-  Thinking: { userMessageID: string; reasoningHeading?: string; activity: ThinkingActivity }
+  Thinking: { userMessageID: string; activity: ThinkingActivity }
   Retry: { userMessageID: string }
   DiffSummary: { userMessageID: string; diffs: SummaryDiff[] }
   Error: { userMessageID: string; text: string }
@@ -85,12 +87,14 @@ export namespace Timeline {
       turnByUserID.set(user.id, turn)
     })
     const activeMessageID = turns.at(-1)?.user.id
+    const parts = orderedSessionParts(messages, getMessageParts)
     return {
       activeMessageID,
+      parts,
       rows: turns.flatMap((turn, index) =>
         constructMessageRows(
           turn.user,
-          getMessageParts,
+          parts,
           turn.assistants,
           index,
           showReasoning,
@@ -121,8 +125,17 @@ export namespace Timeline {
     const compaction = userParts.some((p) => p.type === "compaction")
     const interruptedMessageIndex = assistantMessages.findIndex((m) => m.error?.name === "MessageAbortedError")
     const interrupted = interruptedMessageIndex !== -1
-    const latestError = assistantMessages.at(-1)?.error
+    const latest = assistantMessages.at(-1)
+    const latestError = latest?.error
     const error = latestError?.name === "MessageAbortedError" ? undefined : latestError
+    const progress =
+      isActive && status === "busy" && !latestError && !compaction
+        ? turnProgress(
+            latest ? getMessageParts(latest.id) : [],
+            showReasoning,
+            typeof latest?.time.completed === "number",
+          )
+        : undefined
 
     // A compaction assistant streams the private summary that will become the new context
     // checkpoint. It is not a user-facing reply, so keep it out of the transcript while still
@@ -224,27 +237,19 @@ export namespace Timeline {
           previousAssistantPart: assistantGroupIndex > 0,
           kind,
           previousKind,
+          liveReasoning:
+            (item.group.type === "part" && item.group.ref.partID === progress?.liveReasoningID) || undefined,
         }),
       )
       previousKind = kind
       assistantGroupIndex += 1
     })
 
-    // A busy turn keeps a status line at its foot — orb plus a shimmering label
-    // — for as long as it runs, the way Claude Code reports what it is doing
-    // next. It used to appear only before the turn had said anything, so the orb
-    // blinked out the moment the first call landed and the turn ran on silently.
-    if (isActive && status === "busy" && !error && !compaction) {
-      const parts = assistantMessages.flatMap((message) => getMessageParts(message.id))
-      const heading = parts
-        .map((part) => (part.type === "reasoning" && part.text ? reasoningHeading(part.text) : undefined))
-        .find((value): value is string => !!value)
-
+    if (progress?.activity) {
       rows.push(
         new TimelineRow.Thinking({
           userMessageID: userMessage.id,
-          reasoningHeading: assistantPartRefs.length === 0 ? heading : undefined,
-          activity: turnActivity(parts),
+          activity: progress.activity,
         }),
       )
     }
@@ -275,41 +280,6 @@ export namespace Timeline {
     }
 
     return rows
-  }
-
-  function reasoningHeading(text: string) {
-    const markdown = text.replace(/\r\n?/g, "\n")
-    const html = markdown.match(/<h[1-6][^>]*>([\s\S]*?)<\/h[1-6]>/i)
-    if (html?.[1]) {
-      const value = cleanHeading(html[1].replace(/<[^>]+>/g, " "))
-      if (value) return value
-    }
-
-    const atx = markdown.match(/^\s{0,3}#{1,6}[ \t]+(.+?)(?:[ \t]+#+[ \t]*)?$/m)
-    if (atx?.[1]) {
-      const value = cleanHeading(atx[1])
-      if (value) return value
-    }
-
-    const setext = markdown.match(/^([^\n]+)\n(?:=+|-+)\s*$/m)
-    if (setext?.[1]) {
-      const value = cleanHeading(setext[1])
-      if (value) return value
-    }
-
-    const strong = markdown.match(/^\s*(?:\*\*|__)(.+?)(?:\*\*|__)\s*$/m)
-    if (strong?.[1]) {
-      const value = cleanHeading(strong[1])
-      if (value) return value
-    }
-  }
-
-  function cleanHeading(value: string) {
-    return value
-      .replace(/`([^`]+)`/g, "$1")
-      .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-      .replace(/[*_~]+/g, "")
-      .trim()
   }
 
   function unwrapErrorMessage(message: string) {

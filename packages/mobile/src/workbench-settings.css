@@ -1,0 +1,296 @@
+@import "./workbench-search.css";
+
+/* Settings and the pickers it opens are portalled outside the workbench. */
+html[data-native-mobile]
+  body[data-workbench-theme]
+  [data-component="dialog-v2"][data-variant="settings"]
+  .wb-settings-dialog.wb-settings-phone {
+  --settings-surface: var(--wb-editor);
+  --settings-rail: var(--wb-editor);
+  --settings-group: var(--phone-group);
+  box-shadow: none;
+  font: var(--phone-type-control);
+
+  .wb-settings-rail {
+    gap: 12px;
+    padding: 4px var(--phone-inset) 0;
+  }
+  .wb-settings-rail-heading {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .wb-settings-rail-heading h2,
+  .settings-v2-tab-title {
+    font: var(--phone-type-title);
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+  }
+  :is(.wb-settings-rail-heading, .wb-settings-phone-heading) button {
+    margin-inline-start: -8px;
+    border-radius: 50%;
+    color: var(--wb-text);
+    --wb-icon-size: 20px;
+  }
+  .wb-settings-phone-heading {
+    min-height: 48px;
+    gap: 4px;
+    padding-inline: var(--phone-inset);
+    background: var(--settings-surface);
+    border: 0;
+  }
+  .wb-settings-phone-heading h2 {
+    font: var(--phone-type-label);
+    color: var(--wb-muted);
+  }
+  .wb-settings-search {
+    min-height: 46px;
+    gap: 8px;
+    padding-inline: 16px;
+    background: var(--phone-field);
+    border-color: transparent;
+    border-radius: calc(var(--phone-radius) - 4px);
+  }
+  .wb-settings-search:focus-within {
+    border-color: var(--wb-focus);
+  }
+  .wb-settings-navigation nav {
+    gap: 24px;
+    padding-block: 4px 8px;
+  }
+  .wb-settings-results {
+    gap: 0;
+    padding-block: 4px 8px;
+  }
+  .wb-settings-group-title,
+  .settings-v2-section-title {
+    padding: 0 4px 8px;
+    color: var(--wb-muted);
+    font: var(--phone-type-caption);
+    font-weight: 500;
+  }
+  :is(.wb-settings-group, .wb-settings-results) > button {
+    position: relative;
+    flex: none;
+    min-height: 50px;
+    gap: 12px;
+    padding: 8px 16px;
+    border-radius: 0;
+    background: var(--settings-group);
+    color: var(--wb-text);
+    font: var(--phone-type-body);
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+  }
+  :is(.wb-settings-group, .wb-settings-results) > button:first-of-type {
+    border-start-start-radius: var(--phone-radius);
+    border-start-end-radius: var(--phone-radius);
+  }
+  :is(.wb-settings-group, .wb-settings-results) > button:last-of-type {
+    border-end-start-radius: var(--phone-radius);
+    border-end-end-radius: var(--phone-radius);
+  }
+  :is(.wb-settings-group, .wb-settings-results) > button + button::before {
+    content: "";
+    position: absolute;
+    inset-inline: 48px 16px;
+    inset-block-start: 0;
+    height: 1px;
+    background: var(--wb-line);
+  }
+  :is(.wb-settings-group, .wb-settings-results) > button:active {
+    background: var(--wb-active);
+  }
+  :is(.wb-settings-group, .wb-settings-results) .wb-icon:first-child {
+    --wb-icon-size: 20px;
+  }
+  .wb-settings-group [data-icon="chevron"] {
+    opacity: 0.75;
+  }
+  .wb-settings-results small,
+  .settings-v2-profile-note {
+    font: var(--phone-type-caption);
+    color: var(--wb-muted);
+  }
+  .wb-settings-version {
+    padding-inline: 4px;
+    font: var(--phone-type-caption);
+  }
+  .settings-v2-tab-header {
+    position: static;
+    padding: 8px var(--phone-inset) 16px;
+  }
+  .settings-v2-tab-header--stacked {
+    gap: 16px;
+  }
+  .settings-v2-tab-body {
+    gap: 24px;
+    padding: 0 var(--phone-inset) 24px;
+  }
+  [data-component="settings-v2-list"] {
+    padding-inline: 16px;
+    border-radius: var(--phone-radius);
+  }
+  :is([data-component="settings-v2-row"], .settings-v2-provider-row) {
+    min-height: 52px;
+    gap: 8px 12px;
+    padding-block: 12px;
+  }
+  [data-slot="settings-v2-row-copy"] {
+    flex: 1 1 9rem;
+    gap: 4px;
+    overflow-wrap: anywhere;
+  }
+  .settings-v2-provider-copy,
+  .settings-v2-servers-copy {
+    gap: 4px;
+  }
+  :is([data-slot="settings-v2-row-title"], .settings-v2-provider-name, .settings-v2-servers-name) {
+    font: var(--phone-type-label);
+    letter-spacing: -0.01em;
+  }
+  :is([data-slot="settings-v2-row-description"], .settings-v2-provider-description) {
+    margin-block: 0;
+    font: var(--phone-type-caption);
+    color: var(--wb-muted);
+  }
+  [data-slot="settings-v2-row-control"] {
+    margin-inline-start: auto;
+  }
+  [data-component="select-v2"] {
+    width: auto;
+    max-width: 100%;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  [data-slot="settings-v2-row-control"] [data-component="text-input-v2"],
+  [data-slot="settings-v2-row-control"] [data-slot="text-input-v2-input"] {
+    min-height: 44px;
+  }
+  [data-slot="select-v2-value-text"],
+  [data-component="button-v2"],
+  .settings-v2-providers-view-all,
+  .settings-v2-shortcuts [data-component="settings-v2-list"] > div > span {
+    font: var(--phone-type-control);
+  }
+  .settings-v2-profile-field {
+    font: var(--phone-type-label);
+  }
+  .settings-v2-profile-field :is(textarea, [data-component="text-input-v2"]),
+  .settings-v2-tab-search [data-component="text-input-v2"] {
+    min-height: 46px;
+    border-radius: calc(var(--phone-radius) - 4px);
+    background: var(--phone-field);
+  }
+  .wb-settings-search input,
+  [data-slot="settings-v2-row-control"] [data-slot="text-input-v2-input"],
+  .settings-v2-profile-field :is(textarea, input),
+  .settings-v2-tab-search input {
+    font: var(--phone-type-body);
+  }
+  [data-action="settings-ui-font"]::placeholder {
+    font-family: var(--wb-font);
+  }
+  .settings-v2-profile-field textarea {
+    padding: 12px;
+  }
+  .settings-v2-profile-field textarea::placeholder {
+    font-size: inherit;
+  }
+  .settings-v2-models-group-trigger,
+  .settings-v2-providers-view-all,
+  .settings-v2-profile > button {
+    min-height: 44px;
+  }
+  .settings-v2-models-group-header {
+    height: auto;
+  }
+  .settings-v2-servers-meta,
+  .settings-v2-provider-env-hint,
+  .settings-v2-keybind-button {
+    font: var(--phone-type-caption);
+  }
+  [data-numeric] :is([data-slot="select-v2-value-text"], [data-slot="text-input-v2-input"]),
+  [data-component="button-v2"],
+  .settings-v2-keybind-button {
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (min-width: 680px) {
+    .wb-settings-rail,
+    .wb-settings-phone-heading,
+    .settings-v2-tab-header,
+    .settings-v2-tab-body {
+      width: min(100%, 680px);
+      margin-inline: auto;
+    }
+  }
+
+  /* With the keyboard up, keep most of the remaining height available for results. */
+  @media (max-height: 560px) {
+    .wb-settings-rail-heading {
+      flex-direction: row;
+      align-items: center;
+    }
+    .wb-settings-rail {
+      gap: 8px;
+    }
+  }
+}
+
+html[data-native-mobile] body[data-workbench-theme] {
+  :is(.wb-chat-control-menu, .wb-chat-actions, .wb-chat-prompt-suggestions, [data-slot="select-v2-content"]) {
+    border: 1px solid var(--wb-line);
+    border-radius: var(--phone-radius);
+    background: var(--wb-popover);
+    box-shadow: var(--wb-popover-shadow);
+    overscroll-behavior: contain;
+    font: var(--phone-type-control);
+  }
+  :is(.wb-chat-control-menu, .wb-chat-actions, .wb-chat-prompt-suggestions) {
+    padding: 4px;
+  }
+  :is(.wb-chat-control-menu, .wb-chat-actions, .wb-chat-prompt-suggestions, [data-slot="select-v2-content"])
+    :is([data-component="menu-v2-item"], [role="option"]) {
+    flex: none;
+    min-height: 46px;
+    padding-inline: 12px;
+    border-radius: calc(var(--phone-radius) - 6px);
+  }
+  :is(.wb-chat-control-menu, .wb-chat-actions, [data-slot="select-v2-content"]) [data-slot="menu-v2-item-content"],
+  .wb-chat-control-menu [data-option-key] [data-slot="menu-v2-item-content"] > span {
+    font: var(--phone-type-control);
+  }
+  :is(.wb-chat-control-menu, [data-slot="select-v2-content"])
+    :is([data-checked], [data-selected])
+    [data-slot="menu-v2-item-content"] {
+    font-weight: 500;
+  }
+  :is(.wb-chat-control-menu, [data-slot="select-v2-content"]) [data-slot="menu-v2-group-label"] {
+    font: var(--phone-type-caption);
+  }
+  .wb-chat-control-menu [data-slot="model-selector-scroll"],
+  [data-component="menu-v2-content"][data-slot="select-v2-content"] [data-slot="select-v2-listbox"] {
+    max-height: min(320px, 52dvh, var(--kb-popper-content-available-height, 52dvh));
+  }
+  .wb-chat-actions-filter {
+    min-height: 44px;
+    padding-inline: 12px;
+    border-radius: calc(var(--phone-radius) - 6px);
+    font: var(--phone-type-body);
+  }
+  .wb-chat-prompt-suggestions input,
+  .wb-agents-filter-input {
+    min-height: 44px;
+    font: var(--phone-type-body);
+  }
+  :is(.wb-agents-filter-menu, .wb-agents-account-menu, .wb-menu)
+    :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]) {
+    min-height: 44px;
+    padding-inline-start: 12px;
+    font: var(--phone-type-control);
+  }
+  .wb-agents-filter-menu :is(small, .wb-agents-filter-caption) {
+    font: var(--phone-type-caption);
+  }
+}

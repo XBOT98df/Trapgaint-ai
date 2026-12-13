@@ -112,6 +112,9 @@ const require = __cjs_mod__.createRequire(import.meta.url);
     },
   },
   renderer: {
+    define: {
+      "import.meta.env.VITE_TRAPGAINT_DESKTOP_ANDROID": JSON.stringify(process.env.TRAPGAINT_DESKTOP_ANDROID === "1"),
+    },
     plugins: [appPlugin, sentry],
     publicDir: "../../../app/public",
     root: "src/renderer",

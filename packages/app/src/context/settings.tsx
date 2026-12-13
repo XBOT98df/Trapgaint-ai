@@ -3,6 +3,8 @@ import { batch, createEffect, createMemo, createSignal, onCleanup } from "solid-
 import { createSimpleContext } from "@trapgaint-ai/ui/context"
 import { persisted } from "@/utils/persist"
 import { usePlatform } from "@/context/platform"
+import type { ModelKey } from "@/context/models"
+import type { ServerConnection } from "@/context/server"
 
 export interface NotificationSettings {
   agent: boolean
@@ -24,6 +26,9 @@ export interface Settings {
     autoSave: boolean
     releaseNotes: boolean
     followup: "queue" | "steer"
+    submitWithModEnter: boolean
+    showAgentPicker: boolean
+    defaultModels: Record<string, ModelKey | undefined>
     showFileTree: boolean
     showNavigation: boolean
     showSearch: boolean
@@ -187,6 +192,9 @@ const defaultSettings: Settings = {
     autoSave: true,
     releaseNotes: true,
     followup: "steer",
+    submitWithModEnter: false,
+    showAgentPicker: true,
+    defaultModels: {},
     showFileTree: false,
     showNavigation: false,
     showSearch: false,
@@ -252,7 +260,9 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
       defaultSettings.general.showCustomAgents,
     )
     const sunset = oldInterfaceSunset
-    const [oldInterfaceRetired, setOldInterfaceRetired] = createSignal(sunset ? Date.now() >= sunset.getTime() : false)
+    const [oldInterfaceRetired, setOldInterfaceRetired] = createSignal(
+      platform.os === "android" || (sunset ? Date.now() >= sunset.getTime() : false),
+    )
     const layoutTransitionClassified = createMemo(() => typeof store.general?.layoutTransitionEligible === "boolean")
     const layoutTransitionEligible = withFallback(() => store.general?.layoutTransitionEligible, false)
     const newInterfaceNoticeDismissed = withFallback(() => store.general?.newInterfaceNoticeDismissed, false)
@@ -354,11 +364,6 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
       root.style.setProperty("--font-family-sans", sansFontFamily(store.appearance?.sans))
     })
 
-    createEffect(() => {
-      if (store.general?.followup !== "queue") return
-      setStore("general", "followup", "steer")
-    })
-
     return {
       ready,
       get current() {
@@ -373,12 +378,26 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         setReleaseNotes(value: boolean) {
           setStore("general", "releaseNotes", value)
         },
-        followup: withFallback(
-          () => (store.general?.followup === "queue" ? "steer" : store.general?.followup),
-          defaultSettings.general.followup,
-        ),
+        followup: withFallback(() => store.general?.followup, defaultSettings.general.followup),
         setFollowup(value: "queue" | "steer") {
-          setStore("general", "followup", value === "queue" ? "steer" : value)
+          setStore("general", "followup", value)
+        },
+        submitWithModEnter: withFallback(
+          () => store.general?.submitWithModEnter,
+          defaultSettings.general.submitWithModEnter,
+        ),
+        setSubmitWithModEnter(value: boolean) {
+          setStore("general", "submitWithModEnter", value)
+        },
+        showAgentPicker: withFallback(() => store.general?.showAgentPicker, defaultSettings.general.showAgentPicker),
+        setShowAgentPicker(value: boolean) {
+          setStore("general", "showAgentPicker", value)
+        },
+        defaultModel(server: ServerConnection.Key) {
+          return store.general?.defaultModels?.[server]
+        },
+        setDefaultModel(server: ServerConnection.Key, model: ModelKey | undefined) {
+          setStore("general", "defaultModels", (previous) => ({ ...previous, [server]: model }))
         },
         showFileTree,
         setShowFileTree(value: boolean) {

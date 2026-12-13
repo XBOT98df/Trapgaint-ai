@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process"
 import { stat } from "node:fs/promises"
+import { homedir } from "node:os"
 import { basename, join } from "node:path"
 import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from "electron"
 import type { IpcMainEvent, IpcMainInvokeEvent } from "electron"
@@ -24,6 +25,7 @@ import type { UpdaterController } from "./updater-controller"
 import { createUpdaterSubscriptions } from "./updater-subscriptions"
 import { createDesktopDraftStore } from "./draft-store"
 import { nativeT } from "./native-translations"
+import { createPersonalInstructions } from "./personal-instructions"
 
 const pickerFilters = (ext?: string[]) => {
   if (!ext || ext.length === 0) return undefined
@@ -53,6 +55,11 @@ type Deps = {
 }
 
 export function registerIpcHandlers(deps: Deps) {
+  const personal = createPersonalInstructions(
+    process.env.TRAPGAINT_CONFIG_DIR ?? join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "trapgaint"),
+  )
+  ipcMain.handle("read-personal-instructions", () => personal.read())
+  ipcMain.handle("write-personal-instructions", (_event, previous, next) => personal.write(previous, next))
   const drafts = createDesktopDraftStore(join(app.getPath("userData"), "drafts.sqlite"))
   const updaterSubscriptions = createUpdaterSubscriptions()
   app.once("will-quit", updaterSubscriptions.clear)

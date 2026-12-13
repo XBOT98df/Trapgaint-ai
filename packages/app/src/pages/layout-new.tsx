@@ -5,7 +5,6 @@ import {
   createSignal,
   on,
   onCleanup,
-  onMount,
   Show,
   Suspense,
   type ParentProps,
@@ -17,19 +16,18 @@ import { NewSidebar } from "./layout/new-sidebar"
 import { DebugBar } from "@/components/debug-bar"
 import { TabsInfoPopup } from "@/components/help-button"
 import { ShellLoading } from "@/components/shell-loading"
-import { Titlebar, type TitlebarUpdate } from "@/components/titlebar"
+import { Titlebar } from "@/components/titlebar"
+import { UpdateNotice } from "@/components/updater-action"
 import { useLayout } from "@/context/layout"
-import { useLanguage } from "@/context/language"
 import { usePlatform } from "@/context/platform"
 import { useSettings } from "@/context/settings"
-import { dismissToast, setV2Toast, showToast, ToastRegion } from "@/utils/toast"
+import { setV2Toast, ToastRegion } from "@/utils/toast"
 
 export default function NewLayout(props: ParentProps) {
   const platform = usePlatform()
   const layout = useLayout()
   const location = useLocation()
   const settings = useSettings()
-  const language = useLanguage()
   const [state, setState] = createStore({ debugTools: true })
 
   createEffect(() => setV2Toast(true))
@@ -180,18 +178,6 @@ export default function NewLayout(props: ParentProps) {
     }
   })
 
-  const updateVersion = () => {
-    const state = platform.updater?.state()
-    if (state?.status !== "ready") return
-    return state.version
-  }
-  const installUpdate = () => void platform.updater?.install()
-  const update: TitlebarUpdate = {
-    version: updateVersion,
-    installing: () => platform.updater?.state().status === "installing",
-    install: installUpdate,
-  }
-
   return (
     <div
       // h-full + flex-1 rather than a height of its own: #root is `flex flex-col h-dvh` in all three
@@ -295,7 +281,6 @@ export default function NewLayout(props: ParentProps) {
           style={{ background: "#0f0f0f" }}
         >
           <Titlebar
-            update={update}
             sidebarDocked={wide()}
             debugTools={
               import.meta.env.DEV
@@ -303,9 +288,6 @@ export default function NewLayout(props: ParentProps) {
                 : undefined
             }
           />
-          <Show when={updateVersion() !== undefined}>
-            <UpdateAvailableToast version={updateVersion() ?? ""} install={installUpdate} language={language} />
-          </Show>
           {/* Fallback rather than nothing, which is what this boundary used to render. Everything
               below it — the routed page, its header, its composer, the rail — is removed from the DOM
               for as long as anything inside suspends, and <main> paints its own near-black, so an
@@ -319,41 +301,8 @@ export default function NewLayout(props: ParentProps) {
         {/* import.meta.env.DEV && state.debugTools && <DebugBar inline /> */}
         <TabsInfoPopup />
         <ToastRegion v2 />
+        <UpdateNotice />
       </div>
     </div>
   )
-}
-
-function UpdateAvailableToast(props: {
-  version: string
-  install: () => void
-  language: ReturnType<typeof useLanguage>
-}) {
-  let toastId: number | undefined
-
-  onMount(() => {
-    toastId = showToast({
-      persistent: true,
-      icon: "download",
-      title: props.language.t("toast.update.title"),
-      description: props.language.t("toast.update.description", { version: props.version }),
-      actions: [
-        {
-          label: props.language.t("toast.update.action.installRestart"),
-          onClick: props.install,
-        },
-        {
-          label: props.language.t("toast.update.action.notYet"),
-          onClick: "dismiss",
-        },
-      ],
-    })
-  })
-
-  onCleanup(() => {
-    if (toastId === undefined) return
-    dismissToast(toastId)
-  })
-
-  return null
 }

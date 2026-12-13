@@ -1,4 +1,9 @@
-export const dict: Record<string, string> = {
+import { withWorkbench } from "./workbench"
+
+export const dict: Record<string, string> = withWorkbench({
+  "workbench.customize.add": "བསྡོམ༌ནི",
+  "workbench.sidebar.error": "འཛོལ༌བ",
+  "workbench.sidebar.showLess": "ཉུང་སུ་སྟོན།",
   "desktop.menu.app": "TrapGaint",
   "desktop.menu.file": "ཡིག༌སྣོད",
   "desktop.menu.edit": "ཞུན༌དག",
@@ -1202,4 +1207,4 @@ export const dict: Record<string, string> = {
   "provider.custom.format.openai": "OpenAI-compatible",
   "provider.custom.format.anthropic": "Anthropic-compatible",
   "settings.providers.customAnthropic.description": "Add an Anthropic-compatible provider by base URL.",
-}
+})

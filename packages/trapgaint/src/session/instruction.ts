@@ -119,6 +119,9 @@ const layer: Layer.Layer<
         }
       }
 
+      const personal = Global.personalInstructions(global.config)
+      if (yield* fs.existsSafe(personal)) paths.add(path.resolve(personal))
+
       // The first project-level match wins so we don't stack AGENTS.md/CLAUDE.md from every ancestor.
       if (!Flag.TRAPGAINT_DISABLE_PROJECT_CONFIG) {
         for (const file of instructionFiles) {

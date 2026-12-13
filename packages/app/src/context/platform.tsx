@@ -65,6 +65,7 @@ type PlatformBase = {
 
   /** Open a native save file picker dialog (desktop only) */
   saveFilePickerDialog?(opts?: SaveFilePickerOptions): Promise<string | null>
+  saveExportFile?(filename: string, file: Blob, signal?: AbortSignal): Promise<boolean>
 
   /** Storage mechanism, defaults to localStorage */
   storage?: (name?: string) => SyncStorage | AsyncStorage
@@ -75,7 +76,10 @@ type PlatformBase = {
   /** Stable platform window identity for window-scoped persistence */
   windowID?: string
 
-  /** Application-global desktop updater */
+  /** Reveal the first usable screen in a newly opened window. */
+  dismissLaunchSplash?(): void
+
+  /** Application-wide native updater */
   updater?: UpdaterPlatform
 
   /** Fetch override */
@@ -117,8 +121,22 @@ type PlatformBase = {
   /** Read image from clipboard (desktop only) */
   readClipboardImage?(): Promise<File | null>
 
+  /** System dictation returns an editable transcript, or null if the user cancels. */
+  dictation?: { available(): Promise<boolean>; listen(): Promise<string | null> }
+  /** Read a reply using a system voice. Playback settles on completion or cancellation. */
+  readAloud?: { available(): Promise<boolean>; speak(text: string, lang: string): Promise<void>; stop(): Promise<void> }
+
+  /** Match the Android system bars to a dimmed app surface. */
+  setSystemBarsDimmed?(dimmed: boolean): void
+
   /** Export collected diagnostic logs (desktop only) */
   exportDebugLogs?(): Promise<string>
+
+  /** Agent preferences for the built-in desktop server. */
+  personalInstructions?: {
+    read(): Promise<string | null>
+    write(previous: string | null, next: string | null): Promise<boolean>
+  }
 
   /** Force focus styles on interactive elements through desktop devtools (desktop only) */
   setForceFocus?(enabled: boolean): Promise<void>
@@ -134,6 +152,8 @@ type PlatformBase = {
    * are offered the press newest first.
    */
   onSystemBack?(handler: () => boolean): () => void
+  /** Offer a toolbar Back press to the same handlers as the Android gesture. */
+  dispatchSystemBack?(): boolean
 }
 
 export type Platform = PlatformBase &
@@ -147,6 +167,9 @@ export type Platform = PlatformBase &
   )
 
 export type { NativeOS }
+
+export const isAgentWorkbench = (platform: Platform) => platform.platform === "desktop"
+export const isDesktopWorkbench = (platform: Platform) => isAgentWorkbench(platform) && platform.os !== "android"
 
 export type DisplayBackend = "auto" | "wayland"
 

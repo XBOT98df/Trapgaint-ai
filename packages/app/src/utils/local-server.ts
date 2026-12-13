@@ -8,6 +8,7 @@ export type LocalServerCredentials = {
   url: string
   username?: string | null
   password?: string | null
+  defaultDirectory?: string
 }
 
 /** Build the connection every native shell hands to AppInterface for its own embedded server.
@@ -20,6 +21,7 @@ export function localSidecarConnection(
     displayName,
     type: "sidecar",
     variant: "base",
+    defaultDirectory: credentials.defaultDirectory,
     http: {
       url: credentials.url,
       username: credentials.username ?? undefined,

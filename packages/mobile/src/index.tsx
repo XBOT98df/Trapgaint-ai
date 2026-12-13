@@ -1,7 +1,7 @@
 // @refresh reload
 
 import { App as Native } from "@capacitor/app"
-import { StatusBar, Style } from "@capacitor/status-bar"
+import { Capacitor, registerPlugin } from "@capacitor/core"
 import {
   AppBaseProviders,
   AppInterface,
@@ -16,14 +16,20 @@ import {
 import { Splash } from "@trapgaint-ai/ui/logo"
 import { useTheme } from "@trapgaint-ai/ui/theme/context"
 import { createMemoryHistory, MemoryRouter, type BaseRouterProps } from "@solidjs/router"
-import { createEffect, createMemo, createResource, createSignal, onCleanup, Show } from "solid-js"
+import { createEffect, createMemo, createResource, createSignal, onCleanup, Show, Suspense } from "solid-js"
 import { render } from "solid-js/web"
+import { createForegroundCheck } from "./app-updates"
 import { backButtonAction, dismissOnBack } from "./back-button"
 import { startEmbeddedServerWithRetry, type EmbeddedServerStatus } from "./embedded-server"
 import { createPlatform } from "./platform"
 import "./styles.css"
 
-const platform = createPlatform()
+const [barsDimmed, setBarsDimmed] = createSignal(false)
+const browserPreview = import.meta.env.DEV && !Capacitor.isNativePlatform()
+const platform = createPlatform(setBarsDimmed)
+const systemBars = registerPlugin<{ setTheme(input: { dark: boolean; dimmed: boolean }): Promise<void> }>(
+  "WorkbenchSystemBars",
+)
 const LAST_ACTIVE_URL_KEY = "trapgaint.mobile.last-active-url"
 
 /** There is one window, so the last route is remembered globally rather than per window as it is
@@ -52,9 +58,21 @@ function MobileRouter(props: BaseRouterProps) {
   // through the app instead of dropping straight out of it — but anything the UI has put over the
   // page gets the press first, so back closes the sidebar drawer rather than navigating behind it.
   const listener = Native.addListener("backButton", () => {
+    // Portalled menus can sit above the native drawer or a settings dialog. Let their
+    // existing Escape handler close the top menu and restore focus to its trigger.
+    const menus = document.querySelectorAll<HTMLElement>(
+      '[role="menu"][data-expanded], [data-slot="select-v2-content"][data-expanded], [data-component="popover-content"][data-expanded]',
+    )
+    const menu = menus[menus.length - 1]
+    if (menu && !menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })))
+      return
     if (dismissOnBack()) return
-    if (backButtonAction(history.get()) === "back") history.back()
-    else void Native.exitApp()
+    const current = history.get()
+    if (backButtonAction(current) === "back") {
+      history.back()
+      if (history.get() !== current && history.get() !== "/") return
+    }
+    void Native.exitApp()
   })
   onCleanup(() => void listener.then((handle) => handle.remove()))
 
@@ -63,8 +81,8 @@ function MobileRouter(props: BaseRouterProps) {
 
 function LoadingSplash() {
   return (
-    <div class="h-dvh w-screen flex flex-col items-center justify-center bg-background-base">
-      <Splash class="w-16 h-20 opacity-50 animate-pulse" />
+    <div class="h-dvh w-screen flex flex-col items-center justify-center">
+      <Splash />
     </div>
   )
 }
@@ -86,9 +104,9 @@ function Startup(props: { status: EmbeddedServerStatus }) {
 
   return (
     <Show when={stalled()} fallback={<LoadingSplash />}>
-      <div class="h-dvh w-screen flex flex-col items-center justify-center bg-background-base p-6">
+      <div class="h-dvh w-screen flex flex-col items-center justify-center p-6">
         <div class="flex flex-col items-center max-w-md text-center">
-          <Splash class="w-12 h-15 mb-4" />
+          <Splash class="mb-4" />
           <p class="text-14-regular text-text-base">
             {language.t("app.server.unreachable", { server: language.t("desktop.server.local") })}
           </p>
@@ -104,20 +122,27 @@ function Startup(props: { status: EmbeddedServerStatus }) {
   )
 }
 
-/** Keeps the status bar readable against whatever theme the UI resolved. The two colours are the
- *  ones the theme layer already writes to documentElement and to the theme-color meta tag
- *  (packages/ui/src/theme/context.tsx). */
+/** The system bars sit outside the WebView and share the current screen's backdrop. */
 function StatusBarTheme() {
   const theme = useTheme()
   createEffect(() => {
+    if (browserPreview) return
     const dark = theme.mode() === "dark"
-    void StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light }).catch(() => undefined)
-    void StatusBar.setBackgroundColor({ color: dark ? "#080808" : "#fafafa" }).catch(() => undefined)
+    void systemBars.setTheme({ dark, dimmed: barsDimmed() }).catch(() => undefined)
   })
   return null
 }
 
 function MobileRoot() {
+  if (platform.updater) {
+    const check = createForegroundCheck(platform.updater)
+    void check()
+    const listener = Native.addListener("appStateChange", (event) => {
+      if (event.isActive) void check()
+    })
+    onCleanup(() => void listener.then((handle) => handle.remove()))
+  }
+
   const loadLocale = async () => {
     const current = await platform.storage?.("trapgaint.global.dat").getItem("language")
     const legacy = current ? undefined : await platform.storage?.().getItem("language.v1")
@@ -133,7 +158,14 @@ function MobileRoot() {
   // The embedded runtime picks the port and the password and reports them back, the inverse of
   // desktop where the main process picks them: a WebView cannot probe for a free port.
   const [status, setStatus] = createSignal<EmbeddedServerStatus>({ type: "starting" })
-  const [server] = createResource(() => startEmbeddedServerWithRetry({ onStatus: setStatus }))
+  const [server] = createResource(async () => {
+    if (browserPreview)
+      return {
+        url: `http://${import.meta.env.VITE_TRAPGAINT_SERVER_HOST ?? "127.0.0.1"}:${import.meta.env.VITE_TRAPGAINT_SERVER_PORT ?? "4096"}`,
+        defaultDirectory: import.meta.env.VITE_TRAPGAINT_DEFAULT_DIRECTORY,
+      }
+    return startEmbeddedServerWithRetry({ onStatus: setStatus })
+  })
   const [defaultServer] = createResource(() => platform.getDefaultServer?.())
   const [locale] = createResource(loadLocale)
 
@@ -154,7 +186,9 @@ function MobileRoot() {
 
     return (
       <Show when={ready()} fallback={<Startup status={status()} />}>
-        <AppInterface defaultServer={startupServer()} servers={servers()} router={MobileRouter} />
+        <Suspense fallback={<LoadingSplash />}>
+          <AppInterface defaultServer={startupServer()} servers={servers()} router={MobileRouter} />
+        </Suspense>
       </Show>
     )
   }

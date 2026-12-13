@@ -22,20 +22,26 @@ function modelKey(model: ModelKey) {
   return `${model.providerID}:${model.modelID}`
 }
 
-export const { use: useModels, provider: ModelsProvider } = createSimpleContext({
-  name: "Models",
-  gate: false,
-  init: (props: { directory?: Accessor<string | undefined> } = {}) => {
-    const providers = useProviders(() => props.directory?.())
-
-    const [store, setStore, _, ready] = persisted(
+// Each workspace has its own model catalog, but the composer and settings share device preferences.
+export const { use: useModelPreferences, provider: ModelPreferencesProvider } = createSimpleContext({
+  name: "ModelPreferences",
+  init: () =>
+    persisted(
       Persist.global("model", ["model.v1"]),
       createStore<Store>({
         user: [],
         recent: [],
         variant: {},
       }),
-    )
+    ),
+})
+
+export const { use: useModels, provider: ModelsProvider } = createSimpleContext({
+  name: "Models",
+  gate: false,
+  init: (props: { directory?: Accessor<string | undefined> } = {}) => {
+    const providers = useProviders(() => props.directory?.())
+    const [store, setStore, _, ready] = useModelPreferences()
 
     const available = createMemo(() =>
       providers.connected().flatMap((p) =>

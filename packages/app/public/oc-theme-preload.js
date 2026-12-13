@@ -9,26 +9,40 @@
     localStorage.removeItem("trapgaint-theme-css-dark")
   }
 
-  localStorage.setItem("trapgaint-color-scheme", "dark")
-  var isDark = true
-  var mode = "dark"
+  var desktop = document.documentElement.dataset.platform === "desktop"
+  var mobile = document.documentElement.hasAttribute("data-native-mobile")
+  var saved = localStorage.getItem("trapgaint-color-scheme")
+  var scheme = mobile ? "system" : "dark"
+  if ((desktop || mobile) && (saved === "dark" || saved === "light" || saved === "system")) scheme = saved
+  var isDark = scheme === "dark" || (scheme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches)
+  var mode = isDark ? "dark" : "light"
+  var background =
+    document.documentElement.style.getPropertyValue("--shell-bg-" + mode).trim() || (isDark ? "#080808" : "#fafafa")
+  localStorage.setItem("trapgaint-color-scheme", scheme)
 
   document.documentElement.dataset.theme = themeId
-  document.documentElement.dataset.colorScheme = "dark"
-  document.documentElement.style.backgroundColor = "#080808"
+  document.documentElement.dataset.colorScheme = mode
+  document.documentElement.style.backgroundColor = background
+  if (desktop || mobile) {
+    document.documentElement.classList.toggle("dark", isDark)
+    document.documentElement.style.colorScheme = mode
+  }
 
-  // Update theme-color meta tag to match app color scheme
   var metas = document.querySelectorAll("meta[name='theme-color']")
-  if (metas.length > 0) metas[0].setAttribute("content", "#080808")
+  if (metas.length > 0) metas[0].setAttribute("content", background)
 
   if (themeId === "oc-2") return
 
-  var css = localStorage.getItem("trapgaint-theme-css-dark")
+  var css = localStorage.getItem("trapgaint-theme-css-" + mode)
   if (css) {
     var style = document.createElement("style")
     style.id = "oc-theme-preload"
     style.textContent =
-      ":root{color-scheme:dark;--text-mix-blend-mode:plus-lighter;" +
+      ":root{color-scheme:" +
+      mode +
+      ";--text-mix-blend-mode:" +
+      (isDark ? "plus-lighter" : "multiply") +
+      ";" +
       css +
       "}"
     document.head.appendChild(style)

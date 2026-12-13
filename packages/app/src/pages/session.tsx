@@ -5,6 +5,7 @@ import { createQuery, skipToken, useMutation, useQueryClient } from "@tanstack/s
 import {
   batch,
   ErrorBoundary,
+  For,
   onCleanup,
   Suspense,
   Show,
@@ -18,6 +19,7 @@ import {
   onMount,
   type ParentProps,
   untrack,
+  useContext,
 } from "solid-js"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { createMediaQuery } from "@solid-primitives/media"
@@ -27,6 +29,7 @@ import { useLocal } from "@/context/local"
 import { FileProvider, selectionFromLines, useFile, type FileSelection, type SelectedLineRange } from "@/context/file"
 import { createStore } from "solid-js/store"
 import type { SessionReviewLineComment } from "@trapgaint-ai/session-ui/session-review"
+import { completedToolEditChanges, Part } from "@trapgaint-ai/session-ui/message-part"
 import { ResizeHandle } from "@trapgaint-ai/ui/resize-handle"
 import { Select } from "@trapgaint-ai/ui/select"
 import { SelectV2 } from "@trapgaint-ai/ui/v2/select-v2"
@@ -42,7 +45,7 @@ import { useLocation, useNavigate, useParams, useSearchParams } from "@solidjs/r
 import { NewSessionView, SessionHeader } from "@/components/session"
 import { ErrorPage } from "@/pages/error"
 import { CommentsProvider, useComments } from "@/context/comments"
-import { useCommand } from "@/context/command"
+import { CommandScope, useCommand } from "@/context/command"
 import { DirectoryDataProvider } from "@/pages/directory-layout"
 import { useServerSync } from "@/context/server-sync"
 import { useLanguage } from "@/context/language"
@@ -50,7 +53,7 @@ import { useLayout } from "@/context/layout"
 import { ModelsProvider } from "@/context/models"
 import { useNotification } from "@/context/notification"
 import { PromptProvider, usePrompt } from "@/context/prompt"
-import { usePlatform } from "@/context/platform"
+import { isAgentWorkbench, usePlatform } from "@/context/platform"
 import { SDKProvider, useSDK } from "@/context/sdk"
 import { useServerSDK } from "@/context/server-sdk"
 import { ServerConnection, serverName, useServer } from "@/context/server"
@@ -383,6 +386,7 @@ export default function Session() {
   const prompt = usePrompt()
   const comments = useComments()
   const command = useCommand()
+  const acceptsKeyboard = useContext(CommandScope)
   const [searchParams, setSearchParams] = useSearchParams<{ prompt?: string }>()
   const location = useLocation()
   const navigate = useNavigate()
@@ -464,7 +468,9 @@ export default function Session() {
   const isDesktop = createMediaQuery("(min-width: 768px)")
   const size = createSizing()
   const desktopReviewOpen = createMemo(() => false)
-  const reviewWindowOpen = createMemo(() => newSessionDesign() && view().reviewPanel.opened())
+  const reviewWindowOpen = createMemo(
+    () => (newSessionDesign() || platform.os === "android") && view().reviewPanel.opened(),
+  )
   const desktopV2ReviewOpen = createMemo(() => isDesktop() && reviewWindowOpen())
   const terminalOpen = createMemo(() => view().terminal.opened())
   const desktopTerminalOpen = createMemo(() => isDesktop() && terminalOpen())
@@ -514,7 +520,11 @@ export default function Session() {
   )
   const desktopSessionResizeOpen = createMemo(() =>
     newSessionDesign()
-      ? desktopV2ReviewOpen() || desktopTerminalOpen() || desktopPreviewOpen() || desktopBgTasksOpen() || desktopSubagentOpen()
+      ? desktopV2ReviewOpen() ||
+        desktopTerminalOpen() ||
+        desktopPreviewOpen() ||
+        desktopBgTasksOpen() ||
+        desktopSubagentOpen()
       : desktopReviewOpen(),
   )
   // The file tree used to ride along in the docked side panel. That panel is gone,
@@ -545,24 +555,18 @@ export default function Session() {
       ),
     )
   }
-  /* And Android's back press closes the open window before it is allowed to mean navigation, the
-     way it closes the drawer (pages/layout-new.tsx) and the way every phone app treats something
-     that covers the page — which on a phone this now does. The shell offers the press newest-first,
-     and this component mounts inside that layout, so it would otherwise take the press out from
-     under a drawer standing on top of the window: while the drawer is open the press is left for it.
-     (The reading of `opened` is the raw flag rather than the layout's own, which also asks whether
-     the screen is narrow enough for a drawer at all, so on a tablet wide enough to dock the sidebar
-     a back press falls through to navigation instead of closing the window.) No shell but the phone
-     implements onSystemBack, so this is a no-op on desktop and on the web. */
-  onCleanup(
-    platform.onSystemBack?.(() => {
-      if (!newSessionDesign() || layout.mobileSidebar.opened()) return false
-      const open = railWindows.find((window) => window.open())
-      if (!open) return false
-      open.close()
-      return true
-    }) ?? (() => {}),
-  )
+  // Register when a window opens so Back unwinds sheets and drawers in their opening order.
+  createEffect(() => {
+    if (!platform.onSystemBack || (!newSessionDesign() && platform.os !== "android")) return
+    const open = railWindows.find((window) => window.open())
+    if (!open) return
+    onCleanup(
+      platform.onSystemBack(() => {
+        open.close()
+        return true
+      }),
+    )
+  })
   let panelRow: HTMLDivElement | undefined
   const [panelRowWidth, setPanelRowWidth] = createSignal<number>()
   createResizeObserver(
@@ -743,6 +747,22 @@ export default function Session() {
   }, desktopReviewOpen())
 
   const turnDiffs = createMemo(() => list(lastUserMessage()?.summary?.diffs))
+  const phoneToolEdits = createMemo(() => {
+    if (platform.os !== "android" || turnDiffs().length || !params.id || sync().data.session_working(params.id))
+      return []
+    const user = lastUserMessage()?.id
+    if (!user) return []
+    return messages().flatMap((message) => {
+      if (message.role !== "assistant" || message.parentID !== user) return []
+      return (sync().data.part[message.id] ?? []).flatMap((part) => {
+        if (part.type !== "tool") return []
+        const changes = completedToolEditChanges(part)
+        return changes.length ? [{ part, message, changes }] : []
+      })
+    })
+  })
+  const phoneReviewChanges = () => (turnDiffs().length ? turnDiffs() : phoneToolEdits().flatMap((item) => item.changes))
+  const showPhoneToolReview = () => reviewMode() === "turn" && phoneToolEdits().length > 0
   const nogit = createMemo(() => {
     const project = sync().project
     return !!project && project.vcs !== "git"
@@ -1142,6 +1162,7 @@ export default function Session() {
   }
 
   const handleKeyDown = (event: KeyboardEvent) => {
+    if (!acceptsKeyboard()) return
     const path = event.composedPath()
     const target = path.find((item): item is HTMLElement => item instanceof HTMLElement)
     const activeElement = deepActiveElement()
@@ -1495,21 +1516,32 @@ export default function Session() {
       title={
         <div class="flex items-center gap-2 min-w-0">
           {changesTitleV2() ?? language.t("session.review.change.other")}
-          <Show when={reviewDiffs().length > 0}>
-            <DiffChanges changes={reviewDiffs()} />
+          <Show when={showPhoneToolReview() || reviewDiffs().length > 0}>
+            <DiffChanges changes={showPhoneToolReview() ? phoneReviewChanges() : reviewDiffs()} />
           </Show>
         </div>
       }
       actions={
         <>
-          <SessionReviewV2SidebarToggle opened={reviewV2State.sidebarOpened()} onToggle={reviewV2State.toggleSidebar} />
+          <Show when={!showPhoneToolReview()}>
+            <SessionReviewV2SidebarToggle
+              opened={reviewV2State.sidebarOpened()}
+              onToggle={reviewV2State.toggleSidebar}
+            />
+          </Show>
           <SessionWindowAction label={language.t("ui.common.close")} onClick={() => view().reviewPanel.close()}>
             <Icon name="close-small" size="small" />
           </SessionWindowAction>
         </>
       }
     >
-      {reviewPanelV2()}
+      <Show when={showPhoneToolReview()} fallback={reviewPanelV2()}>
+        <div class="wb-phone-tool-review">
+          <For each={phoneToolEdits()}>
+            {(edit, index) => <Part message={edit.message} part={edit.part} defaultOpen={index() === 0} />}
+          </For>
+        </div>
+      </Show>
     </SessionWindow>
   )
 
@@ -2174,7 +2206,7 @@ export default function Session() {
     on(
       () => params.id,
       (id) => {
-        if (!id) requestAnimationFrame(() => inputRef?.focus())
+        if (!id && platform.os !== "android") requestAnimationFrame(() => inputRef?.focus())
       },
     ),
   )
@@ -2375,7 +2407,7 @@ export default function Session() {
               controller={controller}
               promptInput={
                 <Show
-                  when={newSessionDesign()}
+                  when={isAgentWorkbench(platform) || newSessionDesign()}
                   fallback={
                     <PromptInput
                       controls={inputController()}
@@ -2428,7 +2460,34 @@ export default function Session() {
                         setFollowup("paused", id, true)
                       },
                     })
-                    return <PromptInputV2Composer controller={controller} borderUnderlay />
+                    return (
+                      <PromptInputV2Composer
+                        controller={controller}
+                        borderUnderlay
+                        phoneReview={
+                          <Show
+                            when={
+                              platform.os === "android" &&
+                              !controller.view.submit.working?.() &&
+                              !reviewWindowOpen() &&
+                              phoneReviewChanges().length
+                            }
+                          >
+                            <button
+                              type="button"
+                              class="wb-phone-review"
+                              onClick={() => {
+                                view().review.setMode("turn")
+                                command.trigger("review.toggle")
+                              }}
+                            >
+                              {language.t("session.tab.review")}
+                              <DiffChanges changes={phoneReviewChanges()} />
+                            </button>
+                          </Show>
+                        }
+                      />
+                    )
                   }}
                 </Show>
               }
@@ -2454,6 +2513,7 @@ export default function Session() {
         {/* <Show when={!isDesktop() && !!params.id && !settings.general.newLayoutDesigns()}>{mobileTabs()}</Show> */}
 
         <div
+          data-slot="session-conversation-pane"
           classList={{
             "@container relative shrink-0 flex flex-col min-h-0 h-full flex-1 md:flex-none transition-[width]": true,
             "duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none":

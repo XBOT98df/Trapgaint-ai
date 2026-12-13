@@ -45,7 +45,11 @@ function describe(error) {
 async function main() {
   const state = process.env.TRAPGAINT_STATE_HOME ?? process.env.XDG_STATE_HOME
   if (!state) throw new Error("TRAPGAINT_STATE_HOME must be set to the app's private files directory")
-  fs.mkdirSync(state, { recursive: true })
+  // stageBundle replaces the extracted JavaScript directory after each APK update.
+  // Keep project files in a sibling directory that outlives the installed bundle.
+  const defaultDirectory = path.join(state, "Projects")
+  fs.mkdirSync(defaultDirectory, { recursive: true })
+  process.chdir(defaultDirectory)
 
   Object.assign(process.env, {
     // Authentication is read from the environment rather than from listen options — see
@@ -72,7 +76,14 @@ async function main() {
     void listener.stop(true).finally(() => process.exit(0))
   })
 
-  report({ type: "ready", url: listener.url.toString(), username, password, pid: process.pid })
+  report({
+    type: "ready",
+    url: listener.url.toString(),
+    username,
+    password,
+    pid: process.pid,
+    defaultDirectory: process.cwd(),
+  })
 }
 
 /** A proxy configured for the device must not swallow requests to the app's own server. */

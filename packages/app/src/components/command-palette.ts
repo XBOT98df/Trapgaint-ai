@@ -218,6 +218,8 @@ export function createCommandPaletteCommandEntry(option: CommandOption, category
 
 export function createServerSessionEntries(props: {
   server: ServerConnection.Key
+  includeRecent?: boolean
+  projectKey?: (directory: string) => string
   opened: () => LocalProject[]
   stored: () => Project[]
   load: (search: string, signal: AbortSignal) => Promise<{ data: SessionInfo[] }>
@@ -230,7 +232,7 @@ export function createServerSessionEntries(props: {
 
   return async (text: string): Promise<CommandPaletteEntry[]> => {
     const search = text.trim()
-    if (!search) {
+    if (!search && !props.includeRecent) {
       abort?.abort()
       return []
     }
@@ -253,6 +255,17 @@ export function createServerSessionEntries(props: {
     const openedByID = new Map(opened.flatMap((project) => (project.id ? [[project.id, project] as const] : [])))
     const stored = props.stored().map((project) => ({ ...project, expanded: false }))
     const storedByID = new Map(stored.map((project) => [project.id, project] as const))
+    const projectKey = props.projectKey
+    // Non-Git folders on the phone share a project ID. Keep the opened directory (and its aliases) authoritative.
+    const byDirectory =
+      projectKey &&
+      new Map(
+        [...stored, ...opened].flatMap((project) =>
+          [project.worktree, ...(project.sandboxes ?? [])].map(
+            (directory) => [projectKey(directory), project] as const,
+          ),
+        ),
+      )
     return props
       .load(search, current.signal)
       .then((result) =>
@@ -260,8 +273,9 @@ export function createServerSessionEntries(props: {
           .map(normalizeSessionInfo)
           .filter((session) => !session.time.archived)
           .map((session) => {
-            const project =
-              projectForSession(session, opened, openedByID) ?? projectForSession(session, stored, storedByID)
+            const project = projectKey
+              ? byDirectory?.get(projectKey(session.directory))
+              : (projectForSession(session, opened, openedByID) ?? projectForSession(session, stored, storedByID))
             return {
               id: `session:${props.server}:${session.id}`,
               type: "session" as const,

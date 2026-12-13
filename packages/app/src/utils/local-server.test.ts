@@ -27,4 +27,14 @@ describe("localSidecarConnection", () => {
     expect(conn.http.username).toBeUndefined()
     expect(conn.http.password).toBeUndefined()
   })
+
+  test("uses the workspace reported by the local Android runtime only for that connection", () => {
+    const url = "http://127.0.0.1:4096"
+    const defaultDirectory = "/data/user/10/ai.trapgaint.mobile/files/Projects"
+    expect(ServerConnection.defaultDirectory(localSidecarConnection({ url, defaultDirectory }, "Local"))).toBe(
+      defaultDirectory,
+    )
+    expect(ServerConnection.defaultDirectory(localSidecarConnection({ url }, "Local"))).toBeUndefined()
+    expect(ServerConnection.defaultDirectory({ type: "http", http: { url } })).toBeUndefined()
+  })
 })
