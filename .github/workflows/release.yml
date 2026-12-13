@@ -147,8 +147,19 @@ jobs:
         if: matrix.target == 'mac-arm64'
         shell: bash
         run: |
-          hdiutil verify packages/desktop/dist/trapgaint-desktop-mac-arm64.dmg
-          python script/verify-release.py zip packages/desktop/dist/trapgaint-desktop-mac-arm64.zip
+          set -euo pipefail
+          installer=packages/desktop/dist/trapgaint-desktop-mac-arm64
+          hdiutil verify "$installer.dmg"
+          python script/verify-release.py zip "$installer.zip"
+
+          check="$(mktemp -d "$RUNNER_TEMP/trapgaint-installers.XXXXXX")"
+          mkdir "$check/dmg"
+          hdiutil attach -readonly -nobrowse -mountpoint "$check/dmg" "$installer.dmg"
+          trap 'hdiutil detach "$check/dmg"' EXIT
+          ditto -x -k "$installer.zip" "$check/zip"
+          for app in "$check/dmg/TrapGaint.app" "$check/zip/TrapGaint.app"; do
+            codesign --verify --deep --strict --verbose=2 -R='identifier "ai.trapgaint.desktop"' "$app"
+          done
 
       - name: Upload verified release assets
         uses: actions/upload-artifact@v4
@@ -217,6 +228,13 @@ jobs:
           fi
           # Do not expose a partial release or upload arbitrary files with a wildcard.
           # The tag targets the pinned public README commit, never a private source SHA.
-          gh release create "v$version" "${assets[@]}" --repo "$UPDATES_REPOSITORY" --target "$target" --draft --title "TrapGaint $version" --notes "TrapGaint $version for Windows x64, macOS Apple silicon, and Android arm64."
+          cat > release-notes.md <<EOF
+          TrapGaint $version for Windows x64, macOS Apple silicon, and Android arm64.
+
+          **First launch on macOS**
+
+          Drag TrapGaint into Applications and open it. This build uses an ad hoc signature. If macOS says it cannot verify the developer and you trust this download, open System Settings → Privacy & Security and choose Open Anyway for TrapGaint.
+          EOF
+          gh release create "v$version" "${assets[@]}" --repo "$UPDATES_REPOSITORY" --target "$target" --draft --title "TrapGaint $version" --notes-file release-notes.md
           gh release view "v$version" --repo "$UPDATES_REPOSITORY" --json assets --jq .assets | python script/verify-release.py uploaded release-assets
           gh release edit "v$version" --repo "$UPDATES_REPOSITORY" --draft=false --latest

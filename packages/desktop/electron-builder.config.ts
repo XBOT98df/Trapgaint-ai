@@ -91,6 +91,8 @@ const getBase = (appId: string): Configuration => ({
   mac: {
     category: "public.app-category.developer-tools",
     icon: `resources/icons/icon.icns`,
+    // Apple silicon needs a valid bundle signature even without a Developer ID.
+    identity: unsigned ? "-" : undefined,
     extraResources: [{ from: "resources/Credits.html", to: "Credits.html" }],
     hardenedRuntime: true,
     gatekeeperAssess: false,
