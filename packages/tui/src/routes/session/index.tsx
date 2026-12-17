@@ -1142,6 +1142,29 @@ export function Session() {
         <box flexDirection="row" flexGrow={1} minHeight={0}>
           <box flexGrow={1} minHeight={0} paddingBottom={1} paddingLeft={2} paddingRight={2} gap={1}>
             <Show when={session()}>
+              <box
+                flexDirection="row"
+                justifyContent="space-between"
+                gap={1}
+                paddingLeft={1}
+                paddingRight={1}
+                border={["bottom"]}
+                borderColor={theme.borderSubtle}
+                flexShrink={0}
+              >
+                <box flexDirection="row" gap={1} flexShrink={1}>
+                  <text fg={theme.secondary}>{Locale.titlecase(local.agent.current()?.name ?? "agent")}</text>
+                  <text fg={theme.borderActive}>·</text>
+                  <text fg={theme.text} wrapMode="none" flexShrink={1}>
+                    {Locale.truncate(session()?.title ?? "New session", Math.max(12, contentWidth() - 32))}
+                  </text>
+                </box>
+                <text fg={theme.textMuted} wrapMode="none" flexShrink={0}>
+                  {Locale.truncateMiddle(session()?.id ?? "", 14)}
+                </text>
+              </box>
+            </Show>
+            <Show when={session()}>
               <scrollbox
                 ref={(r) => (scroll = r)}
                 viewportOptions={{
@@ -1160,7 +1183,6 @@ export function Session() {
                 flexGrow={1}
                 scrollAcceleration={scrollAcceleration()}
               >
-                <box height={1} />
                 <For each={messages()}>
                   {(message, index) => (
                     <Switch>

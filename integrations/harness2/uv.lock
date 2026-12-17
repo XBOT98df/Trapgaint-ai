@@ -1,0 +1,19 @@
+version = 1
+revision = 3
+requires-python = ">=3.12, <3.14"
+
+[[package]]
+name = "harness2"
+version = "0.1.0"
+source = { git = "https://github.com/google-research/harness2.git?rev=6868817518876de8fd170c6a8354daca273b6191#6868817518876de8fd170c6a8354daca273b6191" }
+
+[[package]]
+name = "trapgaint-harness2"
+version = "0.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "harness2" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "harness2", git = "https://github.com/google-research/harness2.git?rev=6868817518876de8fd170c6a8354daca273b6191" }]

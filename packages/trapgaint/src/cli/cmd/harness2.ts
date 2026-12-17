@@ -1,7 +1,6 @@
 import path from "path"
 import { Effect } from "effect"
 import { CliError, effectCmd, fail } from "../effect-cmd"
-
 export const Harness2Command = effectCmd({
   command: "harness2",
   describe: "improve a project agent with Harness²",
@@ -25,9 +24,15 @@ export const Harness2Command = effectCmd({
       .option("auto", { type: "boolean", describe: "auto-approve model tool permissions; model processes can access the host" }),
   handler: Effect.fn("Cli.harness2")(function* (args) {
     const root = process.env.TRAPGAINT_HARNESS2_ROOT ?? path.resolve(import.meta.dir, "../../../../../integrations/harness2")
+    // Resolve workspace now, against the user's shell cwd: the spawned Python
+    // process runs with the integration directory as its own cwd, and `bun run
+    // --cwd` has already moved this process off the shell's directory, so PWD
+    // (which the shell exports and bun preserves) is the base, not process.cwd().
+    const shell = process.env.PWD ?? process.cwd()
+    const workspace = args.workspace ? path.resolve(shell, args.workspace) : shell
     const command = ["run", "--project", root, "trapgaint-harness2"]
     const options = [
-      ["--workspace", args.workspace],
+      ["--workspace", workspace],
       ["--prompt", args.prompt],
       ["--task-file", args.taskFile],
       ["--domain", args.domain],

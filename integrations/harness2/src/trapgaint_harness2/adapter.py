@@ -11,7 +11,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from harness2 import tree
+from harness2.core import tree
 from harness2.core.proposer import Proposer, ProposerError, Reply
 from harness2.core.spec import BenchPrompts, BenchSpec, ChannelSpec
 from harness2.substrate.base import Substrate
@@ -50,9 +50,10 @@ class TrapgaintAdapter:
         self.model = model
         self.timeout = timeout
         self.auto = auto
-        # The proposer runs through Trapgaint itself (TrapgaintProposer), so the
-        # channel only names it: no provider/model syntax is parsed for it.
-        channel = ChannelSpec("trapgaint", model or "trapgaint/default", timeout=timeout)
+        # ChannelSpec only accepts the upstream kinds; the session is actually
+        # Trapgaint's own CLI (TrapgaintProposer overrides `call` entirely), so the
+        # kind is a label and "opencode" is the generic one.
+        channel = ChannelSpec("opencode", model or "trapgaint/default", timeout=timeout)
         self.spec = BenchSpec(
             name="trapgaint",
             runs_root=state / "runs",
@@ -110,7 +111,9 @@ class TrapgaintAdapter:
         workspace = run_dir / "workspace"
         copy_workspace(self.snapshot, workspace)
         prompt_file = self.sources / task_id / "task.md"
-        instructions = harness_dir / "systemprompt.md" if harness_dir else None
+        # None means the base harness: run it with the same guidance `base_tree()`
+        # reports, so a proposal is compared against what it actually started from.
+        instructions = (harness_dir / "systemprompt.md") if harness_dir else (self.base / "systemprompt.md")
         env = os.environ.copy()
         env["TRAPGAINT_HARNESS2_DISABLED"] = "1"
         env.pop("TRAPGAINT_HARNESS2_INSTRUCTIONS", None)
@@ -138,8 +141,10 @@ class TrapgaintAdapter:
                 raise RuntimeError(f"Trapgaint rollout failed (exit {completed.returncode}): {completed.stderr[-1000:]}")
             (run_dir / "answer.txt").write_text(answer, encoding="utf-8")
             (run_dir / "duration.txt").write_text(str(round(time.monotonic() - started, 2)), encoding="utf-8")
-        except (OSError, subprocess.TimeoutExpired, RuntimeError) as exc:
-            (run_dir / "error.txt").write_text(str(exc), encoding="utf-8")
+        except Exception as exc:
+            # Every failure (timeout, OSError, a failed rollout) is recorded on the
+            # run directory, so a dead rollout is evidence, not a lost trace.
+            (run_dir / "error.txt").write_text(f"{type(exc).__name__}: {exc}", encoding="utf-8")
             raise
         finally:
             shutil.rmtree(workspace, ignore_errors=True)
@@ -183,7 +188,9 @@ class TrapgaintProposer(Proposer):
             if self.auto:
                 args.append("--auto")
             try:
-                completed = run_process(args, mission, env, timeout or self.timeout)
+                # The mission addresses evidence as `context/...`, so the session's
+                # working directory is the root that holds it.
+                completed = run_process(args, where_context(mission), env, timeout or self.timeout, cwd=root)
             except (OSError, subprocess.TimeoutExpired) as exc:
                 raise ProposerError(str(exc)) from exc
             events = []
@@ -198,7 +205,7 @@ class TrapgaintProposer(Proposer):
             workspace = context / "harness" if harvest and (context / "harness").is_dir() else None
             if workspace is None and harvest and (root / harvest).is_dir():
                 workspace = root / harvest
-            if workspace is not None:
+            if workspace is not None and self.audit_dir is not None:
                 saved = self.audit_dir / "proposals" / safe_name(context_dir, label) / "harness"
                 saved.parent.mkdir(parents=True, exist_ok=True)
                 shutil.rmtree(saved.parent, ignore_errors=True)
@@ -235,6 +242,15 @@ class TrapgaintSubstrate:
 
     def surface(self):
         return SURFACE
+
+
+def where_context(mission: str) -> str:
+    """Name the working directory's `context/` layout once, at the top of the mission."""
+    return (
+        "Your working directory holds the evidence as `context/` "
+        "(task, rollouts, deliverables, harness, pool, library), exactly as this mission names it. "
+        "Edit `context/harness/` in place; those edits are the proposal.\n\n" + mission
+    )
 
 
 def safe_name(context_dir, label: str) -> str:
