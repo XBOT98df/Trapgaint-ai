@@ -20,8 +20,8 @@ Options:
         --no-modify-path    Don't modify shell config files (.zshrc, .bashrc, etc.)
 
 Examples:
-    curl -fsSL https://trapgaint.studio/install | bash
-    curl -fsSL https://trapgaint.studio/install | bash -s -- --version 1.0.180
+    curl -fsSL https://trapgaint.bond/install | bash
+    curl -fsSL https://trapgaint.bond/install | bash -s -- --version 1.0.180
     ./install --binary /path/to/trapgaint
 EOF
 }
@@ -455,6 +455,6 @@ echo -e ""
 echo -e "cd <project>  ${MUTED}# Open directory${NC}"
 echo -e "trapgaint      ${MUTED}# Run command${NC}"
 echo -e ""
-echo -e "${MUTED}For more information visit ${NC}https://trapgaint.studio/docs"
+echo -e "${MUTED}For more information visit ${NC}https://trapgaint.bond/docs"
 echo -e ""
 echo -e ""

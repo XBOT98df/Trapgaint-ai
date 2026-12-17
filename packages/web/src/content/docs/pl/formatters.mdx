@@ -61,7 +61,7 @@ Możesz dostosować formatery za pomocą sekcji `formatter` w konfiguracji TrapG
 
 ```json title="trapgaint.json"
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "formatter": {}
 }
 ```
@@ -85,7 +85,7 @@ Aby globalnie wyłączyć **wszystkie** formatery, ustaw `formatter` na `false`:
 
 ```json title="trapgaint.json" {3}
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "formatter": false
 }
 ```
@@ -94,7 +94,7 @@ Aby wyłączyć **określony** formater, ustaw `disabled` na `true`:
 
 ```json title="trapgaint.json" {5}
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "formatter": {
     "prettier": {
       "disabled": true
@@ -111,7 +111,7 @@ Możesz dodać niestandardowe formatery, podając polecenie, zmienne środowisko
 
 ```json title="trapgaint.json" {4-14}
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "formatter": {
     "prettier": {
       "command": ["npx", "prettier", "--write", "$FILE"],

@@ -1,20 +1,12 @@
-<p align="center">
-  <a href="https://trapgaint.studio">
-    <picture>
-      <source srcset="packages/console/app/src/asset/logo-ornate-dark.svg" media="(prefers-color-scheme: dark)">
-      <source srcset="packages/console/app/src/asset/logo-ornate-light.svg" media="(prefers-color-scheme: light)">
-      <img src="packages/console/app/src/asset/logo-ornate-light.svg" alt="TrapGaint logo">
-    </picture>
-  </a>
-</p>
+<h1 align="center">TrapGaint</h1>
 <p align="center">The AI coding agent for your terminal.</p>
 <p align="center">
-  <a href="https://trapgaint.studio/discord"><img alt="Discord" src="https://img.shields.io/discord/1391832426048651334?style=flat-square&label=discord" /></a>
+  <a href="https://trapgaint.bond/discord"><img alt="Discord" src="https://img.shields.io/discord/1391832426048651334?style=flat-square&label=discord" /></a>
   <a href="https://www.npmjs.com/package/trapgaint-ai"><img alt="npm" src="https://img.shields.io/npm/v/trapgaint-ai?style=flat-square" /></a>
   <a href="https://github.com/XBOT98df/Trapgaint-ai/actions/workflows/release.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/XBOT98df/Trapgaint-ai/release.yml?style=flat-square&branch=dev" /></a>
 </p>
 
-[![TrapGaint Terminal UI](packages/web/src/assets/lander/screenshot.png)](https://trapgaint.studio)
+[![TrapGaint app](trap/public/screenshots/screen-home.png)](https://trapgaint.bond)
 
 ---
 
@@ -22,7 +14,7 @@
 
 ```bash
 # YOLO
-curl -fsSL https://trapgaint.studio/install | bash
+curl -fsSL https://trapgaint.bond/install | bash
 
 # Package managers
 npm i -g trapgaint-ai@latest        # or bun/pnpm/yarn
@@ -40,7 +32,7 @@ nix run nixpkgs#trapgaint           # or github:XBOT98df/Trapgaint-ai for latest
 
 ### Desktop App (BETA)
 
-TrapGaint is also available as a desktop application. Download directly from the [releases page](https://github.com/XBOT98df/Trapgaint-ai/releases) or [trapgaint.studio/download](https://trapgaint.studio/download).
+TrapGaint is also available as a desktop application. Download directly from the [releases page](https://github.com/XBOT98df/Trapgaint-ai/releases) or [trapgaint.bond/download](https://trapgaint.bond/download).
 
 | Platform              | Download                            |
 | --------------------- | ----------------------------------- |
@@ -67,8 +59,8 @@ The install script respects the following priority order for the installation pa
 
 ```bash
 # Examples
-TRAPGAINT_INSTALL_DIR=/usr/local/bin curl -fsSL https://trapgaint.studio/install | bash
-XDG_BIN_DIR=$HOME/.local/bin curl -fsSL https://trapgaint.studio/install | bash
+TRAPGAINT_INSTALL_DIR=/usr/local/bin curl -fsSL https://trapgaint.bond/install | bash
+XDG_BIN_DIR=$HOME/.local/bin curl -fsSL https://trapgaint.bond/install | bash
 ```
 
 ### Agents
@@ -84,11 +76,11 @@ TrapGaint includes two built-in agents you can switch between with the `Tab` key
 Also included is a **general** subagent for complex searches and multistep tasks.
 This is used internally and can be invoked using `@general` in messages.
 
-Learn more about [agents](https://trapgaint.studio/docs/agents).
+Learn more about [agents](https://trapgaint.bond/docs/agents).
 
 ### Documentation
 
-For more info on how to configure TrapGaint, [**head over to our docs**](https://trapgaint.studio/docs).
+For more info on how to configure TrapGaint, [**head over to our docs**](https://trapgaint.bond/docs).
 
 ### Contributing
 
@@ -100,4 +92,4 @@ If you are working on a project that's related to TrapGaint and is using "trapga
 
 ---
 
-**Join our community** [Discord](https://trapgaint.studio/discord)
+**Join our community** [Discord](https://trapgaint.bond/discord)

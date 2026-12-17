@@ -48,7 +48,7 @@ TrapGaint config.
 
 ```json title="trapgaint.json" {3}
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "model": "lmstudio/google/gemma-3n-e4b"
 }
 ```
@@ -64,7 +64,7 @@ Možete globalno konfigurirati opcije modela kroz config.
 
 ```jsonc title="trapgaint.jsonc" {7-12,19-24}
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "provider": {
     "openai": {
       "models": {
@@ -101,7 +101,7 @@ Također možete definirati prilagođene varijante koje proširuju ugrađene. Va
 
 ```jsonc title="trapgaint.jsonc" {6-21}
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "provider": {
     "trapgaint": {
       "models": {
@@ -159,7 +159,7 @@ Možete nadjačati postojeće varijante ili dodati svoje:
 
 ```jsonc title="trapgaint.jsonc" {7-18}
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "provider": {
     "openai": {
       "models": {
@@ -193,7 +193,7 @@ Kada se TrapGaint pokrene, on provjerava modele u sljedećem prioritetnom redosl
 
 ```json title="trapgaint.json"
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "model": "anthropic/claude-sonnet-4-20250514"
 }
 ```

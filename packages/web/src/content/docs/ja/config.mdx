@@ -13,7 +13,7 @@ TrapGaint は、**JSON** と **JSONC** (コメント付きの JSON) 形式の両
 
 ```jsonc title="trapgaint.jsonc"
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "model": "anthropic/claude-sonnet-4-5",
   "autoupdate": true,
   "server": {
@@ -150,9 +150,9 @@ trapgaint run "Hello world"
 
 ## スキーマ
 
-サーバー/ランタイム構成スキーマは [**`trapgaint.studio/config.json`**](https://trapgaint.studio/config.json) で定義されています。
+サーバー/ランタイム構成スキーマは [**`trapgaint.bond/config.json`**](https://trapgaint.bond/config.json) で定義されています。
 
-TUI 設定は [**`trapgaint.studio/tui.json`**](https://trapgaint.studio/tui.json) を使用します。
+TUI 設定は [**`trapgaint.bond/tui.json`**](https://trapgaint.bond/tui.json) を使用します。
 
 エディターはスキーマに基づいて検証し、オートコンプリートできる必要があります。
 
@@ -164,7 +164,7 @@ TUI 固有の設定には、専用の `tui.json` (または `tui.jsonc`) ファ�
 
 ```json title="tui.json"
 {
-  "$schema": "https://trapgaint.studio/tui.json",
+  "$schema": "https://trapgaint.bond/tui.json",
   "scroll_speed": 3,
   "scroll_acceleration": {
     "enabled": true
@@ -187,7 +187,7 @@ TUI 固有の設定には、専用の `tui.json` (または `tui.jsonc`) ファ�
 
 ```json title="trapgaint.json"
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "server": {
     "port": 4096,
     "hostname": "0.0.0.0",
@@ -216,7 +216,7 @@ LLM が使用できるツールは、`tools` オプションを通じて管理�
 
 ```json title="trapgaint.json"
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "tools": {
     "write": false,
     "bash": false
@@ -234,7 +234,7 @@ LLM が使用できるツールは、`tools` オプションを通じて管理�
 
 ```json title="trapgaint.json"
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "provider": {},
   "model": "anthropic/claude-sonnet-4-5",
   "small_model": "anthropic/claude-haiku-4-5"
@@ -247,7 +247,7 @@ LLM が使用できるツールは、`tools` オプションを通じて管理�
 
 ```json title="trapgaint.json"
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "provider": {
     "anthropic": {
       "options": {
@@ -276,7 +276,7 @@ Amazon Bedrock は、AWS 固有の設定をサポートしています。
 
 ```json title="trapgaint.json"
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "provider": {
     "amazon-bedrock": {
       "options": {
@@ -307,7 +307,7 @@ UI テーマを `tui.json` で設定します。
 
 ```json title="tui.json"
 {
-  "$schema": "https://trapgaint.studio/tui.json",
+  "$schema": "https://trapgaint.bond/tui.json",
   "theme": "tokyonight"
 }
 ```
@@ -322,7 +322,7 @@ UI テーマを `tui.json` で設定します。
 
 ```jsonc title="trapgaint.jsonc"
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "agent": {
     "code-reviewer": {
       "description": "Reviews code for best practices and potential issues",
@@ -348,7 +348,7 @@ UI テーマを `tui.json` で設定します。
 
 ```json title="trapgaint.json"
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "default_agent": "plan"
 }
 ```
@@ -365,7 +365,7 @@ UI テーマを `tui.json` で設定します。
 
 ```json title="trapgaint.json"
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "share": "manual"
 }
 ```
@@ -386,7 +386,7 @@ UI テーマを `tui.json` で設定します。
 
 ```jsonc title="trapgaint.jsonc"
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "command": {
     "test": {
       "template": "Run the full test suite with coverage report and show any failures.\nFocus on the failing tests and suggest fixes.",
@@ -412,7 +412,7 @@ UI テーマを `tui.json` で設定します。
 
 ```json title="tui.json"
 {
-  "$schema": "https://trapgaint.studio/tui.json",
+  "$schema": "https://trapgaint.bond/tui.json",
   "keybinds": {}
 }
 ```
@@ -427,7 +427,7 @@ TrapGaint は起動時に新しいアップデートを自動的にダウンロ�
 
 ```json title="trapgaint.json"
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "autoupdate": false
 }
 ```
@@ -443,7 +443,7 @@ TrapGaint は起動時に新しいアップデートを自動的にダウンロ�
 
 ```json title="trapgaint.json"
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "formatter": {
     "prettier": {
       "disabled": true
@@ -471,7 +471,7 @@ TrapGaint は起動時に新しいアップデートを自動的にダウンロ�
 
 ```json title="trapgaint.json"
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "permission": {
     "edit": "ask",
     "bash": "ask"
@@ -489,7 +489,7 @@ TrapGaint は起動時に新しいアップデートを自動的にダウンロ�
 
 ```json title="trapgaint.json"
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "compaction": {
     "auto": true,
     "prune": false
@@ -508,7 +508,7 @@ TrapGaint は起動時に新しいアップデートを自動的にダウンロ�
 
 ```json title="trapgaint.json"
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "watcher": {
     "ignore": ["node_modules/**", "dist/**", ".git/**"]
   }
@@ -525,7 +525,7 @@ TrapGaint は起動時に新しいアップデートを自動的にダウンロ�
 
 ```json title="trapgaint.json"
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "mcp": {}
 }
 ```
@@ -542,7 +542,7 @@ TrapGaint は起動時に新しいアップデートを自動的にダウンロ�
 
 ```json title="trapgaint.json"
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "plugin": ["opencode-helicone-session", "@my-org/custom-plugin"]
 }
 ```
@@ -557,7 +557,7 @@ TrapGaint は起動時に新しいアップデートを自動的にダウンロ�
 
 ```json title="trapgaint.json"
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "instructions": ["CONTRIBUTING.md", "docs/guidelines.md", ".cursor/rules/*.md"]
 }
 ```
@@ -572,7 +572,7 @@ TrapGaint は起動時に新しいアップデートを自動的にダウンロ�
 
 ```json title="trapgaint.json"
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "disabled_providers": ["openai", "gemini"]
 }
 ```
@@ -594,7 +594,7 @@ TrapGaint は起動時に新しいアップデートを自動的にダウンロ�
 
 ```json title="trapgaint.json"
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "enabled_providers": ["anthropic", "openai"]
 }
 ```
@@ -614,7 +614,7 @@ TrapGaint は起動時に新しいアップデートを自動的にダウンロ�
 
 ```json title="trapgaint.json"
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "experimental": {}
 }
 ```
@@ -637,7 +637,7 @@ TrapGaint は起動時に新しいアップデートを自動的にダウンロ�
 
 ```json title="trapgaint.json"
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "model": "{env:TRAPGAINT_MODEL}",
   "provider": {
     "anthropic": {
@@ -660,7 +660,7 @@ TrapGaint は起動時に新しいアップデートを自動的にダウンロ�
 
 ```json title="trapgaint.json"
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "instructions": ["./custom-instructions.md"],
   "provider": {
     "openai": {

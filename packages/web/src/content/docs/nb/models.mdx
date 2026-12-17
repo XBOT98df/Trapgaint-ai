@@ -53,7 +53,7 @@ TrapGaint-konfigurasjon.
 
 ```json title="trapgaint.json" {3}
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "model": "lmstudio/google/gemma-3n-e4b"
 }
 ```
@@ -70,7 +70,7 @@ Du kan konfigurere en modells alternativer globalt gjennom konfigurasjonen.
 
 ```jsonc title="trapgaint.jsonc" {7-12,19-24}
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "provider": {
     "openai": {
       "models": {
@@ -109,7 +109,7 @@ Du kan også definere tilpassede varianter som utvider de innebygde. Varianter l
 
 ```jsonc title="trapgaint.jsonc" {6-21}
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "provider": {
     "trapgaint": {
       "models": {
@@ -174,7 +174,7 @@ Du kan overstyre eksisterende varianter eller legge til dine egne:
 
 ```jsonc title="trapgaint.jsonc" {7-18}
 {
-  "$schema": "https://trapgaint.studio/config.json",
+  "$schema": "https://trapgaint.bond/config.json",
   "provider": {
     "openai": {
       "models": {
@@ -211,7 +211,7 @@ Når TrapGaint starter opp, ser den etter modeller i følgende prioriterte rekke
 
    ```json title="trapgaint.json"
    {
-     "$schema": "https://trapgaint.studio/config.json",
+     "$schema": "https://trapgaint.bond/config.json",
      "model": "anthropic/claude-sonnet-4-20250514"
    }
    ```
