@@ -1,6 +1,6 @@
 import type { NamedError } from "@trapgaint-ai/core/util/error"
 import { SessionV1 } from "@trapgaint-ai/core/v1/session"
-import { Cause, Clock, Duration, Effect, Schedule } from "effect"
+import { Cause, Clock, Duration, Effect, Option, Schedule, Schema } from "effect"
 import { MessageV2 } from "./message-v2"
 import { iife } from "@/util/iife"
 import { isRecord } from "@/util/record"
@@ -28,8 +28,23 @@ export const RETRY_BACKOFF_FACTOR = 2
 export const RETRY_MAX_DELAY_NO_HEADERS = 30_000 // 30 seconds
 export const RETRY_MAX_DELAY = 2_147_483_647 // max 32-bit signed integer for setTimeout
 
+const MAX_RETRIES = 4
+const PERMANENT_CODES = new Set([
+  "invalid_api_key",
+  "authentication_error",
+  "permission_denied",
+  "insufficient_quota",
+  "billing_hard_limit_reached",
+  "model_not_found",
+  "invalid_prompt",
+  "invalid_request_error",
+  "missing_required_parameter",
+  "usage_not_included",
+])
+const decodeJson = Schema.decodeUnknownOption(Schema.UnknownFromJsonString)
+
 const RETRYABLE_MESSAGE_PATTERNS = [
-  /429|500|502|503|504|524/i,
+  /(?:^|\b(?:http(?:\/\d(?:\.\d)?)?|status(?: code)?|error|code)[\s:=]+)(?:429|500|502|503|504|524)\b/i,
   /rate increased too quickly|rate limit|rate-limit|rate_limit|too many requests/i,
   /overloaded|service unavailable|service_unavailable|service-unavailable|internal error|internal_error|internal server error|server error|server_error|server-error|provider returned error|provider_returned_error|provider-returned-error/i,
   /terminated|fetch failed|failed to fetch|network error|upstream connect|connection error|connection refused|connection lost|socket connection was closed|socket hang up|reset before headers|getaddrinfo|enotfound|eai_again|econnrefused|econnreset|etimedout/i,
@@ -83,10 +98,15 @@ export function retryable(error: Err, provider: string) {
   if (SessionV1.ContextOverflowError.isInstance(error)) return undefined
   if (SessionV1.APIError.isInstance(error)) {
     const status = error.data.statusCode
+    if (status === 401 || status === 402 || status === 403 || status === 410) return undefined
+    const body = parseJSON(error.data.responseBody)
+    if (permanent(body)) return undefined
     // 5xx errors are transient server failures and should always be retried,
     // even when the provider SDK doesn't explicitly mark them as retryable.
     if (
       !error.data.isRetryable &&
+      status !== 408 &&
+      status !== 429 &&
       !(status !== undefined && status >= 500) &&
       !matchesRetryableMessage(error.data.message) &&
       !matchesRetryableMessage(error.data.responseBody)
@@ -107,9 +127,9 @@ export function retryable(error: Err, provider: string) {
       }
     }
     if (error.data.responseBody?.includes("GoUsageLimitError")) {
-      const body = parseJSON(error.data.responseBody)
-      const workspace = str(body?.metadata?.workspace)
-      const limitName = str(body?.metadata?.limitName)
+      const metadata = isRecord(body?.metadata) ? body.metadata : undefined
+      const workspace = str(metadata?.workspace)
+      const limitName = str(metadata?.limitName)
       const retryAfter = num(error.data.responseHeaders?.["retry-after"])
       const resetIn = iife(() => {
         if (retryAfter === undefined) return ""
@@ -144,6 +164,7 @@ export function retryable(error: Err, provider: string) {
 
   const message = isRecord(error.data) ? error.data.message : undefined
   if (typeof message !== "string") return undefined
+  if (permanent(parseJSON(message))) return undefined
   const lower = message.toLowerCase()
   if (lower.includes("too_many_requests")) return { message: "Too Many Requests" }
   if (lower.includes("exhausted") || lower.includes("unavailable")) return { message: "Provider is overloaded" }
@@ -166,15 +187,15 @@ function num(value: unknown) {
   return parsed
 }
 
-function parseJSON(value: unknown) {
-  return iife(() => {
-    try {
-      if (typeof value !== "string") return undefined
-      return JSON.parse(value)
-    } catch {
-      return undefined
-    }
-  })
+function parseJSON(value: string | undefined) {
+  if (!value?.trimStart().startsWith("{")) return
+  const body = Option.getOrUndefined(decodeJson(value))
+  return isRecord(body) ? body : undefined
+}
+
+function permanent(body: Record<string, unknown> | undefined) {
+  const detail = isRecord(body?.error) ? body.error : body
+  return [detail?.code, detail?.type].some((field) => typeof field === "string" && PERMANENT_CODES.has(field))
 }
 
 export function policy(opts: {
@@ -184,6 +205,7 @@ export function policy(opts: {
 }) {
   return Schedule.fromStepWithMetadata(
     Effect.succeed((meta: Schedule.InputMetadata<unknown>) => {
+      if (meta.attempt > MAX_RETRIES) return Cause.done(meta.attempt)
       const error = opts.parse(meta.input)
       const retry = retryable(error, opts.provider)
       if (!retry) return Cause.done(meta.attempt)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail-closed checks for the private-source/public-artifact release boundary."""
+"""Fail-closed checks for public source and installer-only update releases."""
 
 import argparse
 import hashlib
@@ -16,7 +16,7 @@ import zipfile
 
 SOURCE_REPOSITORY = "XBOT98df/Trapgaint-ai"
 UPDATES_REPOSITORY = "XBOT98df/Trapgaint-updates"
-# Public, parentless README-only commit. Never use a private source commit as a tag target.
+# Public, parentless README-only commit used as the base for installer-only update releases.
 PUBLIC_COMMIT = "0346aa140c38899e31f789aa9163c93ee52aa405"
 APK = "trapgaint-android-arm64.apk"
 # Public certificate fingerprint of the signed Android 1.0.7 build (versionCode 9).
@@ -32,6 +32,9 @@ ASSETS = (*DESKTOP_ASSETS, APK)
 ANDROID_FILES = {
     "AndroidManifest.xml", "classes.dex", "lib/arm64-v8a/libnode.so", "assets/public/index.html",
     "assets/nodejs/main.js", "assets/nodejs/node.js", "assets/capacitor.config.json",
+    "assets/nodejs/node_modules/jsonc-parser/package.json",
+    "assets/nodejs/setup-node.js", "assets/nodejs/npm-shell.js",
+    "assets/nodejs/node_modules/npm/bin/npm-cli.js", "assets/nodejs/node_modules/npm/bin/npx-cli.js",
 }
 FORBIDDEN = re.compile(r"\.(?:map|ts|tsx|mts|cts|jsx|swift|c|cc|cpp|cxx|h|hpp|m|mm|rs|py|pdb|dsym|o|obj|a|swiftmodule|swiftdoc|swiftsourceinfo|pem|key|p12|pfx|tgz|tar|gz|7z|xz|bz2|zst|rar|br|lz|lzma|cab|deb|rpm|jar|war)$", re.I)
 PRIVATE_NAMES = {".git", ".github", ".workbuddy-ai", ".npmrc", ".pypirc", ".env", "id_rsa", "id_ed25519"}
@@ -80,7 +83,7 @@ def inspect_content(name, data, depth=0):
     elif suffix in {".js", ".cjs", ".mjs", ".css", ".html", ".json"}:
         require(not INLINE_MAP.search(data), f"Embedded source map: {name}")
         if "/out/" in f"/{name}" or name.startswith(("assets/nodejs/", "assets/public/")):
-            require(not SOURCE_COMMENT.search(data), f"Unminified private source-path comments: {name}")
+            require(not SOURCE_COMMENT.search(data), f"Unminified source-path comments: {name}")
         if suffix == ".json":
             value = json.loads(data)
             require(not (isinstance(value, dict) and "sources" in value and ("sourcesContent" in value or "mappings" in value)),
@@ -125,8 +128,11 @@ def inspect_zip(source, depth=0, require_application=False, android=False):
             require({"TrapGaint.app/Contents/Resources/app.asar", "TrapGaint.app/Contents/MacOS/TrapGaint",
                      "TrapGaint.app/Contents/Info.plist"}.issubset(names), "macOS ZIP is missing the application payload")
         if android:
-            require(ANDROID_FILES.issubset(archive.namelist()) and all(archive.getinfo(name).file_size for name in ANDROID_FILES),
-                    "Android APK is missing the application or embedded runtime")
+            names = set(archive.namelist())
+            launchers = {str(PurePosixPath(name).with_name("libnpm.so")) for name in names
+                         if re.fullmatch(r"lib/[^/]+/libnode\.so", name)}
+            for name in sorted(ANDROID_FILES | launchers):
+                require(name in names and archive.getinfo(name).file_size, f"Missing or empty Android APK file {name}")
             config = json.loads(archive.read("assets/capacitor.config.json"))
             require(config.get("appId") == "ai.trapgaint.mobile" and "url" not in config.get("server", {}),
                     "Unexpected Android app or external WebView URL")
@@ -218,8 +224,8 @@ def github(endpoint, paginate=False):
 
 
 def validate_public_snapshot(source, public, refs, commit, tree, releases, candidate=None):
-    require(source.get("private") is True and source.get("full_name", "").lower() == SOURCE_REPOSITORY.lower(),
-            "Source repository must remain private")
+    require(source.get("private") is False and source.get("full_name", "").lower() == SOURCE_REPOSITORY.lower(),
+            "Source repository must be public")
     require(public.get("private") is False and public.get("full_name", "").lower() == UPDATES_REPOSITORY.lower()
             and public.get("default_branch") == "main" and public.get("fork") is False,
             "Unexpected public update repository identity")

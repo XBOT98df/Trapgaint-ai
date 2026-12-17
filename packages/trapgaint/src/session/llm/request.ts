@@ -10,6 +10,7 @@ import type { Provider } from "@/provider/provider"
 import { ProviderTransform } from "@/provider/transform"
 import { SystemPrompt } from "../system"
 import { InstallationVersion } from "@trapgaint-ai/core/installation/version"
+import { Pulse } from "@trapgaint-ai/core/pulse"
 import { Effect, Record } from "effect"
 import { jsonSchema, tool as aiTool, type ModelMessage, type Tool } from "ai"
 import type { Plugin } from "@/plugin"
@@ -177,7 +178,8 @@ export const prepare = Effect.fn("LLMRequestPrep.prepare")(function* (input: Pre
     })
   }
 
-  const trapgaintProjectID = input.model.providerID.startsWith("trapgaint")
+  const hosted = input.model.providerID !== Pulse.id && input.model.providerID.startsWith("trapgaint")
+  const trapgaintProjectID = hosted
     ? (yield* InstanceState.context).project.id
     : undefined
 
@@ -188,7 +190,7 @@ export const prepare = Effect.fn("LLMRequestPrep.prepare")(function* (input: Pre
     params,
     messageTransformOptions: options,
     headers: {
-      ...(input.model.providerID.startsWith("trapgaint")
+      ...(input.model.providerID === Pulse.id ? { "User-Agent": USER_AGENT } : hosted
         ? {
             ...(trapgaintProjectID ? { "x-trapgaint-project": trapgaintProjectID } : {}),
             "x-trapgaint-session": input.sessionID,

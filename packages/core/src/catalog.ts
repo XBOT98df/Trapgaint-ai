@@ -70,9 +70,16 @@ const layer = Layer.effect(
 
     const available = (provider: ProviderV2.Info, integration: Integration.Info | undefined) => {
       if (provider.disabled) return false
-      if (typeof provider.request.body.apiKey === "string") return true
+      if (typeof provider.request.body.apiKey === "string" || typeof provider.api.settings?.apiKey === "string")
+        return true
       if (integration?.connections.length) return true
-      return provider.integrationID === undefined && !integration
+      if (provider.integrationID === undefined && !integration) return true
+      // V1 configuration moves some providers' credentials into request headers.
+      return Object.entries(provider.request.headers).some(([name, value]) => {
+        const header = name.toLowerCase()
+        if (header === "authorization") return /^\S+\s+\S/.test(value.trim())
+        return ["api-key", "x-api-key", "x-goog-api-key"].includes(header) && value.trim().length > 0
+      })
     }
 
     const projectModel = (model: ModelV2.Info, provider: ProviderV2.Info) => {

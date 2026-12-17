@@ -151,7 +151,7 @@ export function SessionPreviewTab(props: { servers: () => PreviewServer[] }) {
           when={current()}
           fallback={
             <div data-slot="preview-empty">
-              <span class="codicon codicon-browser" aria-hidden="true" />
+              <span class="codicon codicon-globe" aria-hidden="true" />
               <strong>{language.t("session.preview.empty")}</strong>
               <p>{language.t("session.preview.empty.description")}</p>
             </div>

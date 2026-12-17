@@ -149,6 +149,25 @@ export type MoveSessionError = {
   }
 }
 
+export type PulseStatus =
+  | {
+      status: "signed_out" | "unavailable" | "expired"
+    }
+  | {
+      status: "connected"
+      verified: true
+      email: string
+      allowance: number
+      remaining: number
+      used: number
+      held: number
+      resetsAt: number
+      requests: number
+      input: number
+      output: number
+      cached: number
+    }
+
 export type SnapshotFileDiff = {
   file?: string
   patch?: string
@@ -7255,6 +7274,31 @@ export type GlobalHealthResponses = {
 
 export type GlobalHealthResponse = GlobalHealthResponses[keyof GlobalHealthResponses]
 
+export type GlobalPulseData = {
+  body?: never
+  path?: never
+  query?: never
+  url: "/global/pulse"
+}
+
+export type GlobalPulseErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError
+}
+
+export type GlobalPulseError = GlobalPulseErrors[keyof GlobalPulseErrors]
+
+export type GlobalPulseResponses = {
+  /**
+   * Pulse account and today's usage
+   */
+  200: PulseStatus
+}
+
+export type GlobalPulseResponse = GlobalPulseResponses[keyof GlobalPulseResponses]
+
 export type GlobalEventData = {
   body?: never
   path?: never
@@ -11881,7 +11925,7 @@ export type V2SessionEventsData = {
     sessionID: string
   }
   query?: {
-    after?: string
+    after?: number | string
   }
   url: "/api/session/{sessionID}/event"
 }
@@ -11907,11 +11951,7 @@ export type V2SessionEventsResponses = {
   /**
    * Success
    */
-  200: {
-    id: string
-    event: string
-    data: SessionDurableEventStream
-  }
+  200: SessionDurableEvent
 }
 
 export type V2SessionEventsResponse = V2SessionEventsResponses[keyof V2SessionEventsResponses]

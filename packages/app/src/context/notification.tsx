@@ -17,10 +17,14 @@ import { ServerConnection, useServer } from "./server"
 import { type DraftTab, useTabs } from "./tabs"
 import { requireServerKey } from "@/utils/session-route"
 import type { ServerScope } from "@/utils/server-scope"
+import { uuid } from "@/utils/uuid"
 
 type NotificationBase = {
+  id: string
   directory?: string
   session?: string
+  title?: string
+  dismissed?: boolean
   metadata?: unknown
   time: number
   viewed: boolean
@@ -291,11 +295,24 @@ function createServerNotificationState(input: {
     }
   }
 
+  // Dismissal hides rows in the center. The sidebar still needs the last outcome for each chat.
+  const markViewed = (item: Notification, dismiss = false) => {
+    if (item.dismissed || (item.viewed && !dismiss)) return
+    const position = store.list.findIndex((n) => n.id === item.id)
+    if (position < 0) return
+    const withoutItem = (list: Notification[] = empty) => list.filter((n) => n.id !== item.id)
+    batch(() => {
+      setStore("list", position, { viewed: true, dismissed: dismiss })
+      if (item.session) updateUnseen("session", item.session, withoutItem(index.session.unseen[item.session]))
+      if (item.directory) updateUnseen("project", item.directory, withoutItem(index.project.unseen[item.directory]))
+    })
+  }
+
   createEffect(() => {
     if (!ready()) return
     if (meta.pruned) return
     meta.pruned = true
-    const list = pruneNotifications(store.list)
+    const list = pruneNotifications(store.list).map((item) => (item.id ? item : { ...item, id: uuid() }))
     batch(() => {
       setStore("list", list)
       setIndex(reconcile(buildNotificationIndex(list), { merge: false }))
@@ -347,7 +364,9 @@ function createServerNotificationState(input: {
       }
 
       append({
+        id: uuid(),
         directory,
+        title: session.title,
         time,
         viewed: viewedInCurrentSession(directory, sessionID),
         type: "turn-complete",
@@ -379,7 +398,9 @@ function createServerNotificationState(input: {
 
       const error = "error" in event.properties ? event.properties.error : undefined
       append({
+        id: uuid(),
         directory,
+        title: session?.title,
         time,
         viewed: viewedInCurrentSession(directory, sessionID),
         type: "error",
@@ -415,6 +436,17 @@ function createServerNotificationState(input: {
 
   return {
     ready,
+    active: () => store.list.filter((item) => !item.dismissed).sort((a, b) => b.time - a.time),
+    unreadCount: () => store.list.filter((item) => !item.viewed).length,
+    markViewed: (item: Notification) => markViewed(item),
+    dismiss: (item: Notification) => markViewed(item, true),
+    dismissAll() {
+      batch(() => {
+        setStore("list", (item) => !item.dismissed, { viewed: true, dismissed: true })
+        setIndex("session", { unseen: {}, unseenCount: {}, unseenHasError: {} })
+        setIndex("project", { unseen: {}, unseenCount: {}, unseenHasError: {} })
+      })
+    },
     session: {
       all(session: string) {
         return index.session.all[session] ?? empty

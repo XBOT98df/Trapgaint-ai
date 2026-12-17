@@ -6,13 +6,21 @@ import { ProviderIcon } from "@trapgaint-ai/ui/provider-icon"
 import { useMutation } from "@tanstack/solid-query"
 import { TextField } from "@trapgaint-ai/ui/text-field"
 import { showToast } from "@/utils/toast"
-import { batch, For } from "solid-js"
+import { batch, For, Show } from "solid-js"
 import { createStore, produce } from "solid-js/store"
 import { ExternalLink } from "@/components/external-link"
 import { useServerSDK } from "@/context/server-sdk"
 import { useServerSync } from "@/context/server-sync"
 import { useLanguage } from "@/context/language"
-import { type CustomProviderFormat, type FormState, headerRow, modelRow, validateCustomProvider } from "./dialog-custom-provider-form"
+import {
+  type CustomProviderFormat,
+  type FormState,
+  headerRow,
+  modelRow,
+  validateCustomProvider,
+} from "./dialog-custom-provider-form"
+
+import "./settings-v2/controls.css"
 
 type Props = {
   onBack: () => void
@@ -44,6 +52,7 @@ export function DialogCustomProvider(props: Props) {
 
 export function CustomProviderForm(
   props: {
+    hideHeader?: boolean
     autofocus?: boolean
     providerID?: string
     format?: CustomProviderFormat
@@ -216,25 +225,27 @@ export function CustomProviderForm(
   }
 
   return (
-    <div class="flex flex-col gap-6 px-2.5 pb-3">
-      <div class="px-2.5 flex gap-4 items-center">
-        <ProviderIcon id="synthetic" class="size-5 shrink-0 icon-strong-base" />
-        <div class="text-16-medium text-text-strong">
-          {form.format === "anthropic"
-            ? language.t("provider.custom.anthropic.title")
-            : language.t("provider.custom.openai.title")}
+    <div class="provider-custom">
+      <Show when={!props.hideHeader}>
+        <div class="provider-form-heading">
+          <ProviderIcon id="synthetic" class="size-5 shrink-0 icon-strong-base" />
+          <div class="text-16-medium text-text-strong">
+            {form.format === "anthropic"
+              ? language.t("provider.custom.anthropic.title")
+              : language.t("provider.custom.openai.title")}
+          </div>
         </div>
-      </div>
-
-      <form onSubmit={save} class="px-2.5 pb-6 flex flex-col gap-6">
-        <div class="flex flex-col gap-4">
-          <div class="flex flex-col gap-1.5">
-            <label class="text-12-medium text-text-weak">{language.t("provider.custom.format.label")}</label>
-            <div class="flex gap-2">
+      </Show>
+      <form onSubmit={save}>
+        <div class="provider-fields">
+          <fieldset class="provider-format">
+            <legend>{language.t("provider.custom.format.label")}</legend>
+            <div>
               <Button
                 type="button"
                 size="small"
-                variant={form.format === "openai" ? "primary" : "ghost"}
+                variant="ghost"
+                aria-pressed={form.format === "openai"}
                 onClick={() => setForm("format", "openai")}
               >
                 {language.t("provider.custom.format.openai")}
@@ -242,40 +253,58 @@ export function CustomProviderForm(
               <Button
                 type="button"
                 size="small"
-                variant={form.format === "anthropic" ? "primary" : "ghost"}
+                variant="ghost"
+                aria-pressed={form.format === "anthropic"}
                 onClick={() => setForm("format", "anthropic")}
               >
                 {language.t("provider.custom.format.anthropic")}
               </Button>
             </div>
+          </fieldset>
+          <div class="provider-field-pair">
+            <TextField
+              autofocus={props.autofocus ?? true}
+              label={language.t("provider.custom.field.providerID.label")}
+              placeholder={
+                form.format === "anthropic"
+                  ? "my-anthropic-provider"
+                  : language.t("provider.custom.field.providerID.placeholder")
+              }
+              description={language.t("provider.custom.field.providerID.description")}
+              value={form.providerID}
+              onChange={(v) => setField("providerID", v)}
+              validationState={form.err.providerID ? "invalid" : undefined}
+              error={form.err.providerID}
+            />
+            <TextField
+              label={language.t("provider.custom.field.name.label")}
+              placeholder={
+                form.format === "anthropic"
+                  ? "My Anthropic Provider"
+                  : language.t("provider.custom.field.name.placeholder")
+              }
+              value={form.name}
+              onChange={(v) => setField("name", v)}
+              validationState={form.err.name ? "invalid" : undefined}
+              error={form.err.name}
+            />
           </div>
           <TextField
-            autofocus={props.autofocus ?? true}
-            label={language.t("provider.custom.field.providerID.label")}
-            placeholder={form.format === "anthropic" ? "my-anthropic-provider" : language.t("provider.custom.field.providerID.placeholder")}
-            description={language.t("provider.custom.field.providerID.description")}
-            value={form.providerID}
-            onChange={(v) => setField("providerID", v)}
-            validationState={form.err.providerID ? "invalid" : undefined}
-            error={form.err.providerID}
-          />
-          <TextField
-            label={language.t("provider.custom.field.name.label")}
-            placeholder={form.format === "anthropic" ? "My Anthropic Provider" : language.t("provider.custom.field.name.placeholder")}
-            value={form.name}
-            onChange={(v) => setField("name", v)}
-            validationState={form.err.name ? "invalid" : undefined}
-            error={form.err.name}
-          />
-          <TextField
             label={language.t("provider.custom.field.baseURL.label")}
-            placeholder={form.format === "anthropic" ? "https://api.anthropic.com/v1" : language.t("provider.custom.field.baseURL.placeholder")}
+            placeholder={
+              form.format === "anthropic"
+                ? "https://api.anthropic.com/v1"
+                : language.t("provider.custom.field.baseURL.placeholder")
+            }
             value={form.baseURL}
             onChange={(v) => setField("baseURL", v)}
             validationState={form.err.baseURL ? "invalid" : undefined}
             error={form.err.baseURL}
           />
           <TextField
+            type="password"
+            autocomplete="off"
+            spellcheck={false}
             label={language.t("provider.custom.field.apiKey.label")}
             placeholder={language.t("provider.custom.field.apiKey.placeholder")}
             description={language.t("provider.custom.field.apiKey.description")}
@@ -284,16 +313,20 @@ export function CustomProviderForm(
           />
         </div>
 
-        <div class="flex flex-col gap-3">
-          <label class="text-12-medium text-text-weak">{language.t("provider.custom.models.label")}</label>
+        <div class="provider-fields provider-entries">
+          <h3>{language.t("provider.custom.models.label")}</h3>
           <For each={form.models}>
             {(m, i) => (
-              <div class="flex gap-2 items-start" data-row={m.row}>
+              <div class="provider-field-pair" data-row={m.row}>
                 <div class="flex-1">
                   <TextField
                     label={language.t("provider.custom.models.id.label")}
-                    hideLabel
-                    placeholder={form.format === "anthropic" ? "claude-3-7-sonnet-20250219" : language.t("provider.custom.models.id.placeholder")}
+                    hideLabel={i() > 0}
+                    placeholder={
+                      form.format === "anthropic"
+                        ? "claude-3-7-sonnet-20250219"
+                        : language.t("provider.custom.models.id.placeholder")
+                    }
                     value={m.id}
                     onChange={(v) => setModel(i(), "id", v)}
                     validationState={m.err.id ? "invalid" : undefined}
@@ -303,7 +336,7 @@ export function CustomProviderForm(
                 <div class="flex-1">
                   <TextField
                     label={language.t("provider.custom.models.name.label")}
-                    hideLabel
+                    hideLabel={i() > 0}
                     placeholder={language.t("provider.custom.models.name.placeholder")}
                     value={m.name}
                     onChange={(v) => setModel(i(), "name", v)}
@@ -315,7 +348,6 @@ export function CustomProviderForm(
                   type="button"
                   icon="trash"
                   variant="ghost"
-                  class="mt-1.5"
                   onClick={() => removeModel(i())}
                   disabled={form.models.length <= 1}
                   aria-label={language.t("provider.custom.models.remove")}
@@ -328,15 +360,15 @@ export function CustomProviderForm(
           </Button>
         </div>
 
-        <div class="flex flex-col gap-3">
-          <label class="text-12-medium text-text-weak">{language.t("provider.custom.headers.label")}</label>
+        <div class="provider-fields provider-entries">
+          <h3>{language.t("provider.custom.headers.label")}</h3>
           <For each={form.headers}>
             {(h, i) => (
-              <div class="flex gap-2 items-start" data-row={h.row}>
+              <div class="provider-field-pair" data-row={h.row}>
                 <div class="flex-1">
                   <TextField
                     label={language.t("provider.custom.headers.key.label")}
-                    hideLabel
+                    hideLabel={i() > 0}
                     placeholder={language.t("provider.custom.headers.key.placeholder")}
                     value={h.key}
                     onChange={(v) => setHeader(i(), "key", v)}
@@ -347,7 +379,7 @@ export function CustomProviderForm(
                 <div class="flex-1">
                   <TextField
                     label={language.t("provider.custom.headers.value.label")}
-                    hideLabel
+                    hideLabel={i() > 0}
                     placeholder={language.t("provider.custom.headers.value.placeholder")}
                     value={h.value}
                     onChange={(v) => setHeader(i(), "value", v)}
@@ -359,7 +391,6 @@ export function CustomProviderForm(
                   type="button"
                   icon="trash"
                   variant="ghost"
-                  class="mt-1.5"
                   onClick={() => removeHeader(i())}
                   disabled={form.headers.length <= 1}
                   aria-label={language.t("provider.custom.headers.remove")}
@@ -372,13 +403,7 @@ export function CustomProviderForm(
           </Button>
         </div>
 
-        <Button
-          class="w-auto self-start"
-          type="submit"
-          size="large"
-          variant="primary"
-          disabled={saveMutation.isPending}
-        >
+        <Button class="w-auto self-end" type="submit" size="large" variant="primary" disabled={saveMutation.isPending}>
           {saveMutation.isPending ? language.t("common.saving") : language.t("common.submit")}
         </Button>
       </form>

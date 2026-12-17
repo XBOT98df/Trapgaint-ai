@@ -66,6 +66,13 @@ const scenarios: Scenario[] = [
       check(body.healthy === true, "server should report healthy")
     }),
   http.protected
+    .get("/global/pulse", "global.pulse")
+    .global()
+    .json(200, (body) => {
+      object(body)
+      check(body.status === "signed_out", "a new installation has no Pulse account")
+    }),
+  http.protected
     .get("/global/event", "global.event")
     .global()
     .stream()

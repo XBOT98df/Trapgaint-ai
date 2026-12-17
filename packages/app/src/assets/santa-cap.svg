@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 80" fill="none">
+  <defs>
+    <radialGradient id="velvet" cx=".33" cy=".26" r=".79">
+      <stop stop-color="#ff5b4f"/>
+      <stop offset=".46" stop-color="#ed2534"/>
+      <stop offset=".8" stop-color="#c4112c"/>
+      <stop offset="1" stop-color="#8e102a"/>
+    </radialGradient>
+    <linearGradient id="fold" x1=".15" y1=".66" x2=".86" y2=".28">
+      <stop stop-color="#820f24"/>
+      <stop offset=".57" stop-color="#dc1628"/>
+      <stop offset="1" stop-color="#fb4338"/>
+    </linearGradient>
+    <linearGradient id="trim" x2=".03" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset=".42" stop-color="#fffcf7"/>
+      <stop offset=".82" stop-color="#e8e4ea"/>
+      <stop offset="1" stop-color="#c1bfce"/>
+    </linearGradient>
+    <radialGradient id="pom" cx=".34" cy=".26" r=".73">
+      <stop stop-color="#fff"/>
+      <stop offset=".58" stop-color="#fffaf3"/>
+      <stop offset="1" stop-color="#d3cfdb"/>
+    </radialGradient>
+  </defs>
+  <path fill="url(#velvet)" d="M8 59C10 38 25 15 48 7Q63 1 74 6C91 12 97 30 99 44L92 48Q83 36 74 34C72 41 79 49 78 59Q45 52 8 59Z"/>
+  <path fill="url(#fold)" d="M64 7C79 4 96 19 99 43L92 48Q85 38 74 34C73 24 76 14 64 7Z"/>
+  <path fill="#940e24" opacity=".54" d="M74 34Q74 20 69 17Q74 27 63 37L71 34Q68 38 71 44Q74 48 75 53L78 57C78 48 73 42 74 34Z"/>
+  <path fill="#ffac8a" opacity=".39" d="M17 41C25 22 43 10 58 9Q34 17 17 41Z"/>
+  <path fill="#aa0d24" opacity=".6" d="M9 56C10 50 18 43 32 42Q21 45 18 50Q44 42 70 50L78 57L12 63Z"/>
+  <path fill="url(#trim)" d="M4 58C5 54 8 52 12 52Q15 49 22 49Q27 46 33 47Q37 45 44 46Q49 45 54 47Q60 46 65 49Q70 48 74 51C81 51 85 57 83 63C84 68 80 74 75 73Q70 74 65 71Q59 71 55 69Q49 70 43 68Q37 70 31 69Q26 71 22 70Q18 73 13 73C7 76 1 71 3 65Q1 61 4 58Z"/>
+  <path fill="#fff" opacity=".78" d="M9 58Q18 49 42 49Q62 48 74 55Q43 49 9 58Z"/>
+  <path fill="url(#pom)" d="M88 40Q90 35 95 36Q100 33 104 38Q109 39 108 45Q111 50 106 54Q105 59 99 58Q94 61 90 57Q85 56 85 50Q82 44 88 40Z"/>
+</svg>

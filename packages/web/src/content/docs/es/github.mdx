@@ -3,7 +3,7 @@ title: GitHub
 description: Utilice TrapGaint en problemas y solicitudes de extracción de GitHub.
 ---
 
-TrapGaint se integra con su flujo de trabajo GitHub. Mencione `/trapgaint` o `/oc` en su comentario y TrapGaint ejecutará tareas dentro de su corredor de acciones GitHub.
+TrapGaint se integra con su flujo de trabajo GitHub. Mencione `/trapgaint` en su comentario y TrapGaint ejecutará tareas dentro de su corredor de acciones GitHub.
 
 ---
 
@@ -51,7 +51,6 @@ O puede configurarlo manualmente.
    jobs:
      trapgaint:
        if: |
-         contains(github.event.comment.body, '/oc') ||
          contains(github.event.comment.body, '/trapgaint')
        runs-on: ubuntu-latest
        permissions:
@@ -64,7 +63,7 @@ O puede configurarlo manualmente.
               persist-credentials: false
 
           - name: Run TrapGaint
-           uses: anomalyco/trapgaint/github@latest
+           uses: XBOT98df/Trapgaint-ai/github@latest
            env:
              ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
            with:
@@ -107,8 +106,8 @@ TrapGaint puede desencadenarse por los siguientes eventos GitHub:
 
 | Tipo de evento                | Activado por                                  | Detalles                                                                                                                                          |
 | ----------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `issue_comment`               | Comentar sobre un tema o PR                   | Mencione `/trapgaint` o `/oc` en su comentario. TrapGaint lee el contexto y puede crear ramas, abrir relaciones públicas o responder.             |
-| `pull_request_review_comment` | Comente líneas de código específicas en un PR | Mencione `/trapgaint` o `/oc` mientras revisa el código. TrapGaint recibe la ruta del archivo, los números de línea y el contexto de diferencias. |
+| `issue_comment`               | Comentar sobre un tema o PR                   | Mencione `/trapgaint` en su comentario. TrapGaint lee el contexto y puede crear ramas, abrir relaciones públicas o responder.             |
+| `pull_request_review_comment` | Comente líneas de código específicas en un PR | Mencione `/trapgaint` mientras revisa el código. TrapGaint recibe la ruta del archivo, los números de línea y el contexto de diferencias. |
 | `issues`                      | Número abierto o editado                      | Activa automáticamente TrapGaint cuando se crean o modifican problemas. Requiere entrada `prompt`.                                                |
 | `pull_request`                | PR abierto o actualizado                      | Activa automáticamente TrapGaint cuando los PR se abren, sincronizan o vuelven a abrir. Útil para revisiones automatizadas.                       |
 | `schedule`                    | Programación basada en cron                   | Ejecute TrapGaint según una programación. Requiere entrada `prompt`. La salida va a registros y relaciones públicas (no hay temas que comentar).  |
@@ -140,7 +139,7 @@ jobs:
           persist-credentials: false
 
       - name: Run TrapGaint
-        uses: anomalyco/trapgaint/github@latest
+        uses: XBOT98df/Trapgaint-ai/github@latest
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         with:
@@ -177,7 +176,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: anomalyco/trapgaint/github@latest
+      - uses: XBOT98df/Trapgaint-ai/github@latest
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -233,7 +232,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: anomalyco/trapgaint/github@latest
+      - uses: XBOT98df/Trapgaint-ai/github@latest
         if: steps.check.outputs.result == 'true'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -255,7 +254,7 @@ Para eventos `issues`, la entrada `prompt` es **obligatoria** ya que no hay ning
 Anule el mensaje predeterminado para personalizar el comportamiento de TrapGaint para su flujo de trabajo.
 
 ```yaml title=".github/workflows/trapgaint.yml"
-- uses: anomalyco/trapgaint/github@latest
+- uses: XBOT98df/Trapgaint-ai/github@latest
   with:
     model: anthropic/claude-sonnet-4-5
     prompt: |
@@ -298,7 +297,7 @@ A continuación se muestran algunos ejemplos de cómo puede utilizar TrapGaint e
   Deja el siguiente comentario en un GitHub PR.
 
   ```
-  Delete the attachment from S3 when the note is removed /oc
+  Delete the attachment from S3 when the note is removed /trapgaint
   ```
 
   TrapGaint implementará el cambio solicitado y lo comprometerá con el mismo PR.
@@ -309,7 +308,7 @@ A continuación se muestran algunos ejemplos de cómo puede utilizar TrapGaint e
 
   ```
   [Comment on specific lines in Files tab]
-  /oc add error handling here
+  /trapgaint add error handling here
   ```
 
   Al comentar líneas específicas, TrapGaint recibe:

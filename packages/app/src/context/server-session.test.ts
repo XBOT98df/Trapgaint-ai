@@ -1603,6 +1603,8 @@ describe("server session", () => {
 
     expect(ctx.store.get("root")?.directory).toBe("/repo")
     expect(ctx.store.data.session_working("root")).toBe(true)
+    ctx.store.apply({ type: "session.idle", properties: { sessionID: "root" } })
+    expect(ctx.store.data.session_working("root")).toBe(false)
     expect(ctx.get).toEqual([])
   })
 

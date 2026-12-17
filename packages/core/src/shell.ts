@@ -88,10 +88,12 @@ function rooted(file: string) {
 
 function resolve(file: string) {
   const shell = full(file)
-  if (rooted(shell)) {
+  if (process.platform === "win32" && rooted(shell)) {
     if (stat(shell)?.isFile()) return shell
     return
   }
+  // On POSIX, which also checks absolute paths for execute permission and
+  // treats inaccessible or invalid parent directories as a missing shell.
   return which(shell) ?? undefined
 }
 
@@ -119,6 +121,23 @@ function select(file: string | undefined, opts?: { acceptable?: boolean }) {
   }
   if (process.platform === "win32") return win()[0]
   return fallback()
+}
+
+// A synced desktop configuration may name bash or zsh on an Android device
+// where the only available shell is the system sh.
+export function androidShell(file?: string) {
+  return (file && ok(file) && resolve(file)) || "/system/bin/sh"
+}
+
+export function childEnv(extra?: NodeJS.ProcessEnv, client = Flag.TRAPGAINT_CLIENT): NodeJS.ProcessEnv {
+  const env = { ...process.env, ...extra }
+  if (client !== "mobile") return env
+  // Strip the embedded server handshake after plugin overrides so it cannot
+  // reach a command or any package scripts the command starts.
+  delete env.TRAPGAINT_SERVER_PASSWORD
+  delete env.TRAPGAINT_SERVER_USERNAME
+  delete env.TRAPGAINT_READY_FILE
+  return env
 }
 
 export function gitbash() {
@@ -214,6 +233,7 @@ preferred.reset = () => {
 }
 
 export function acceptable(configShell?: string) {
+  if (process.platform === "android") return androidShell(configShell || process.env.SHELL)
   if (configShell) return select(configShell, { acceptable: true })
   defaultAcceptable ??= select(process.env.SHELL, { acceptable: true })
   return defaultAcceptable

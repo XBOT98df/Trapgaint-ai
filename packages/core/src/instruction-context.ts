@@ -9,6 +9,7 @@ import { Location } from "./location"
 import { AbsolutePath } from "./schema"
 import { SystemContext } from "./system-context/index"
 import { SystemContextRegistry } from "./system-context/registry"
+import { Harness2 } from "./harness2"
 import { makeLocationNode } from "./effect/app-node"
 
 class File extends Schema.Class<File>("InstructionContext.File")({
@@ -60,6 +61,11 @@ const layer = Layer.effectDiscard(
         yield* fs.resolve(Global.personalInstructions(global.config)),
         ...discovered,
       ])
+      const learned = yield* Harness2.load({
+        fs,
+        projectDirectory: location.project.directory,
+        directory: location.directory,
+      })
       const files = yield* Effect.forEach(
         paths,
         (path) =>
@@ -74,7 +80,17 @@ const layer = Layer.effectDiscard(
       )
       if (files.some((file, index) => file === undefined && discovered.has(paths[index])))
         return SystemContext.unavailable
-      return files.filter((file): file is File => file !== undefined)
+      return [
+        ...files.filter((file): file is File => file !== undefined),
+        ...(learned
+          ? [
+              new File({
+                path: AbsolutePath.make(learned.path),
+                content: Harness2.format(learned.content),
+              }),
+            ]
+          : []),
+      ]
     })
 
     yield* registry.register({

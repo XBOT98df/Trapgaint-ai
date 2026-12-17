@@ -1,3 +1,4 @@
+import { WorkbenchIcon } from "@/components/workbench-icon"
 import type { Session } from "@trapgaint-ai/sdk/v2/client"
 import { ProgressCircle } from "@trapgaint-ai/ui/progress-circle"
 import { Spinner } from "@trapgaint-ai/ui/spinner"
@@ -100,18 +101,7 @@ export function NewSidebar() {
         layout.mobileSidebar.hide()
         navigate("/")
       },
-      icon: (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          x="0px"
-          y="0px"
-          width="100%"
-          height="100%"
-          viewBox="0 0 24 24"
-        >
-          <linearGradient id="XCiPhL5JBCJk8Sn7Ta5Cva_9jTPXSwR2tn6_gr1" x1="4.216" x2="19.783" y1="4.892" y2="20.459" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="1"></stop><stop offset="1" stop-color="#fff" stop-opacity=".8"></stop></linearGradient><path fill="url(#XCiPhL5JBCJk8Sn7Ta5Cva_9jTPXSwR2tn6_gr1)" d="M21.228,6.418l-6.839-3.8c-1.496-0.831-3.282-0.832-4.778,0l-6.839,3.8 c-0.725,0.403-0.985,1.316-0.583,2.04c0.185,0.332,0.478,0.561,0.81,0.679V18c0,1.657,1.343,3,3,3h12c1.657,0,3-1.343,3-3V9.133 c0.332-0.118,0.627-0.342,0.812-0.674C22.213,7.733,21.952,6.82,21.228,6.418z"></path><linearGradient id="XCiPhL5JBCJk8Sn7Ta5Cvb_9jTPXSwR2tn6_gr2" x1="4.216" x2="19.783" y1="4.892" y2="20.459" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="1"></stop><stop offset=".493" stop-color="#fff" stop-opacity=".3"></stop><stop offset=".997" stop-color="#fff" stop-opacity=".8"></stop></linearGradient><path fill="url(#XCiPhL5JBCJk8Sn7Ta5Cvb_9jTPXSwR2tn6_gr2)" d="M11.999,2.494 c0.744,0,1.487,0.194,2.147,0.561l6.839,3.8c0.482,0.268,0.656,0.878,0.389,1.36c-0.146,0.261-0.376,0.387-0.543,0.447 L20.499,8.78v0.353V18c0,1.379-1.122,2.5-2.5,2.5h-12c-1.379,0-2.5-1.121-2.5-2.5V9.137V8.784L3.167,8.666 c-0.165-0.059-0.392-0.185-0.54-0.451c-0.268-0.482-0.093-1.092,0.389-1.36l6.839-3.8C10.513,2.688,11.255,2.494,11.999,2.494 M11.999,1.994c-0.82,0-1.64,0.208-2.388,0.624l-6.839,3.8c-0.725,0.403-0.985,1.316-0.583,2.04 c0.185,0.332,0.478,0.561,0.81,0.679V18c0,1.657,1.343,3,3,3h12c1.657,0,3-1.343,3-3V9.133c0.332-0.118,0.627-0.342,0.812-0.674 c0.402-0.725,0.141-1.638-0.583-2.04l-6.839-3.8C13.641,2.202,12.82,1.994,11.999,1.994L11.999,1.994z"></path><g><linearGradient id="XCiPhL5JBCJk8Sn7Ta5Cvc_9jTPXSwR2tn6_gr3" x1="8.482" x2="15.517" y1="10.482" y2="17.517" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="1"></stop><stop offset=".519" stop-color="#fff" stop-opacity=".85"></stop><stop offset="1" stop-color="#fff" stop-opacity=".9"></stop></linearGradient><path fill="url(#XCiPhL5JBCJk8Sn7Ta5Cvc_9jTPXSwR2tn6_gr3)" d="M16,14c0-0.38,0.171-0.719,0.44-0.946 c0.239-0.203,0.344-0.525,0.234-0.819c-0.194-0.513-0.469-0.986-0.81-1.402c-0.192-0.233-0.514-0.323-0.796-0.215 c-0.339,0.13-0.729,0.113-1.068-0.082c-0.34-0.196-0.55-0.528-0.605-0.888c-0.045-0.294-0.278-0.529-0.572-0.578 C12.556,9.024,12.281,9,12,9s-0.556,0.024-0.823,0.07c-0.294,0.049-0.527,0.284-0.572,0.578C10.55,10.008,10.34,10.34,10,10.536 c-0.339,0.195-0.729,0.212-1.067,0.082c-0.282-0.109-0.605-0.019-0.796,0.214c-0.342,0.417-0.617,0.89-0.811,1.403 c-0.11,0.293-0.005,0.616,0.234,0.819C7.829,13.281,8,13.62,8,14s-0.171,0.719-0.44,0.946c-0.239,0.203-0.344,0.526-0.234,0.819 c0.194,0.513,0.469,0.986,0.81,1.402C8.328,17.4,8.65,17.49,8.932,17.382c0.338-0.13,0.729-0.114,1.067,0.082 c0.34,0.196,0.55,0.528,0.605,0.887c0.045,0.294,0.278,0.529,0.571,0.579C11.444,18.976,11.719,19,12,19s0.556-0.024,0.823-0.07 c0.293-0.05,0.526-0.285,0.571-0.579C13.45,17.992,13.66,17.66,14,17.464c0.339-0.196,0.729-0.212,1.067-0.082 c0.282,0.109,0.604,0.019,0.796-0.215c0.342-0.417,0.617-0.889,0.81-1.402c0.111-0.294,0.006-0.616-0.234-0.819 C16.171,14.719,16,14.38,16,14z M12,16c-1.105,0-2-0.895-2-2c0-1.105,0.895-2,2-2s2,0.895,2,2C14,15.105,13.105,16,12,16z"></path></g>
-        </svg>
-      ),
+      icon: <WorkbenchIcon name="home" size={16} />,
     },
     {
       label: () => "Import Project",
@@ -120,44 +110,15 @@ export function NewSidebar() {
         layout.mobileSidebar.hide()
         importProject()
       },
-      icon: (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          x="0px"
-          y="0px"
-          width="100%"
-          height="100%"
-          viewBox="0 0 24 24"
-        >
-          <linearGradient id="uM9GNKKeYxkDkUWyj9slva_iHTa5C9wd0Fi_gr1" x1="2.358" x2="19.849" y1="2.813" y2="20.303" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="1"></stop><stop offset="1" stop-color="#fff" stop-opacity=".8"></stop></linearGradient><path fill="url(#uM9GNKKeYxkDkUWyj9slva_iHTa5C9wd0Fi_gr1)" d="M22,8.504V8c0-1.657-1.343-3-3-3h-8l-0.544-1.632C10.184,2.551,9.419,2,8.558,2H4 C2.895,2,2,2.895,2,4v4.504c-0.714,0.538-1.126,1.444-0.965,2.407l1.097,6.582C2.373,18.94,3.624,20,5.091,20h13.818 c1.467,0,2.718-1.06,2.959-2.507l1.097-6.582C23.126,9.948,22.714,9.042,22,8.504z"></path><linearGradient id="uM9GNKKeYxkDkUWyj9slvb_iHTa5C9wd0Fi_gr2" x1="2.358" x2="19.849" y1="2.813" y2="20.303" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="1"></stop><stop offset=".493" stop-color="#fff" stop-opacity=".3"></stop><stop offset=".997" stop-color="#fff" stop-opacity=".8"></stop></linearGradient><path fill="url(#uM9GNKKeYxkDkUWyj9slvb_iHTa5C9wd0Fi_gr2)" d="M8.558,2.5 c0.647,0,1.219,0.412,1.423,1.026l0.544,1.632L10.64,5.5H11h8c1.379,0,2.5,1.121,2.5,2.5v0.504v0.249l0.199,0.15 c0.6,0.452,0.896,1.19,0.773,1.926l-1.097,6.582c-0.202,1.21-1.239,2.089-2.466,2.089H5.091c-1.227,0-2.264-0.879-2.466-2.089 l-1.097-6.582c-0.123-0.736,0.174-1.474,0.773-1.926L2.5,8.753V8.504V4c0-0.827,0.673-1.5,1.5-1.5H8.558 M8.558,2H4 C2.895,2,2,2.895,2,4v4.504c-0.714,0.538-1.126,1.444-0.965,2.407l1.097,6.582C2.373,18.94,3.624,20,5.091,20h13.818 c1.467,0,2.718-1.06,2.959-2.507l1.097-6.582C23.126,9.948,22.714,9.042,22,8.504V8c0-1.657-1.343-3-3-3h-8l-0.544-1.632 C10.184,2.551,9.419,2,8.558,2L8.558,2z"></path><linearGradient id="uM9GNKKeYxkDkUWyj9slvc_iHTa5C9wd0Fi_gr3" x1="4.771" x2="17.437" y1=".401" y2="13.067" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="1"></stop><stop offset=".519" stop-color="#fff" stop-opacity=".85"></stop><stop offset="1" stop-color="#fff" stop-opacity=".9"></stop></linearGradient><path fill="url(#uM9GNKKeYxkDkUWyj9slvc_iHTa5C9wd0Fi_gr3)" d="M3.501,8h16.999	C21.068,8,21.584,8.19,22,8.504V8c0-1.657-1.343-3-3-3h-8l-0.544-1.632C10.184,2.551,9.419,2,8.558,2H4C2.895,2,2,2.895,2,4v4.504	C2.416,8.19,2.932,8,3.501,8z"></path>
-        </svg>
-      ),
+      icon: <WorkbenchIcon name="folder" size={16} />,
     },
     {
       label: () => "Customize",
       active: () => false,
       onSelect: () => openSettings(),
-      icon: (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          x="0px"
-          y="0px"
-          width="100%"
-          height="100%"
-          viewBox="0 0 50 50"
-          fill="currentColor"
-        >
-          <path d="M25.486,44.992c-0.313-0.038-0.504-0.097-0.513-0.734c-0.128-9.637-8.618-17.863-18.455-18.254 c-0.275-0.011-0.512-0.177-0.517-0.467c-0.006-0.4,0.241-0.545,0.635-0.552c9.581-0.17,18.122-8.753,18.348-18.403 c0.009-0.37,0.205-0.584,0.503-0.584c0.001,0,0.001,0,0.002,0c0.418,0.006,0.513,0.301,0.513,0.642 c0,0.534,0.155,1.505,0.216,2.058c0.947,8.545,9.482,16.244,18.131,16.298C44.76,25,44.996,25.109,44.994,25.5 c-0.001,0.28-0.156,0.492-0.642,0.51c-9.397,0.348-17.132,7.936-18.179,16.519c-0.068,0.554-0.121,0.882-0.141,1.415 c-0.033,0.885-0.17,1.055-0.544,1.049C25.487,44.992,25.486,44.992,25.486,44.992z"></path>
-        </svg>
-      ),
+      icon: <WorkbenchIcon name="personalization" size={16} />,
     },
   ]
-
-  const ArchiveIcon = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="100%" height="100%" viewBox="0 0 24 24">
-      <linearGradient id="0QIfX6-6UyL3APjaNQfama_tbU4CnmK7Nbe_gr1" x1="4.478" x2="19.522" y1="3.108" y2="18.152" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".6"></stop><stop offset="1" stop-color="#fff" stop-opacity=".3"></stop></linearGradient><path fill="url(#0QIfX6-6UyL3APjaNQfama_tbU4CnmK7Nbe_gr1)" d="M19,3H5C4.404,3,3.94,3.518,4.006,4.11L5.55,18l0.037,0.331C5.755,19.851,7.039,21,8.568,21 h6.864c1.529,0,2.813-1.149,2.982-2.669L18.45,18l1.543-13.89C20.06,3.518,19.596,3,19,3z"></path><linearGradient id="0QIfX6-6UyL3APjaNQfamb_tbU4CnmK7Nbe_gr2" x1="4.478" x2="19.522" y1="3.108" y2="18.152" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".6"></stop><stop offset=".493" stop-color="#fff" stop-opacity="0"></stop><stop offset=".997" stop-color="#fff" stop-opacity=".3"></stop></linearGradient><path fill="url(#0QIfX6-6UyL3APjaNQfamb_tbU4CnmK7Nbe_gr2)" d="M19,3.5c0.144,0,0.276,0.059,0.373,0.167 s0.14,0.245,0.124,0.389l-1.543,13.89l-0.037,0.331c-0.141,1.268-1.209,2.224-2.485,2.224H8.568c-1.276,0-2.344-0.956-2.485-2.224 l-0.037-0.331L4.503,4.055C4.487,3.912,4.531,3.774,4.628,3.667S4.856,3.5,5,3.5H19 M19,3H5C4.404,3,3.94,3.518,4.006,4.11L5.55,18 l0.037,0.331C5.755,19.851,7.039,21,8.568,21h6.864c1.529,0,2.813-1.149,2.982-2.669L18.45,18l1.543-13.89 C20.06,3.518,19.596,3,19,3L19,3z"></path><linearGradient id="0QIfX6-6UyL3APjaNQfamc_tbU4CnmK7Nbe_gr3" x1="9.079" x2="14.874" y1="9.921" y2="15.716" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".7"></stop><stop offset=".519" stop-color="#fff" stop-opacity=".45"></stop><stop offset="1" stop-color="#fff" stop-opacity=".55"></stop></linearGradient><path fill="url(#0QIfX6-6UyL3APjaNQfamc_tbU4CnmK7Nbe_gr3)" d="M8.547,15.095l-1.019-2.039	c-0.315-0.631-0.192-1.392,0.307-1.891l2.562-2.562c0.312-0.312,0.832-0.261,1.077,0.107l1.059,1.589	C12.825,10.737,13.316,11,13.842,11h1.85c0.559,0,0.892,0.623,0.582,1.088l-1.094,1.641C15.063,13.906,15,14.113,15,14.326V15.3	c0,0.386-0.313,0.7-0.7,0.7h-4.288C9.392,16,8.825,15.649,8.547,15.095z"></path><linearGradient id="0QIfX6-6UyL3APjaNQfamd_tbU4CnmK7Nbe_gr4" x1="13.457" x2="16.398" y1="5.781" y2="8.721" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".7"></stop><stop offset=".519" stop-color="#fff" stop-opacity=".45"></stop><stop offset="1" stop-color="#fff" stop-opacity=".55"></stop></linearGradient><path fill="url(#0QIfX6-6UyL3APjaNQfamd_tbU4CnmK7Nbe_gr4)" d="M12.883,7.325l0.697,1.046	C13.843,8.764,14.284,9,14.756,9h1.036c0.381,0,0.707-0.272,0.776-0.646l0.207-1.125C16.892,6.589,16.401,6,15.751,6h-2.159	C12.912,6,12.506,6.759,12.883,7.325z"></path>
-    </svg>
-  )
 
   const history = createSidebarHistory(SESSION_LIMIT)
 
@@ -392,39 +353,7 @@ export function NewSidebar() {
           title={language.t("common.close")}
           onClick={() => layout.mobileSidebar.hide()}
         >
-          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24">
-            <linearGradient
-              id="76Ir0pq1txOljiSnZh8v0a_X3PpUHcCmmeD_gr1"
-              x1="4.636"
-              x2="19.364"
-              y1="4.636"
-              y2="19.364"
-              gradientUnits="userSpaceOnUse"
-            >
-              <stop offset="0" stop-color="#fff" stop-opacity=".6"></stop>
-              <stop offset="1" stop-color="#fff" stop-opacity=".3"></stop>
-            </linearGradient>
-            <path
-              fill="url(#76Ir0pq1txOljiSnZh8v0a_X3PpUHcCmmeD_gr1)"
-              d="M14.828,12c2.401-2.401,4.476-4.476,4.536-4.536c0.781-0.781,0.781-2.047,0-2.828 c-0.781-0.781-2.047-0.781-2.828,0C16.339,4.832,13.805,7.367,12,9.172c-1.805-1.805-4.339-4.339-4.536-4.536 c-0.781-0.781-2.047-0.781-2.828,0c-0.781,0.781-0.781,2.047,0,2.828C4.832,7.661,7.367,10.195,9.172,12 c-1.805,1.805-4.339,4.339-4.536,4.536c-0.781,0.781-0.781,2.047,0,2.828c0.781,0.781,2.047,0.781,2.828,0 c0.059-0.059,2.135-2.135,4.536-4.536c1.805,1.805,4.339,4.339,4.536,4.536c0.781,0.781,2.047,0.781,2.828,0 c0.781-0.781,0.781-2.047,0-2.828C19.168,16.339,16.633,13.805,14.828,12z"
-            ></path>
-            <linearGradient
-              id="76Ir0pq1txOljiSnZh8v0b_X3PpUHcCmmeD_gr2"
-              x1="4.05"
-              x2="19.95"
-              y1="12"
-              y2="12"
-              gradientUnits="userSpaceOnUse"
-            >
-              <stop offset="0" stop-color="#fff" stop-opacity=".6"></stop>
-              <stop offset=".493" stop-color="#fff" stop-opacity="0"></stop>
-              <stop offset=".997" stop-color="#fff" stop-opacity=".3"></stop>
-            </linearGradient>
-            <path
-              fill="url(#76Ir0pq1txOljiSnZh8v0b_X3PpUHcCmmeD_gr2)"
-              d="M17.95,4.55 c0.401,0,0.777,0.156,1.061,0.439c0.283,0.283,0.439,0.66,0.439,1.061c0,0.401-0.156,0.777-0.439,1.061l-1.978,1.978l-2.557,2.557 L14.121,12l0.354,0.354l2.053,2.053l2.483,2.483c0.283,0.283,0.439,0.66,0.439,1.061c0,0.401-0.156,0.777-0.439,1.061 c-0.283,0.283-0.66,0.439-1.061,0.439c-0.401,0-0.777-0.156-1.061-0.439l-2.483-2.483l-2.053-2.053L12,14.121l-0.354,0.354 L7.111,19.01c-0.283,0.283-0.66,0.439-1.061,0.439c-0.401,0-0.777-0.156-1.061-0.439C4.706,18.727,4.55,18.35,4.55,17.95 c0-0.401,0.156-0.777,0.439-1.061l2.483-2.483l2.053-2.053L9.879,12l-0.354-0.354L4.99,7.111C4.706,6.828,4.55,6.451,4.55,6.05 c0-0.401,0.156-0.777,0.439-1.061C5.273,4.706,5.65,4.55,6.05,4.55c0.401,0,0.777,0.156,1.061,0.439l4.536,4.536L12,9.879 l0.354-0.354l4.536-4.536C17.172,4.706,17.549,4.55,17.95,4.55 M17.95,4.05c-0.512,0-1.024,0.195-1.414,0.586 C16.339,4.832,13.805,7.367,12,9.172c-1.805-1.805-4.339-4.339-4.536-4.536C7.074,4.246,6.562,4.05,6.05,4.05 c-0.512,0-1.024,0.195-1.414,0.586c-0.781,0.781-0.781,2.047,0,2.828C4.832,7.661,7.367,10.195,9.172,12 c-1.805,1.805-4.339,4.339-4.536,4.536c-0.781,0.781-0.781,2.047,0,2.828c0.781,0.781,2.047,0.781,2.828,0 c0.059-0.059,2.135-2.135,4.536-4.536c1.805,1.805,4.339,4.339,4.536,4.536c0.781,0.781,2.047,0.781,2.828,0 c0.781-0.781,0.781-2.047,0-2.828C19.168,16.339,16.633,13.805,14.828,12z"
-            ></path>
-          </svg>
+          <WorkbenchIcon name="close" size={14} />
         </button>
         <div class="flex items-center gap-1">
           <button
@@ -434,39 +363,7 @@ export function NewSidebar() {
             title={language.t("common.goBack")}
             onClick={() => command.trigger("common.goBack")}
           >
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24">
-              <linearGradient
-                id="ZWK-hP2cO0OLODltPp_rza_Hikdi0Wl69Nt_gr1"
-                x1="5.892"
-                x2="20.303"
-                y1="4.115"
-                y2="18.525"
-                gradientUnits="userSpaceOnUse"
-              >
-                <stop offset="0" stop-color="#fff" stop-opacity=".6"></stop>
-                <stop offset="1" stop-color="#fff" stop-opacity=".3"></stop>
-              </linearGradient>
-              <path
-                fill="url(#ZWK-hP2cO0OLODltPp_rza_Hikdi0Wl69Nt_gr1)"
-                d="M12,6H8V3.706c0-0.615-0.742-0.924-1.178-0.491L2.717,7.289c-0.395,0.391-0.395,1.03,0,1.421 l4.104,4.075C7.258,13.218,8,12.908,8,12.294V10h4c4.006,0,4.872,2.255,4.984,3.657C16.987,13.774,17,13.88,17,14 c0,1.753-1.786,3.951-2.415,4.586c-0.78,0.781-0.78,2.046,0,2.827C14.976,21.804,15.487,22,16,22c0.512,0,1.022-0.195,1.413-0.585 C17.78,21.049,21,17.726,21,14C21,10.31,18.643,6,12,6z"
-              ></path>
-              <linearGradient
-                id="ZWK-hP2cO0OLODltPp_rzb_Hikdi0Wl69Nt_gr2"
-                x1="2.421"
-                x2="21"
-                y1="12.507"
-                y2="12.507"
-                gradientUnits="userSpaceOnUse"
-              >
-                <stop offset="0" stop-color="#fff" stop-opacity=".6"></stop>
-                <stop offset=".493" stop-color="#fff" stop-opacity="0"></stop>
-                <stop offset=".997" stop-color="#fff" stop-opacity=".3"></stop>
-              </linearGradient>
-              <path
-                fill="url(#ZWK-hP2cO0OLODltPp_rzb_Hikdi0Wl69Nt_gr2)"
-                d="M7.303,3.513 c0.076,0,0.197,0.052,0.197,0.193V6v0.5H8h4c6.274,0,8.5,4.04,8.5,7.5c0,3.528-3.088,6.71-3.44,7.061 C16.776,21.344,16.4,21.5,16,21.5c-0.401,0-0.778-0.156-1.061-0.44c-0.584-0.584-0.584-1.535,0.002-2.122 c0.712-0.72,2.56-3.01,2.56-4.938c0-0.08-0.004-0.154-0.009-0.228l-0.008-0.155C17.384,12.379,16.651,9.5,12,9.5H8H7.5V10v2.294 c0,0.141-0.121,0.193-0.197,0.193c-0.049,0-0.091-0.019-0.13-0.056L3.069,8.355C2.974,8.261,2.921,8.134,2.921,8 S2.974,7.739,3.07,7.644L7.173,3.57C7.212,3.532,7.255,3.513,7.303,3.513L7.303,3.513 M7.303,3.013 c-0.169,0-0.341,0.062-0.482,0.202L2.717,7.289c-0.395,0.391-0.395,1.03,0,1.421l4.104,4.075c0.141,0.139,0.313,0.202,0.482,0.202 C7.659,12.987,8,12.711,8,12.294V10h4c4.006,0,4.872,2.255,4.984,3.657C16.987,13.774,17,13.88,17,14 c0,1.753-1.786,3.951-2.415,4.586c-0.78,0.781-0.78,2.046,0,2.827C14.976,21.804,15.487,22,16,22c0.512,0,1.022-0.195,1.413-0.585 C17.78,21.049,21,17.726,21,14c0-3.69-2.357-8-9-8H8V3.706C8,3.289,7.659,3.013,7.303,3.013L7.303,3.013z"
-              ></path>
-            </svg>
+            <WorkbenchIcon name="back" size={14} />
           </button>
           <button
             type="button"
@@ -475,9 +372,7 @@ export function NewSidebar() {
             title={language.t("common.goForward")}
             onClick={() => command.trigger("common.goForward")}
           >
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24">
-              <linearGradient id="oFVD-HUWm7uIWtbiQX8rda_OqnjhZMpz0Dy_gr1" x1="6.049" x2="14.788" y1="7.466" y2="16.205" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".6"></stop><stop offset="1" stop-color="#fff" stop-opacity=".3"></stop></linearGradient><path fill="url(#oFVD-HUWm7uIWtbiQX8rda_OqnjhZMpz0Dy_gr1)" d="M21.283,8.289l-4.104-4.075C16.742,3.782,16,4.091,16,4.706V7H9c-3.314,0-6,2.686-6,6v5 c0,1.215,1.083,2.176,2.336,1.973C6.319,19.813,7,18.889,7,17.893V13c0-1.105,0.895-2,2-2h7v2.294c0,0.615,0.742,0.924,1.178,0.491 l4.104-4.075C21.678,9.319,21.678,8.681,21.283,8.289z"></path><linearGradient id="oFVD-HUWm7uIWtbiQX8rdb_OqnjhZMpz0Dy_gr2" x1="3" x2="21.579" y1="12.007" y2="12.007" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".6"></stop><stop offset=".493" stop-color="#fff" stop-opacity="0"></stop><stop offset=".997" stop-color="#fff" stop-opacity=".3"></stop></linearGradient><path fill="url(#oFVD-HUWm7uIWtbiQX8rdb_OqnjhZMpz0Dy_gr2)" d="M16.697,4.513 c0.049,0,0.091,0.019,0.13,0.056l4.105,4.075C21.026,8.739,21.079,8.866,21.079,9s-0.053,0.261-0.149,0.356l-4.104,4.074 c-0.039,0.038-0.081,0.057-0.13,0.057c-0.076,0-0.197-0.052-0.197-0.193V11v-0.5H16H9c-1.378,0-2.5,1.122-2.5,2.5v4.893 c0,0.789-0.535,1.471-1.244,1.586C5.169,19.493,5.084,19.5,5,19.5c-0.827,0-1.5-0.673-1.5-1.5v-5c0-3.033,2.467-5.5,5.5-5.5h7h0.5 V7V4.706C16.5,4.566,16.621,4.513,16.697,4.513 M16.697,4.013C16.341,4.013,16,4.289,16,4.706V7H9c-3.314,0-6,2.686-6,6v5 c0,1.104,0.896,2,2,2c0.11,0,0.222-0.009,0.336-0.027C6.319,19.813,7,18.889,7,17.893V13c0-1.105,0.895-2,2-2h7v2.294 c0,0.417,0.341,0.693,0.697,0.693c0.169,0,0.341-0.062,0.482-0.202l4.104-4.075c0.395-0.391,0.395-1.03,0-1.421l-4.104-4.075 C17.038,4.075,16.866,4.013,16.697,4.013L16.697,4.013z"></path>
-            </svg>
+            <WorkbenchIcon name="right" size={14} />
           </button>
           {/* The one thing a phone comes to this drawer to do that is not navigation. It sits with the
               chevrons rather than in the sessions line below because the header is what a thumb can
@@ -489,14 +384,7 @@ export function NewSidebar() {
             title={language.t("command.session.new")}
             onClick={newSession}
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-            >
-              <linearGradient id="6MaaktW5J3bAQChNQfReWa_1OvPrBUWbMke_gr1" x1="7.086" x2="16.914" y1="7.086" y2="16.914" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".6"></stop><stop offset="1" stop-color="#fff" stop-opacity=".3"></stop></linearGradient><path fill="url(#6MaaktW5J3bAQChNQfReWa_1OvPrBUWbMke_gr1)" d="M19,10c-0.278,0-2.447,0-5,0c0-2.553,0-4.722,0-5c0-1.105-0.895-2-2-2s-2,0.895-2,2 c0,0.278,0,2.447,0,5c-2.553,0-4.722,0-5,0c-1.105,0-2,0.895-2,2c0,1.105,0.895,2,2,2c0.081,0,2.329,0,5,0c0,2.553,0,4.722,0,5 c0,1.105,0.895,2,2,2s2-0.895,2-2c0-0.278,0-2.447,0-5c2.671,0,4.919,0,5,0c1.105,0,2-0.895,2-2C21,10.895,20.105,10,19,10z"></path><linearGradient id="6MaaktW5J3bAQChNQfReWb_1OvPrBUWbMke_gr2" x1="3" x2="21" y1="12" y2="12" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".6"></stop><stop offset=".493" stop-color="#fff" stop-opacity="0"></stop><stop offset=".997" stop-color="#fff" stop-opacity=".3"></stop></linearGradient><path fill="url(#6MaaktW5J3bAQChNQfReWb_1OvPrBUWbMke_gr2)" d="M12,3.5c0.827,0,1.5,0.673,1.5,1.5v5v0.5 H14h5c0.827,0,1.5,0.673,1.5,1.5s-0.673,1.5-1.5,1.5h-5h-0.5V14v5c0,0.827-0.673,1.5-1.5,1.5s-1.5-0.673-1.5-1.5v-5v-0.5H10H5 c-0.827,0-1.5-0.673-1.5-1.5s0.673-1.5,1.5-1.5h5h0.5V10V5C10.5,4.173,11.173,3.5,12,3.5 M12,3c-1.105,0-2,0.895-2,2 c0,0.278,0,2.447,0,5c-2.553,0-4.722,0-5,0c-1.105,0-2,0.895-2,2c0,1.105,0.895,2,2,2c0.081,0,2.329,0,5,0c0,2.553,0,4.722,0,5 c0,1.105,0.895,2,2,2s2-0.895,2-2c0-0.278,0-2.447,0-5c2.671,0,4.919,0,5,0c1.105,0,2-0.895,2-2c0-1.105-0.895-2-2-2 c-0.278,0-2.447,0-5,0c0-2.553,0-4.722,0-5C14,3.895,13.105,3,12,3L12,3z"></path>
-            </svg>
+            <WorkbenchIcon name="add" size={16} />
           </button>
         </div>
       </div>
@@ -557,7 +445,7 @@ export function NewSidebar() {
                             }}
                           >
                             <div class="w-3.5 h-3.5">
-                              <ArchiveIcon />
+                              <WorkbenchIcon name="trash" size={14} />
                             </div>
                           </button>
                           <button
@@ -567,14 +455,7 @@ export function NewSidebar() {
                             title={language.t("command.session.new")}
                             onClick={() => history.newDraft(group().directory)}
                           >
-                            <svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              width="14"
-                              height="14"
-                              viewBox="0 0 24 24"
-                            >
-                              <linearGradient id="6MaaktW5J3bAQChNQfReWa_1OvPrBUWbMke_gr1" x1="7.086" x2="16.914" y1="7.086" y2="16.914" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".6"></stop><stop offset="1" stop-color="#fff" stop-opacity=".3"></stop></linearGradient><path fill="url(#6MaaktW5J3bAQChNQfReWa_1OvPrBUWbMke_gr1)" d="M19,10c-0.278,0-2.447,0-5,0c0-2.553,0-4.722,0-5c0-1.105-0.895-2-2-2s-2,0.895-2,2 c0,0.278,0,2.447,0,5c-2.553,0-4.722,0-5,0c-1.105,0-2,0.895-2,2c0,1.105,0.895,2,2,2c0.081,0,2.329,0,5,0c0,2.553,0,4.722,0,5 c0,1.105,0.895,2,2,2s2-0.895,2-2c0-0.278,0-2.447,0-5c2.671,0,4.919,0,5,0c1.105,0,2-0.895,2-2C21,10.895,20.105,10,19,10z"></path><linearGradient id="6MaaktW5J3bAQChNQfReWb_1OvPrBUWbMke_gr2" x1="3" x2="21" y1="12" y2="12" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".6"></stop><stop offset=".493" stop-color="#fff" stop-opacity="0"></stop><stop offset=".997" stop-color="#fff" stop-opacity=".3"></stop></linearGradient><path fill="url(#6MaaktW5J3bAQChNQfReWb_1OvPrBUWbMke_gr2)" d="M12,3.5c0.827,0,1.5,0.673,1.5,1.5v5v0.5 H14h5c0.827,0,1.5,0.673,1.5,1.5s-0.673,1.5-1.5,1.5h-5h-0.5V14v5c0,0.827-0.673,1.5-1.5,1.5s-1.5-0.673-1.5-1.5v-5v-0.5H10H5 c-0.827,0-1.5-0.673-1.5-1.5s0.673-1.5,1.5-1.5h5h0.5V10V5C10.5,4.173,11.173,3.5,12,3.5 M12,3c-1.105,0-2,0.895-2,2 c0,0.278,0,2.447,0,5c-2.553,0-4.722,0-5,0c-1.105,0-2,0.895-2,2c0,1.105,0.895,2,2,2c0.081,0,2.329,0,5,0c0,2.553,0,4.722,0,5 c0,1.105,0.895,2,2,2s2-0.895,2-2c0-0.278,0-2.447,0-5c2.671,0,4.919,0,5,0c1.105,0,2-0.895,2-2c0-1.105-0.895-2-2-2 c-0.278,0-2.447,0-5,0c0-2.553,0-4.722,0-5C14,3.895,13.105,3,12,3L12,3z"></path>
-                            </svg>
+                            <WorkbenchIcon name="add" size={14} />
                           </button>
                         </div>
                       </div>
@@ -682,14 +563,7 @@ export function NewSidebar() {
             title={language.t("sidebar.settings")}
             onClick={openSettings}
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-            >
-              <linearGradient id="I82Xbiucyzjvuk-W0-cTma_TzmFKlMJTXIL_gr1" x1="4.964" x2="19.036" y1="4.964" y2="19.036" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".6"></stop><stop offset="1" stop-color="#fff" stop-opacity=".3"></stop></linearGradient><path fill="url(#I82Xbiucyzjvuk-W0-cTma_TzmFKlMJTXIL_gr1)" d="M16,18.928c0.678-0.391,1.459-0.424,2.135-0.164c0.564,0.217,1.209,0.037,1.592-0.43 c0.683-0.833,1.234-1.778,1.621-2.805c0.221-0.587,0.012-1.232-0.467-1.638C20.342,13.437,20,12.761,20,12 c0-0.761,0.342-1.437,0.88-1.893c0.479-0.406,0.689-1.05,0.467-1.638c-0.387-1.026-0.937-1.972-1.621-2.805 c-0.383-0.467-1.028-0.647-1.592-0.43C17.459,5.496,16.678,5.463,16,5.072c-0.68-0.393-1.1-1.056-1.21-1.775 c-0.09-0.588-0.556-1.058-1.143-1.158C13.111,2.048,12.561,2,12,2s-1.111,0.048-1.647,0.139C9.766,2.239,9.301,2.709,9.21,3.297 C9.1,4.016,8.68,4.679,8,5.072C7.322,5.463,6.541,5.496,5.865,5.235c-0.564-0.217-1.209-0.037-1.592,0.43 C3.59,6.498,3.04,7.443,2.653,8.47C2.431,9.057,2.641,9.702,3.12,10.107C3.658,10.563,4,11.239,4,12 c0,0.761-0.342,1.437-0.88,1.893c-0.479,0.406-0.689,1.05-0.467,1.638c0.387,1.026,0.937,1.972,1.621,2.805 c0.383,0.467,1.028,0.647,1.592,0.43C6.541,18.504,7.322,18.537,8,18.928c0.68,0.393,1.1,1.056,1.21,1.775 c0.09,0.588,0.556,1.058,1.143,1.158C10.889,21.952,11.439,22,12,22s1.111-0.048,1.647-0.139c0.587-0.099,1.053-0.569,1.143-1.158 C14.9,19.984,15.32,19.321,16,18.928z"></path><linearGradient id="I82Xbiucyzjvuk-W0-cTmb_TzmFKlMJTXIL_gr2" x1="4.964" x2="19.036" y1="4.964" y2="19.036" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".6"></stop><stop offset=".493" stop-color="#fff" stop-opacity="0"></stop><stop offset=".997" stop-color="#fff" stop-opacity=".3"></stop></linearGradient><path fill="url(#I82Xbiucyzjvuk-W0-cTmb_TzmFKlMJTXIL_gr2)" d="M12,2.5c0.52,0,1.046,0.044,1.563,0.132 C13.937,2.695,14.238,3,14.296,3.373c0.138,0.901,0.669,1.678,1.454,2.132c0.452,0.261,0.965,0.399,1.484,0.399 c0.37,0,0.734-0.068,1.081-0.202c0.1-0.039,0.205-0.058,0.313-0.058c0.272,0,0.538,0.126,0.712,0.338 c0.657,0.801,1.175,1.697,1.539,2.664c0.14,0.371,0.013,0.795-0.323,1.08C19.885,10.294,19.5,11.123,19.5,12 s0.385,1.706,1.057,2.274c0.336,0.285,0.463,0.708,0.323,1.08c-0.365,0.967-0.883,1.863-1.539,2.664 c-0.174,0.212-0.44,0.338-0.712,0.338c-0.108,0-0.214-0.02-0.313-0.058c-0.347-0.134-0.711-0.202-1.081-0.202 c-0.519,0-1.032,0.138-1.484,0.399c-0.786,0.454-1.316,1.231-1.454,2.132c-0.057,0.373-0.358,0.677-0.732,0.741 C13.046,21.456,12.52,21.5,12,21.5s-1.046-0.044-1.563-0.132C10.063,21.305,9.762,21,9.704,20.627 c-0.138-0.901-0.669-1.678-1.454-2.132c-0.452-0.261-0.965-0.399-1.484-0.399c-0.37,0-0.734,0.068-1.081,0.202 c-0.1,0.039-0.205,0.058-0.313,0.058c-0.272,0-0.538-0.126-0.712-0.338c-0.657-0.801-1.175-1.697-1.539-2.664 c-0.14-0.371-0.013-0.795,0.323-1.08C4.115,13.706,4.5,12.877,4.5,12s-0.385-1.706-1.057-2.274 c-0.336-0.285-0.463-0.708-0.323-1.08C3.485,7.679,4.003,6.783,4.66,5.982C4.834,5.77,5.1,5.644,5.372,5.644 c0.108,0,0.214,0.02,0.313,0.058c0.347,0.134,0.711,0.202,1.081,0.202c0.519,0,1.032-0.138,1.484-0.399 c0.786-0.454,1.316-1.231,1.454-2.132C9.762,3,10.063,2.695,10.437,2.632C10.954,2.544,11.48,2.5,12,2.5 M12,2 c-0.561,0-1.111,0.048-1.647,0.139C9.766,2.239,9.301,2.709,9.21,3.297C9.1,4.016,8.68,4.679,8,5.072 C7.61,5.297,7.185,5.404,6.766,5.404c-0.309,0-0.614-0.058-0.901-0.168c-0.16-0.062-0.328-0.092-0.493-0.092 c-0.416,0-0.824,0.187-1.098,0.521C3.59,6.498,3.04,7.443,2.653,8.47C2.431,9.057,2.641,9.702,3.12,10.107 C3.658,10.563,4,11.239,4,12s-0.342,1.437-0.88,1.893c-0.479,0.406-0.689,1.05-0.467,1.638c0.387,1.026,0.937,1.972,1.621,2.805 c0.274,0.334,0.682,0.521,1.098,0.521c0.166,0,0.333-0.03,0.493-0.092c0.287-0.111,0.592-0.168,0.901-0.168 c0.419,0,0.844,0.107,1.234,0.332c0.68,0.393,1.1,1.056,1.21,1.775c0.09,0.588,0.556,1.058,1.143,1.158 C10.889,21.952,11.439,22,12,22s1.111-0.048,1.647-0.139c0.587-0.099,1.053-0.569,1.143-1.158c0.11-0.719,0.53-1.382,1.21-1.775 c0.39-0.225,0.815-0.332,1.234-0.332c0.309,0,0.614,0.058,0.901,0.168c0.16,0.062,0.328,0.092,0.493,0.092 c0.416,0,0.824-0.187,1.098-0.521c0.683-0.833,1.234-1.778,1.621-2.805c0.221-0.587,0.012-1.232-0.467-1.638 C20.342,13.437,20,12.761,20,12s0.342-1.437,0.88-1.893c0.479-0.406,0.689-1.05,0.467-1.638c-0.387-1.026-0.937-1.972-1.621-2.805 c-0.274-0.334-0.682-0.521-1.098-0.521c-0.166,0-0.333,0.03-0.493,0.092c-0.287,0.111-0.592,0.168-0.901,0.168 c-0.419,0-0.844-0.107-1.234-0.332c-0.68-0.393-1.1-1.056-1.21-1.775c-0.09-0.588-0.556-1.058-1.143-1.158 C13.111,2.048,12.561,2,12,2L12,2z"></path><linearGradient id="I82Xbiucyzjvuk-W0-cTmc_TzmFKlMJTXIL_gr3" x1="7.061" x2="10.101" y1="8.459" y2="11.5" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".7"></stop><stop offset=".519" stop-color="#fff" stop-opacity=".45"></stop><stop offset="1" stop-color="#fff" stop-opacity=".55"></stop></linearGradient><path fill="url(#I82Xbiucyzjvuk-W0-cTmc_TzmFKlMJTXIL_gr3)" d="M9.055,12.546C9.022,12.368,9,12.187,9,12 c0-1.304,0.837-2.403,2-2.816V6.09C8.163,6.567,6,9.028,6,12c0,0.736,0.139,1.438,0.381,2.089L9.055,12.546z"></path><linearGradient id="I82Xbiucyzjvuk-W0-cTmd_TzmFKlMJTXIL_gr4" x1="12.265" x2="18.574" y1="6.825" y2="13.134" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".7"></stop><stop offset=".519" stop-color="#fff" stop-opacity=".45"></stop><stop offset="1" stop-color="#fff" stop-opacity=".55"></stop></linearGradient><path fill="url(#I82Xbiucyzjvuk-W0-cTmd_TzmFKlMJTXIL_gr4)" d="M13,9.184c1.163,0.413,2,1.512,2,2.816 c0,0.187-0.022,0.368-0.055,0.546l2.674,1.544C17.861,13.438,18,12.736,18,12c0-2.972-2.163-5.433-5-5.91V9.184z"></path><linearGradient id="I82Xbiucyzjvuk-W0-cTme_TzmFKlMJTXIL_gr5" x1="9.679" x2="14.321" y1="13.522" y2="18.164" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".7"></stop><stop offset=".519" stop-color="#fff" stop-opacity=".45"></stop><stop offset="1" stop-color="#fff" stop-opacity=".55"></stop></linearGradient><path fill="url(#I82Xbiucyzjvuk-W0-cTme_TzmFKlMJTXIL_gr5)" d="M13.937,14.273 C13.413,14.72,12.743,15,12,15s-1.413-0.28-1.937-0.727l-2.686,1.551C8.477,17.153,10.14,18,12,18c1.86,0,3.523-0.847,4.623-2.176 L13.937,14.273z"></path>
-            </svg>
+            <WorkbenchIcon name="settings" size={16} />
           </button>
         </div>
       </div>

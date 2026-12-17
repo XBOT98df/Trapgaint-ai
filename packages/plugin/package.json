@@ -3,7 +3,7 @@
   "name": "@trapgaint-ai/plugin",
   "version": "1.0.0",
   "type": "module",
-  "license": "PROPRIETARY",
+  "license": "MIT",
   "scripts": {
     "typecheck": "tsgo --noEmit",
     "build": "tsc"

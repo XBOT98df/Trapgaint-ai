@@ -1,4 +1,7 @@
 .wb-agents-sidebar {
+  --row-height: 32px;
+  --row-gap: 1px;
+  --icon-slot: 20px;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -6,13 +9,15 @@
   min-width: 0;
   min-height: 0;
   color: var(--wb-muted);
-  font:
-    400 13px/18px -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
+  font: 400 13px/18px var(--wb-font);
   user-select: none;
   container-type: inline-size;
+}
+
+[data-platform="macos"] .wb-agents-sidebar {
+  /* Match the 5% larger macOS text scale without scaling row geometry. */
+  font-size: 13.65px;
+  font-weight: 418;
 }
 
 .wb-agents-sidebar button {
@@ -30,11 +35,11 @@
   --wb-icon-size: 16px;
   flex: none;
   display: grid;
-  gap: 2px;
+  gap: var(--row-gap);
   padding: 8px 8px 12px;
 }
 
-.wb-agents-nav .wb-icon {
+.wb-agents-nav-row .wb-icon {
   margin-inline: 2px;
 }
 
@@ -45,6 +50,8 @@
   display: flex;
   align-items: center;
   min-width: 0;
+  min-height: var(--row-height);
+  padding: 5px 8px;
   gap: 8px;
   border: 0;
   border-radius: 8px;
@@ -52,14 +59,13 @@
   text-align: start;
 }
 
-.wb-agents-nav-row {
+.wb-agents-nav-row,
+.wb-agents-session {
   width: 100%;
-  min-height: 30px;
-  padding-inline: 8px;
 }
 
 .wb-agents-nav-row:hover,
-.wb-agents-session:hover,
+.wb-agents-session-row:is(:hover, :has([data-expanded])) .wb-agents-session,
 .wb-agents-project:hover,
 .wb-agents-icon:hover,
 .wb-agents-more:hover,
@@ -87,9 +93,9 @@
 }
 
 .wb-agents-section {
-  min-height: 32px;
-  margin-bottom: 4px;
-  padding-inline: 9px 4.5px;
+  min-height: var(--row-height);
+  margin-bottom: var(--row-gap);
+  padding-inline: 11px 4px;
   justify-content: space-between;
   color: color-mix(in srgb, var(--wb-subtle) 70%, var(--wb-muted));
 }
@@ -115,9 +121,7 @@
 
 .wb-agents-section h2 {
   margin: 0;
-  font-size: 13px;
-  font-weight: 400;
-  line-height: 18px;
+  font: inherit;
 }
 
 .wb-agents-history-toggle {
@@ -130,27 +134,30 @@
 }
 
 .wb-agents-group + .wb-agents-group {
-  margin-top: 5px;
+  margin-top: 16px;
 }
 
 .wb-agents-project {
   border-radius: 8px;
-  margin-block-end: 1px;
+  margin-block-end: var(--row-gap);
 }
 
 .wb-agents-project-toggle {
   flex: 1;
-  height: 30px;
-  padding-inline: 8px 0;
-  transform: translateY(-1px);
+  padding-inline-end: 0;
 }
 
 .wb-agents-project-glyph {
-  --wb-icon-size: 18px;
+  --wb-icon-size: 16px;
+}
+
+.wb-agents-project-glyph,
+.wb-agents-state {
   display: grid;
   place-items: center;
   flex: none;
-  width: 16px;
+  width: var(--icon-slot);
+  height: var(--icon-slot);
 }
 
 .wb-agents-project-glyph > .wb-icon {
@@ -176,8 +183,8 @@
 
 .wb-agents-sidebar .wb-agents-icon {
   display: inline-grid;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   flex: none;
   place-items: center;
   border: 0;
@@ -208,11 +215,37 @@
   white-space: nowrap;
 }
 
+.wb-agents-session-row {
+  position: relative;
+  margin-block-end: var(--row-gap);
+  --actions-width: 30px;
+}
+
 .wb-agents-session {
-  width: 100%;
-  min-height: 30px;
-  padding-inline: 8px;
-  margin-block-end: 2px;
+  padding-inline-end: 11px;
+}
+
+.wb-agents-session-actions {
+  --wb-icon-size: 16px;
+  position: absolute;
+  inset-inline-end: 4px;
+  inset-block: 0;
+  margin-block: auto;
+}
+
+@media (hover: hover) {
+  .wb-agents-session-row:not(:hover, :focus-within, :has([data-expanded])) .wb-agents-session-actions {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .wb-agents-session-row:is(:hover, :focus-within, :has([data-expanded])) time {
+    visibility: hidden;
+  }
+
+  .wb-agents-session:not(:has(time)) {
+    padding-inline-end: var(--actions-width);
+  }
 }
 
 .wb-agents-session .wb-agents-label {
@@ -233,33 +266,54 @@
 
 .wb-agents-session time {
   flex: none;
+  min-width: var(--icon-slot);
+  text-align: end;
   color: var(--wb-subtle);
-  font-size: 12px;
+  font-size: calc(12em / 13);
+  line-height: 16px;
   font-variant-numeric: tabular-nums;
 }
 
-.wb-agents-state {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 16px;
-}
-
-.wb-agents-state::before {
+.wb-agents-state:not([data-status="working"])::before {
   content: "";
-  width: 9px;
-  height: 9px;
-  background: color-mix(in srgb, var(--wb-text) 42%, transparent);
-  mask: url("../../assets/workbench-icons/status-dot.png") center / contain no-repeat;
-  mask-mode: luminance;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
-.wb-agents-state[data-working="true"]::before {
-  background: var(--wb-focus);
+.wb-agents-state[data-status="done"] {
+  color: color-mix(in srgb, var(--wb-text) 15%, transparent);
 }
 
-.wb-agents-state[data-unread="true"]:not([data-working="true"])::before {
-  background: var(--wb-text);
+.wb-agents-state[data-status="done"][data-unread="true"] {
+  color: var(--v2-state-fg-success);
+}
+
+.wb-agents-state[data-status="error"],
+.wb-agents-account-menu [role="menuitem"].wb-agents-delete {
+  color: var(--v2-state-fg-danger);
+}
+
+.wb-agents-state[data-status="attention"] {
+  color: var(--v2-state-fg-warning);
+}
+
+.wb-agents-state[data-unread="true"] + .wb-agents-label {
+  color: var(--wb-text);
+  font-weight: 500;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wb-agents-state svg {
+    animation: wb-agents-spin 0.8s steps(8) infinite;
+  }
+}
+
+@keyframes wb-agents-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .wb-agents-machine {
@@ -277,17 +331,18 @@
 
 .wb-agents-no-chats {
   display: block;
-  padding: 5px 8px 5px 32px;
+  padding: 5px 8px;
+  padding-inline-start: calc(16px + var(--icon-slot));
   color: var(--wb-subtle);
   font-size: 12px;
 }
 
 .wb-agents-sidebar .wb-agents-more {
-  min-height: 24px;
-  margin-inline-start: 23px;
-  padding-inline: 7px;
+  min-height: var(--row-height);
+  margin-inline-start: calc(8px + var(--icon-slot));
+  padding-inline: 8px;
   border: 0;
-  border-radius: 4px;
+  border-radius: 8px;
   font-size: 12px;
 }
 
@@ -308,8 +363,8 @@
 .wb-agents-footer {
   flex: none;
   display: grid;
-  gap: 18px;
-  padding: 6px 8px 8px;
+  gap: 8px;
+  padding: 8px;
 }
 
 .wb-agents-footer-row {
@@ -317,7 +372,7 @@
   align-items: center;
   justify-content: space-between;
   min-width: 0;
-  min-height: 36px;
+  min-height: var(--row-height);
   gap: 4px;
   padding-inline-end: 3px;
 }
@@ -325,7 +380,7 @@
 .wb-agents-account {
   flex: 1;
   padding: 4px 6px;
-  height: 34px;
+  gap: 6px;
   overflow: hidden;
 }
 
@@ -567,12 +622,24 @@ body[data-workbench-theme] .wb-agents-account-menu {
 }
 
 @container (max-width: 180px) {
+  .wb-agents-session {
+    padding-inline-end: var(--actions-width);
+  }
+
   .wb-agents-session time {
     display: none;
   }
 }
 
 @media (hover: none) {
+  .wb-agents-session-row {
+    --actions-width: 52px;
+  }
+
+  .wb-agents-session {
+    padding-inline-end: var(--actions-width);
+  }
+
   .wb-agents-project-add {
     opacity: 1;
   }

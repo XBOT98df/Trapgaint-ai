@@ -1,5 +1,6 @@
 export const onboardingCopy = {
-  "workbench.onboarding.welcome": "The best way to code with AI",
+  "workbench.onboarding.welcome": "Your AI coding agent",
+  "workbench.onboarding.pulse": "Sign in with an email code for $10 in daily Pulse credits.",
   "workbench.onboarding.start": "Get started",
   "workbench.onboarding.skip": "Skip setup",
   "workbench.onboarding.caption": "You can connect a provider anytime in Settings.",

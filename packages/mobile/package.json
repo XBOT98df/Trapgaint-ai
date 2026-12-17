@@ -5,7 +5,7 @@
   "version": "1.1.4",
   "androidVersionCode": 13,
   "type": "module",
-  "license": "PROPRIETARY",
+  "license": "MIT",
   "scripts": {
     "typecheck": "tsgo -b",
     "test": "bun test src scripts",
@@ -36,6 +36,7 @@
     "@types/bun": "catalog:",
     "@types/node": "catalog:",
     "@typescript/native-preview": "catalog:",
+    "npm": "12.2.3",
     "typescript": "catalog:",
     "vite": "catalog:"
   }

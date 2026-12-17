@@ -1,8 +1,10 @@
 import { LayerNode } from "@trapgaint-ai/core/effect/layer-node"
+import { compactSessionTitle } from "@trapgaint-ai/core/util/session-title"
 import { PermissionV1 } from "@trapgaint-ai/core/v1/permission"
 import path from "path"
 import { SessionV1 } from "@trapgaint-ai/core/v1/session"
 import os from "os"
+import { isDeepStrictEqual } from "node:util"
 import { SessionID, MessageID, PartID } from "./schema"
 import { MessageV2 } from "./message-v2"
 import { SessionRevert } from "./revert"
@@ -106,15 +108,8 @@ const RESUMABLE_FINISH = new Set(["length", "unknown"])
 const MAX_RESUMES = 8
 const RESUME_PROMPT =
   "Your previous message was cut off before you finished it. Continue from exactly where it stopped. Do not restart, do not repeat what you already wrote, and do not apologise for the interruption."
-// A turn that reports a finish reason but emits nothing -- no text, no
-// reasoning, no tool call, zero output tokens -- is a dead end, not an answer.
-// It shows up most often right after a tool call fails, which is exactly when
-// the user is waiting to see the model recover, and accepting it leaves them
-// staring at the failure with no reply. claude-code treats a content-less
-// completion as a stream that has to be retried rather than a finished turn;
-// do the same here instead of ending the loop on silence.
 const EMPTY_PROMPT =
-  "Your previous response was empty. Answer now: either call the next tool you need or reply to the user. If a tool call just failed, read the error, correct the call, and continue the task."
+  "Your previous response was empty or contained only progress updates or search results. Check previous results first. Continue the task with the next necessary tool or give the user the answer. Do not repeat completed actions."
 const EDIT_MISSING_NEW_STRING_WARNING = '⚠ Could not execute tool(s): "edit": required field "newString" is missing'
 const EDIT_MISSING_NEW_STRING_PROMPT =
   'Your previous Edit call was rejected before it reached the application because required field "newString" was missing. Retry the Edit tool call with filePath, oldString, and newString. To delete the matched text, pass newString as an explicit empty string (""); never omit it.'
@@ -137,6 +132,58 @@ function isOrphanedInterruptedTool(part: SessionV1.ToolPart) {
   return part.state.status === "error" && part.state.metadata?.interrupted === true
 }
 
+// Count failed batches, not individual calls. A provider retry with no new tool
+// result must not reset a streak or re-enable tools on a paused request.
+function repeatedFailures(messages: SessionV1.WithParts[], user: MessageID) {
+  let previous: SessionV1.ToolPart[] | undefined
+  let count = 0
+  for (let i = messages.length - 1; i >= 0 && count < 3; i--) {
+    const msg = messages[i]
+    if (msg.info.role !== "assistant" || msg.info.parentID !== user || msg.info.error || msg.info.summary) break
+    const calls = msg.parts.filter((part) => part.type === "tool")
+    if (calls.length === 0) {
+      if (
+        hasAssistantContent(msg.parts) &&
+        !RESUMABLE_FINISH.has(msg.info.finish ?? "") &&
+        msg.info.finish !== "tool-calls"
+      )
+        break
+      continue
+    }
+    if (!calls.every(failedCall)) break
+    if (previous && !sameCalls(previous, calls)) break
+    previous = calls
+    count++
+  }
+  return count
+}
+
+function failedCall(call: SessionV1.ToolPart) {
+  if (call.metadata?.providerExecuted || isOrphanedInterruptedTool(call)) return false
+  const state = call.state
+  if (state.status !== "completed") return state.status === "error"
+  return (
+    call.tool === "invalid" ||
+    (call.tool === "bash" && typeof state.metadata.exit === "number" && state.metadata.exit !== 0) ||
+    (call.tool === "tool_search" && Array.isArray(state.metadata.matched) && state.metadata.matched.length === 0)
+  )
+}
+
+// Parallel calls may arrive in a different order. Consume each match once so
+// [a, a] and [a, b] cannot compare equal.
+function sameCalls(previous: SessionV1.ToolPart[], calls: SessionV1.ToolPart[]) {
+  if (previous.length !== calls.length) return false
+  const remaining = [...previous]
+  return calls.every((call) => {
+    const index = remaining.findIndex(
+      (other) => other.tool === call.tool && isDeepStrictEqual(other.state.input, call.state.input),
+    )
+    if (index === -1) return false
+    remaining.splice(index, 1)
+    return true
+  })
+}
+
 // Only review a checklist the model actually touched on this user turn. An older task or
 // a failed tool (including a denied permission) must never trigger another request.
 function hasUnfinishedWork(messages: SessionV1.WithParts[], user: MessageID) {
@@ -152,15 +199,18 @@ function hasUnfinishedWork(messages: SessionV1.WithParts[], user: MessageID) {
   )
 }
 
-// step-start/step-finish/patch are bookkeeping the model never produced, so a
-// turn made only of those said nothing at all.
+// A provider can stop after searching without delivering an answer. Other hosted
+// tools can deliver artifacts directly, so preserve their completion semantics.
 function hasAssistantContent(parts: SessionV1.Part[] | undefined) {
   return (
     parts?.some(
       (part) =>
-        part.type === "tool" ||
+        (part.type === "tool" &&
+          !(part.metadata?.providerExecuted && /^web_?search(?:_?preview)?$/i.test(part.tool))) ||
         part.type === "file" ||
-        ((part.type === "text" || part.type === "reasoning") && part.text.trim().length > 0),
+        (part.type === "text" &&
+          part.text.trim().length > 0 &&
+          !Object.values(part.metadata ?? {}).some((value) => isRecord(value) && value.phase === "commentary")),
     ) ?? false
   )
 }
@@ -314,9 +364,11 @@ const layer = Layer.effect(
         .map((line) => line.trim())
         .find((line) => line.length > 0)
       if (!cleaned) return
-      const t = cleaned.length > 100 ? cleaned.substring(0, 97) + "..." : cleaned
+      // A manual rename can finish while the title model is streaming.
+      const current = yield* sessions.get(input.session.id)
+      if (current.title !== input.session.title) return
       yield* sessions
-        .setTitle({ sessionID: input.session.id, title: t })
+        .setTitle({ sessionID: input.session.id, title: compactSessionTitle(cleaned) })
         .pipe(Effect.catchCause((cause) => Effect.logError("failed to generate title", { error: Cause.squash(cause) })))
     })
 
@@ -626,8 +678,7 @@ const layer = Layer.effect(
               )
               const cmd = ChildProcess.make(sh, args, {
                 cwd,
-                extendEnv: true,
-                env: { ...shellEnv.env, TERM: "dumb" },
+                env: Shell.childEnv({ ...shellEnv.env, TERM: "dumb" }, flags.client),
                 stdin: "ignore",
                 forceKillAfter: "3 seconds",
               })
@@ -1153,6 +1204,9 @@ const layer = Layer.effect(
         const ctx = yield* InstanceState.context
         let structured: unknown
         let step = 0
+        let promptID: MessageID | undefined
+        let providerSteps = 0
+        let paused: { reason: "steps" | "failures"; retry: boolean } | undefined
         let previousResponse: MessageID | undefined
         let resumes = 0
         let editMissingNewStringRetries = 0
@@ -1186,6 +1240,14 @@ const layer = Layer.effect(
 
           if (!lastUser) throw new Error("No user message found in stream. This should never happen.")
 
+          if (promptID !== lastUser.id) {
+            promptID = lastUser.id
+            providerSteps = 0
+            paused = undefined
+            resumes = 0
+            editMissingNewStringRetries = 0
+          }
+
           const lastAssistantMsg = msgs.findLast(
             (msg) => msg.info.role === "assistant" && msg.info.id === lastAssistant?.id,
           )
@@ -1209,7 +1271,7 @@ const layer = Layer.effect(
             !hasToolCalls
               ? lastAssistant.finish
               : undefined
-          const incomplete = !!retryFinish && RESUMABLE_FINISH.has(retryFinish)
+          const incomplete = !!retryFinish && (RESUMABLE_FINISH.has(retryFinish) || retryFinish === "tool-calls")
           const empty = !!retryFinish && !hasAssistantContent(lastAssistantMsg?.parts)
           // Some OpenAI-compatible providers validate tool JSON themselves and emit this
           // warning as ordinary assistant text, so AI SDK never receives a tool call it can
@@ -1248,9 +1310,9 @@ const layer = Layer.effect(
           // so rather than going idle behind an empty message, and break here
           // instead of falling through: a bogus "tool-calls" finish with no tool
           // parts would otherwise keep the loop spinning forever.
-          if (lastAssistant && empty && !resume) {
+          if (lastAssistant && (empty || incomplete) && !resume) {
             const error = new NamedError.Unknown({
-              message: `${lastAssistant.providerID}/${lastAssistant.modelID} returned an empty response ${resumes + 1} times in a row.`,
+              message: `${lastAssistant.providerID}/${lastAssistant.modelID} returned an ${empty ? "empty" : "incomplete"} response ${resumes + 1} times in a row.`,
             }).toObject()
             lastAssistant.error = error
             yield* sessions.updateMessage(lastAssistant)
@@ -1349,8 +1411,26 @@ const layer = Layer.effect(
             yield* events.publish(Session.Event.Error, { sessionID, error: error.toObject() })
             throw error
           }
-          const maxSteps = agent.steps ?? Infinity
-          const isLastStep = step >= maxSteps
+          // Some providers ignore tool_choice=none. Keep tools disabled and
+          // allow one correction before reporting the provider error.
+          if (paused && hasToolCalls && lastAssistant && lastAssistant.id === previousResponse) {
+            if (paused.retry) {
+              const error = new NamedError.Unknown({
+                message: `${lastAssistant.providerID}/${lastAssistant.modelID} requested actions twice while tools were disabled.`,
+              }).toObject()
+              lastAssistant.error = error
+              yield* sessions.updateMessage(lastAssistant)
+              yield* events.publish(Session.Event.Error, { sessionID, error })
+              break
+            }
+            paused.retry = true
+          }
+          providerSteps++
+          const failures = !paused && !feedback && (hasToolCalls || resume) ? repeatedFailures(msgs, lastUser.id) : 0
+          if (!paused && (providerSteps >= (agent.steps ?? Infinity) || failures >= 3)) {
+            paused = { reason: failures >= 3 ? "failures" : "steps", retry: false }
+          }
+          const isLastStep = !!paused
           msgs = yield* SessionReminders.apply({ messages: msgs, agent, session }).pipe(
             Effect.provideService(RuntimeFlags.Service, flags),
             Effect.provideService(FSUtil.Service, fsys),
@@ -1399,24 +1479,26 @@ const layer = Layer.effect(
 
             const canClarify = interactive && agent.name === "build" && lastUser.format?.type !== "json_schema"
             canReview = canClarify && !isLastStep
-            const tools = yield* SessionTools.resolve({
-              clarify: canClarify ? (request) => clarification.open(lastUser.id, request) : undefined,
-              suppressQuestion: clarification.suppress(lastUser.id),
-              agent,
-              session,
-              model,
-              processor: handle,
-              bypassAgentCheck,
-              messages: msgs,
-              promptOps,
-            }).pipe(
-              Effect.provideService(Plugin.Service, plugin),
-              Effect.provideService(Permission.Service, permission),
-              Effect.provideService(ToolRegistry.Service, registry),
-              Effect.provideService(MCP.Service, mcp),
-              Effect.provideService(Truncate.Service, truncate),
-              Effect.provideService(RuntimeFlags.Service, flags),
-            )
+            const tools: Record<string, AITool> = isLastStep
+              ? {}
+              : yield* SessionTools.resolve({
+                  clarify: canClarify ? (request) => clarification.open(lastUser.id, request) : undefined,
+                  suppressQuestion: clarification.suppress(lastUser.id),
+                  agent,
+                  session,
+                  model,
+                  processor: handle,
+                  bypassAgentCheck,
+                  messages: msgs,
+                  promptOps,
+                }).pipe(
+                  Effect.provideService(Plugin.Service, plugin),
+                  Effect.provideService(Permission.Service, permission),
+                  Effect.provideService(ToolRegistry.Service, registry),
+                  Effect.provideService(MCP.Service, mcp),
+                  Effect.provideService(Truncate.Service, truncate),
+                  Effect.provideService(RuntimeFlags.Service, flags),
+                )
 
             if (lastUser.format?.type === "json_schema") {
               tools["StructuredOutput"] = createStructuredOutputTool({
@@ -1466,7 +1548,7 @@ const layer = Layer.effect(
               messages: [
                 ...modelMsgs,
                 ...(feedback ? [{ role: "user" as const, content: feedback(msgs) }] : []),
-                ...(resume
+                ...(resume && (!isLastStep || (!empty && !editMissingNewString))
                   ? [
                       {
                         role: "user" as const,
@@ -1478,11 +1560,32 @@ const layer = Layer.effect(
                       },
                     ]
                   : []),
-                ...(isLastStep ? [{ role: "assistant" as const, content: MAX_STEPS_PROMPT }] : []),
+                ...(failures === 2 && !isLastStep
+                  ? [
+                      {
+                        role: "user" as const,
+                        content:
+                          "The same tool call failed twice. Check the error and change the arguments or use another authorized approach. If blocked, explain what is missing. Never work around a denial.",
+                      },
+                    ]
+                  : []),
+                ...(isLastStep
+                  ? [
+                      {
+                        role: "user" as const,
+                        content:
+                          format.type === "json_schema"
+                            ? "No further actions are available. Return the known result with StructuredOutput."
+                            : paused?.reason === "failures"
+                              ? "You repeated the same failed call three times. Tools are paused for this request. Report what succeeded, what failed and the specific blocker."
+                              : MAX_STEPS_PROMPT,
+                      },
+                    ]
+                  : []),
               ],
               tools,
               model,
-              toolChoice: format.type === "json_schema" ? "required" : undefined,
+              toolChoice: format.type === "json_schema" ? "required" : isLastStep ? "none" : undefined,
             })
 
             // Overflow can replay the user prompt without the original answered tool.

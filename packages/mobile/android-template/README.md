@@ -48,6 +48,12 @@ choose the destination with the system document picker. Cancellation returns `sa
 The title and alarm label can each use 120 UTF-16 code units. PDF bodies can use 60,000 code
 units and up to 100 pages. The existing JSON export plugin remains independent.
 
+The Save action for embedded agent downloads copies the file to a destination the user chooses
+in Android's document picker. Only visible, regular files inside the private `Projects` directory are
+eligible. The source must match the reported byte count and be at most 32 MiB. The plugin keeps
+the source open during selection and rejects links, moved files and changes in size. Cancelling
+leaves the project file in place and returns `saved: false`.
+
 ## Android updates from GitHub Releases
 
 The production app (`ai.trapgaint.mobile`) registers `AppUpdates` and declares

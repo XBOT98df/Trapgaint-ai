@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "name": "@trapgaint-ai/effect-sqlite-node",
   "type": "module",
-  "license": "PROPRIETARY",
+  "license": "MIT",
   "private": true,
   "scripts": {
     "typecheck": "tsgo --noEmit"

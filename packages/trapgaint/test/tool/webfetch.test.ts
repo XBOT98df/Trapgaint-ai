@@ -1,7 +1,7 @@
 import { describe, expect } from "bun:test"
 import { LayerNode } from "@trapgaint-ai/core/effect/layer-node"
 import { httpClient } from "@trapgaint-ai/core/effect/app-node-platform"
-import { Effect, Layer } from "effect"
+import { Cause, Effect, Exit, Layer } from "effect"
 import { FetchHttpClient, HttpClient } from "effect/unstable/http"
 import { Agent } from "../../src/agent/agent"
 import { Truncate } from "@/tool/truncate"
@@ -44,6 +44,46 @@ const exec = Effect.fn("WebFetchToolTest.exec")(function* (args: Tool.InferParam
 })
 
 describe("tool.webfetch", () => {
+  it.instance("suggests download for declared or mislabeled PDFs without emitting bytes", () =>
+    withFetch(
+      (request) =>
+        new Response("%PDF-1.7\nprivate binary content", {
+          headers: { "content-type": new URL(request.url).pathname === "/pdf" ? "application/pdf" : "text/plain" },
+        }),
+      (url) =>
+        Effect.forEach(["/pdf", "/plain"], (path) =>
+          Effect.gen(function* () {
+            const result = yield* Effect.exit(exec({ url: new URL(path, url).toString(), format: "text" }))
+            expect(Exit.isFailure(result)).toBe(true)
+            if (Exit.isFailure(result)) {
+              expect(String(Cause.squash(result.cause))).toContain("download")
+              expect(String(Cause.squash(result.cause))).not.toContain("private binary content")
+            }
+          }),
+        ),
+    ),
+  )
+
+  it.instance("rejects an oversized streamed body without a declared size", () =>
+    withFetch(
+      () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(new Uint8Array(5 * 1024 * 1024 + 1))
+              controller.close()
+            },
+          }),
+        ),
+      (url) =>
+        Effect.gen(function* () {
+          const result = yield* Effect.exit(exec({ url: url.toString(), format: "text" }))
+          expect(Exit.isFailure(result)).toBe(true)
+          if (Exit.isFailure(result)) expect(String(Cause.squash(result.cause))).toContain("Response too large")
+        }),
+    ),
+  )
+
   it.instance("returns image responses as file attachments", () =>
     Effect.gen(function* () {
       const bytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])

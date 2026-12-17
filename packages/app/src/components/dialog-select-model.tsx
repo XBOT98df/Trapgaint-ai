@@ -11,10 +11,11 @@ import { Dialog } from "@trapgaint-ai/ui/dialog"
 import { List } from "@trapgaint-ai/ui/list"
 import { Tooltip } from "@trapgaint-ai/ui/tooltip"
 import { Icon } from "@trapgaint-ai/ui/v2/icon"
-import { Tag as TagV2 } from "@trapgaint-ai/ui/v2/badge-v2"
+import "./model-selector.css"
 import { MenuV2 } from "@trapgaint-ai/ui/v2/menu-v2"
 import { TooltipV2 } from "@trapgaint-ai/ui/v2/tooltip-v2"
-import { ProviderIcon, inferProviderIcon } from "@trapgaint-ai/ui/provider-icon"
+import { WorkbenchIcon } from "./workbench-icon"
+import { useSettingsDialog } from "./settings-dialog"
 import { ModelTooltip } from "./model-tooltip"
 import { useLanguage } from "@/context/language"
 import { decode64 } from "@/utils/base64"
@@ -30,7 +31,6 @@ type ModelState = ReturnType<typeof useLocal>["model"]
 type ModelItem = ReturnType<ModelState["list"]>[number]
 
 const modelKey = (model: ModelItem) => `${model.provider.id}:${model.id}`
-const manageKey = "action:manage"
 
 const sortModelGroups = (a: { category: string; items: ModelItem[] }, b: { category: string; items: ModelItem[] }) => {
   const aIndex = popularProviders.indexOf(a.category)
@@ -230,8 +230,11 @@ export function ModelSelectorPopoverV2(props: {
   onClose?: () => void
 }) {
   const dialog = useDialog()
+  const local = useLocal()
+  const settings = useSettingsDialog("models")
+  const model = props.model ?? local.model
   const controller = createModelSelectorController({
-    model: props.model,
+    model,
     provider: () => props.provider,
     onSelect: () => props.onClose?.(),
   })
@@ -244,10 +247,15 @@ export function ModelSelectorPopoverV2(props: {
       groups={controller.groups}
       current={controller.current}
       select={controller.select}
-      onManage={() => {
-        void import("./dialog-manage-models").then((module) => {
-          void dialog.show(() => <module.DialogManageModelsV2 />)
-        })
+      variant={model.variant}
+      onConnect={async () => {
+        const { DialogConnectProvider } = await import("./dialog-connect-provider")
+        void dialog.show(() => <DialogConnectProvider directory={() => decode64(local.slug())} />)
+      }}
+      onManage={async () => {
+        if (props.workbench) return settings()
+        const { DialogManageModelsV2 } = await import("./dialog-manage-models")
+        void dialog.show(() => <DialogManageModelsV2 />)
       }}
       onClose={() => props.onClose?.()}
     />
@@ -256,10 +264,10 @@ export function ModelSelectorPopoverV2(props: {
 
 function createModelSelectorController(input: {
   provider: () => string | undefined
-  model?: ModelState
+  model: ModelState
   onSelect: () => void
 }) {
-  const model = input.model ?? useLocal().model
+  const model = input.model
   const allModels = createMemo(() =>
     model
       .list()
@@ -300,77 +308,43 @@ function ModelSelectorPopoverV2View(props: {
   groups: (models: ModelItem[]) => { category: string; items: ModelItem[] }[]
   current: () => string | undefined
   select: (item: ModelItem) => void
+  variant: ModelState["variant"]
+  onConnect: () => void
   onManage: () => void
   onClose: () => void
 }) {
   const language = useLanguage()
-  const [store, setStore] = createStore({ open: false, search: "", active: "" })
-  let searchRef: HTMLInputElement | undefined
-  let contentRef: HTMLDivElement | undefined
-  const dismiss = createMenuDismissController(() => contentRef)
-
-  const models = createMemo(() => props.models(store.search))
-  const groups = createMemo(() => props.groups(models()))
-  const keys = () => [...models().map(modelKey), manageKey]
-  const initialActive = () => {
-    const selected = props.current()
-    const options = keys()
-    if (selected && options.includes(selected)) return selected
-    return options[0] ?? ""
-  }
-  const activeItem = () =>
-    store.active ? contentRef?.querySelector<HTMLElement>(`[data-option-key="${CSS.escape(store.active)}"]`) : undefined
-  const setOpen = (open: boolean) => {
-    if (open) {
-      dismiss.allowTriggerRestore()
-      setStore({ open: true, active: "" })
-      setTimeout(() =>
-        requestAnimationFrame(() => {
-          searchRef?.focus()
-          activeItem()?.scrollIntoView({ block: "nearest" })
-        }),
-      )
-      return
-    }
-    setStore({ open: false, search: "", active: "" })
-  }
-  const selectModel = (item: ModelItem) => {
+  const [store, setStore] = createStore({ open: false, search: "" })
+  let search: HTMLInputElement | undefined
+  let content: HTMLDivElement | undefined
+  const dismiss = createMenuDismissController(() => content)
+  const available = createMemo(() => props.models(""))
+  const groups = createMemo(() => props.groups(store.search ? props.models(store.search) : available()))
+  const effort = () => props.variant.current() ?? language.t("common.default")
+  const close = (action: () => void) => {
     dismiss.preventTriggerRestore()
-    setOpen(false)
-    dismiss.afterClose(() => props.select(item))
+    setStore("open", false)
+    dismiss.afterClose(action)
   }
-  const manage = () => {
-    dismiss.preventTriggerRestore()
-    setOpen(false)
-    dismiss.afterClose(props.onManage)
+  const filter = (value: string) => {
+    setStore("search", value)
+    content?.querySelector(".model-selector-list")?.scrollTo(0, 0)
   }
-  const selectActive = () => {
-    const item = models().find((item) => modelKey(item) === store.active)
-    if (item) {
-      selectModel(item)
-      return
-    }
-    if (store.active === manageKey) manage()
-  }
-  const moveActive = (delta: number) => {
-    const options = keys()
-    if (options.length === 0) return
-    const index = options.indexOf(store.active)
-    const start = index === -1 ? 0 : index
-    setStore("active", options[(start + delta + options.length) % options.length])
-    queueMicrotask(() => activeItem()?.scrollIntoView({ block: "nearest" }))
-  }
-  const setSearch = (value: string) => {
-    const first = props.models(value)[0]
-    setStore({ search: value, active: first ? modelKey(first) : manageKey })
-  }
-
   createEffect(() => {
     if (!store.open) return
     createEventListener(
       document,
       "keydown",
-      (event: KeyboardEvent) => handleDocumentSearchKeydown(searchRef, event, store.search, setSearch),
+      (event) => {
+        if (
+          !(event.target instanceof Node) ||
+          !content?.contains(event.target) ||
+          event.key.length !== 1 ||
+          event.key === " "
+        )
+          return
+        handleDocumentSearchKeydown(search, event, store.search, filter)
+      },
       true,
     )
   })
@@ -379,88 +353,152 @@ function ModelSelectorPopoverV2View(props: {
     <MenuV2
       open={store.open}
       modal={false}
-      placement="top-start"
+      placement="top-end"
       gutter={6}
-      flip={!!props.workbench}
-      fitViewport={props.workbench}
-      onOpenChange={setOpen}
+      flip
+      fitViewport
+      onOpenChange={(open) => {
+        setStore({ open, search: "" })
+        if (!open) return
+        dismiss.allowTriggerRestore()
+        requestAnimationFrame(() => {
+          if (!store.open) return
+          search?.focus({ preventScroll: true })
+          content?.querySelector("[data-selected-model]")?.scrollIntoView({ block: "nearest" })
+        })
+      }}
     >
       <MenuV2.Trigger as={props.trigger} />
       <MenuV2.Portal>
         <MenuV2.Content
-          ref={(element: HTMLDivElement) => (contentRef = element)}
-          classList={{ "wb-chat-control-menu": props.workbench, "!rounded-[14px] !p-1.5": !props.workbench }}
-          class="w-[235px] overflow-hidden border border-v2-border-border-base bg-v2-background-bg-layer-01 shadow-[var(--v2-elevation-floating)] focus:outline-none select-none"
+          ref={(element: HTMLDivElement) => (content = element)}
+          class="model-selector-menu"
+          onOpenAutoFocus={(event) => {
+            if (search?.isConnected) event.preventDefault()
+          }}
+          aria-label={language.t("dialog.model.select.title")}
           onPointerDownOutside={dismiss.preventTriggerRestore}
           onFocusOutside={dismiss.preventTriggerRestore}
           onCloseAutoFocus={dismiss.onCloseAutoFocus}
         >
-          <div data-slot="model-selector-scroll" class="max-h-[190px] min-h-0 w-full overflow-y-auto overflow-x-hidden no-scrollbar">
-            <div class="flex flex-col p-0.5 pt-0 overflow-x-hidden">
-              <Show
-                when={models().length > 0}
-                fallback={
-                  <div class="flex h-10 items-center px-2 text-[12px] font-[440] leading-4 text-v2-text-text-faint">
-                    {language.t("dialog.model.empty")}
-                  </div>
-                }
-              >
-                <For each={groups()}>
-                  {(group, groupIndex) => (
-                    <MenuV2.Group
-                      class="flex flex-col"
-                      classList={{ "mt-1": groupIndex() > 0 }}
-                    >
-                      <MenuV2.RadioGroup value={props.current()} class="flex flex-col gap-0.5">
-                        <For each={group.items}>
-                          {(item) => {
-                            const icon = inferProviderIcon(item.provider.id, {
-                              providerName: item.provider.name,
-                              modelIDs: [item.id],
-                              modelNames: [item.name],
-                            })
-                            return (
-                              <TooltipV2
-                                class="w-full"
-                                placement="right-start"
-                                gutter={6}
-                                openDelay={200}
-                                value={
-                                  <ModelTooltip
-                                    model={item}
-                                    latest={item.latest}
-                                    free={isFree(item.provider.id, item.cost)}
-                                    v2
-                                  />
-                                }
-                              >
-                                <MenuV2.RadioItem
-                                  value={modelKey(item)}
-                                  data-option-key={modelKey(item)}
-                                  data-selected-model={props.current() === modelKey(item) ? true : undefined}
-                                  class="scroll-my-1 !h-7 !py-0 !px-2 !rounded-[6px] cursor-pointer w-full flex items-center justify-between transition-colors [&_[data-slot=menu-v2-item-content]]:!text-[12px] [&_[data-slot=menu-v2-item-content]]:!font-normal [&_[data-slot=menu-v2-item-content]]:!text-v2-text-text-base [&[data-checked]_[data-slot=menu-v2-item-content]]:!text-v2-text-text-base [&[data-checked]_[data-slot=menu-v2-item-content]]:!font-normal [&_[data-slot=menu-v2-item-indicator]]:!text-v2-text-text-base [&[data-checked]_[data-slot=menu-v2-item-indicator]]:!text-v2-text-text-base [&_[data-slot=menu-v2-item-indicator]_path]:![stroke-width:1.75] [&[data-checked]:not(:hover)]:!bg-transparent [&[data-highlighted]:not(:hover)]:!bg-transparent hover:!bg-v2-overlay-simple-overlay-hover"
-                                  onMouseEnter={() => {
-                                    setStore("active", modelKey(item))
-                                    setTimeout(() => searchRef?.focus())
-                                  }}
-                                  onSelect={() => selectModel(item)}
-                                >
-                                  <span class="min-w-0 truncate leading-4 text-[12px] flex items-center gap-2">
-                                    <ProviderIcon id={icon} class="size-3.5 shrink-0 text-v2-icon-icon-base opacity-80" />
-                                    <span class="truncate">{item.name}</span>
-                                  </span>
-                                </MenuV2.RadioItem>
-                              </TooltipV2>
-                            )
-                          }}
-                        </For>
-                      </MenuV2.RadioGroup>
-                    </MenuV2.Group>
-                  )}
-                </For>
-              </Show>
-            </div>
+          <div class="model-selector-heading">{language.t("dialog.model.select.title")}</div>
+          <Show when={available().length}>
+            <label class="model-selector-search">
+              <Icon name="magnifying-glass" size="small" />
+              <input
+                ref={search}
+                type="search"
+                autocomplete="off"
+                spellcheck={false}
+                placeholder={language.t("dialog.model.search.placeholder")}
+                aria-label={language.t("dialog.model.search.placeholder")}
+                value={store.search}
+                onInput={(event) => filter(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape" || event.key === "Tab") return
+                  event.stopPropagation()
+                  if (event.isComposing) return
+                  if (event.key === "Enter") {
+                    event.preventDefault()
+                    const first = store.search.trim() ? groups()[0]?.items[0] : undefined
+                    if (first) close(() => props.select(first))
+                    return
+                  }
+                  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return
+                  event.preventDefault()
+                  const items = content?.querySelectorAll<HTMLElement>('[data-component="menu-v2-item"]')
+                  items?.[event.key === "ArrowDown" ? 0 : items.length - 1]?.focus()
+                }}
+              />
+            </label>
+          </Show>
+          <div class="model-selector-list" data-slot="model-selector-scroll">
+            <For
+              each={groups()}
+              fallback={
+                <div class="model-selector-empty" role="status">
+                  {language.t("dialog.model.empty")}
+                </div>
+              }
+            >
+              {(group) => (
+                <MenuV2.Group>
+                  <Show when={groups().length > 1}>
+                    <MenuV2.GroupLabel>{group.items[0].provider.name}</MenuV2.GroupLabel>
+                  </Show>
+                  <MenuV2.RadioGroup value={props.current()}>
+                    <For each={group.items}>
+                      {(item) => (
+                        <TooltipV2
+                          class="w-full"
+                          placement="right-start"
+                          gutter={8}
+                          openDelay={650}
+                          value={
+                            <ModelTooltip
+                              model={item}
+                              latest={item.latest}
+                              free={isFree(item.provider.id, item.cost)}
+                              v2
+                            />
+                          }
+                        >
+                          <MenuV2.RadioItem
+                            value={modelKey(item)}
+                            data-option-key={modelKey(item)}
+                            data-selected-model={props.current() === modelKey(item) ? true : undefined}
+                            onSelect={() => close(() => props.select(item))}
+                          >
+                            <span class="truncate">{item.name}</span>
+                          </MenuV2.RadioItem>
+                        </TooltipV2>
+                      )}
+                    </For>
+                  </MenuV2.RadioGroup>
+                </MenuV2.Group>
+              )}
+            </For>
           </div>
+          <MenuV2.Separator />
+          <Show when={props.workbench && props.variant.list().length}>
+            <MenuV2.Sub gutter={4} overlap overflowPadding={8}>
+              <MenuV2.SubTrigger data-action="model-reasoning">
+                <WorkbenchIcon name="brain" size={16} />
+                <span>{language.t("model.tooltip.reasoning")}</span>
+                <span class="model-selector-effort">{effort()}</span>
+              </MenuV2.SubTrigger>
+              <MenuV2.Portal>
+                <MenuV2.SubContent class="model-selector-menu model-selector-variants">
+                  <div class="model-selector-heading">{language.t("model.tooltip.reasoning")}</div>
+                  <MenuV2.RadioGroup value={props.variant.current() ?? ""}>
+                    <For each={["", ...props.variant.list()]}>
+                      {(value) => (
+                        <MenuV2.RadioItem
+                          value={value}
+                          onSelect={() =>
+                            close(() => {
+                              props.variant.set(value || undefined)
+                              props.onClose()
+                            })
+                          }
+                        >
+                          <span class="model-selector-effort">{value || language.t("common.default")}</span>
+                        </MenuV2.RadioItem>
+                      )}
+                    </For>
+                  </MenuV2.RadioGroup>
+                </MenuV2.SubContent>
+              </MenuV2.Portal>
+            </MenuV2.Sub>
+          </Show>
+          <MenuV2.Item onSelect={() => close(props.onManage)}>
+            <Icon name="settings-gear" size="small" />
+            {language.t("dialog.model.manage")}
+          </MenuV2.Item>
+          <MenuV2.Item onSelect={() => close(props.onConnect)}>
+            <Icon name="plus-small" size="small" />
+            {language.t("command.provider.connect")}
+          </MenuV2.Item>
         </MenuV2.Content>
       </MenuV2.Portal>
     </MenuV2>

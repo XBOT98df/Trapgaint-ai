@@ -237,8 +237,47 @@ describe("WebFetchTool registration", () => {
       respond = () => Effect.succeed(new Response("pdf", { headers: { "content-type": "application/pdf" } }))
       expect(yield* executeTool(registry, call({ url: "https://1.1.1.1/file", format: "html" }))).toEqual({
         type: "error",
-        value: "Unable to fetch https://1.1.1.1/file",
+        value: expect.stringContaining("download"),
       })
+    }),
+  )
+
+  it.effect("rejects a PDF served as text without returning its contents", () =>
+    Effect.gen(function* () {
+      reset()
+      const registry = yield* ToolRegistry.Service
+      respond = () => Effect.succeed(new Response("%PDF-1.7\nprivate binary content"))
+      const result = yield* executeTool(registry, call({ url: "https://example.com/book", format: "text" }))
+      expect(result).toEqual({ type: "error", value: expect.stringContaining("download") })
+      expect(String(result.value)).not.toContain("private binary content")
+      respond = () => Effect.succeed(new Response("A PDF starts with %PDF-1.7"))
+      expect(yield* executeTool(registry, call({ url: "https://example.com/help", format: "text" }))).toEqual({
+        type: "text",
+        value: "A PDF starts with %PDF-1.7",
+      })
+    }),
+  )
+
+  it.effect("does not replay a manual redirect returned by the transport", () =>
+    Effect.gen(function* () {
+      reset()
+      const registry = yield* ToolRegistry.Service
+      const url = "https://example.com/listing"
+      respond = () => Effect.succeed(new Response(null, { status: 302, headers: { location: "https://other.test/" } }))
+      expect(yield* executeTool(registry, call({ url, format: "text" }))).toMatchObject({ type: "error" })
+      expect(requests.map((request) => request.url)).toEqual([url])
+    }),
+  )
+
+  it.effect("includes the response body in the timeout", () =>
+    Effect.gen(function* () {
+      reset()
+      respond = () => Effect.succeed(new Response(new ReadableStream()))
+      const registry = yield* ToolRegistry.Service
+      const url = "https://example.com/stalled"
+      const fiber = yield* executeTool(registry, call({ url, format: "text", timeout: 1 })).pipe(Effect.forkChild)
+      yield* TestClock.adjust(Duration.seconds(1))
+      expect(yield* Fiber.join(fiber)).toMatchObject({ type: "error" })
     }),
   )
 

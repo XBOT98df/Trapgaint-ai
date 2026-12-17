@@ -1,5 +1,14 @@
 import type { NormalizedProviderListResponse } from "@trapgaint-ai/session-ui/context"
 
+export const pulseID = "trapgaint-pulse"
+
+export function preferredModel(catalog: NormalizedProviderListResponse) {
+  const providerID = catalog.preferred?.providerID ?? pulseID
+  const modelID = catalog.preferred?.modelID ?? catalog.default[providerID]
+  if (modelID && catalog.connected.includes(providerID) && catalog.all.get(providerID)?.models[modelID])
+    return { providerID, modelID }
+}
+
 const emptyProviderCatalog: NormalizedProviderListResponse = { all: new Map(), connected: [], default: {} }
 
 type DirectoryCatalog = {

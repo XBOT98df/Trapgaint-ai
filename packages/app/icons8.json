@@ -2,7 +2,7 @@
   "version": 2,
   "icons": {
     "pack": "liquid-glass",
-    "sizes": [13, 14, 16, 18, 20],
+    "sizes": [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24, 32],
     "color": "original",
     "source": "https://icons8.com/icons",
     "license": "https://icons8.com/license",
@@ -162,6 +162,262 @@
       "github": {
         "id": "vjqZo0sZlesU",
         "commonName": "github"
+      },
+      "add-file": {
+        "id": "fKXkXwdFHh0T",
+        "commonName": "add-file"
+      },
+      "audio-wave": {
+        "id": "2ZNWpp2TsApI",
+        "commonName": "audio-wave"
+      },
+      "binoculars": {
+        "id": "jcqO17akQpS5",
+        "commonName": "binoculars"
+      },
+      "box": {
+        "id": "Q4Mp5MaDRZyl",
+        "commonName": "box"
+      },
+      "brain": {
+        "id": "P5GhavXKK7Ng",
+        "commonName": "brain"
+      },
+      "cancel": {
+        "id": "DXECg4JU1n2x",
+        "commonName": "cancel"
+      },
+      "cancel-2": {
+        "id": "bQBCD3cqTiwW",
+        "commonName": "cancel-2"
+      },
+      "check-all": {
+        "id": "qliQ29ghmkZh",
+        "commonName": "check-all"
+      },
+      "checklist": {
+        "id": "pLEfaddrvpny",
+        "commonName": "checklist"
+      },
+      "chevron-down": {
+        "id": "TRtXTJHl1aqn",
+        "commonName": "chevron-down"
+      },
+      "chevron-left": {
+        "id": "F6UZExnrceii",
+        "commonName": "chevron-left"
+      },
+      "clock": {
+        "id": "4i5bTF9azXVR",
+        "commonName": "clock"
+      },
+      "close-pane": {
+        "id": "u9iu04GHHrJZ",
+        "commonName": "close-pane"
+      },
+      "cloud": {
+        "id": "zvbDY1HCq5gd",
+        "commonName": "cloud"
+      },
+      "code-fork": {
+        "id": "UrCEqOFdAidU",
+        "commonName": "code-fork"
+      },
+      "collapse": {
+        "id": "oXQVibFkysZg",
+        "commonName": "collapse"
+      },
+      "compass": {
+        "id": "KJEnlVBql33z",
+        "commonName": "compass"
+      },
+      "copy": {
+        "id": "KRskJxjVf0BS",
+        "commonName": "copy"
+      },
+      "cursor": {
+        "id": "UoAkskSdDLGW",
+        "commonName": "cursor"
+      },
+      "disconnected": {
+        "id": "BRUY5qXfehkz",
+        "commonName": "disconnected"
+      },
+      "double-right": {
+        "id": "xtzIqx2dFj0C",
+        "commonName": "double-right"
+      },
+      "download": {
+        "id": "550hGcAcpNQR",
+        "commonName": "download"
+      },
+      "enter-key": {
+        "id": "mlMda8eaveJm",
+        "commonName": "enter-key"
+      },
+      "error": {
+        "id": "5PexHbhSpPcd",
+        "commonName": "error"
+      },
+      "expand": {
+        "id": "1jinb9WZokXK",
+        "commonName": "expand"
+      },
+      "external-link": {
+        "id": "QYd5yJnmjVdK",
+        "commonName": "external-link"
+      },
+      "facebook-like": {
+        "id": "tIlAnMnTCuSr",
+        "commonName": "facebook-like"
+      },
+      "help": {
+        "id": "osnYseY0Xola",
+        "commonName": "help"
+      },
+      "home": {
+        "id": "8xhovyHdOQzF",
+        "commonName": "home"
+      },
+      "lightning-bolt": {
+        "id": "XTqUA8keYxec",
+        "commonName": "lightning-bolt"
+      },
+      "link": {
+        "id": "ruOzchXc92Cs",
+        "commonName": "link"
+      },
+      "list": {
+        "id": "25ShWCn20u62",
+        "commonName": "list"
+      },
+      "lock": {
+        "id": "KMH5Z5MJ0k30",
+        "commonName": "lock"
+      },
+      "merge": {
+        "id": "MFGpefWkdUvL",
+        "commonName": "merge"
+      },
+      "microphone": {
+        "id": "tTkxBm44feyh",
+        "commonName": "microphone"
+      },
+      "minus-math": {
+        "id": "hbkRK8oZPEcN",
+        "commonName": "minus-math"
+      },
+      "ok": {
+        "id": "ThDU3IFKpFui",
+        "commonName": "ok"
+      },
+      "picture": {
+        "id": "Ki9c1nedn2pV",
+        "commonName": "picture"
+      },
+      "play": {
+        "id": "5GnFrcQmc9iB",
+        "commonName": "play"
+      },
+      "plug": {
+        "id": "P52SjQirXDyY",
+        "commonName": "plug"
+      },
+      "restart": {
+        "id": "e7byOBWx9eky",
+        "commonName": "restart"
+      },
+      "right": {
+        "id": "cFFCjT0ugCK4",
+        "commonName": "right"
+      },
+      "rounded-square": {
+        "id": "qgfdnjX9fnFA",
+        "commonName": "rounded-square"
+      },
+      "select-right-column": {
+        "id": "g2TWKMwbtdAW",
+        "commonName": "select-right-column"
+      },
+      "select-row": {
+        "id": "TQilcPXwNdKE",
+        "commonName": "select-row"
+      },
+      "share": {
+        "id": "PuZtTk7UXaiT",
+        "commonName": "share"
+      },
+      "sort": {
+        "id": "BlOe03WBtZwb",
+        "commonName": "sort"
+      },
+      "source-code": {
+        "id": "75xrXCXVvKbS",
+        "commonName": "source-code"
+      },
+      "speech-bubble": {
+        "id": "pNWuJlxnIdtw",
+        "commonName": "speech-bubble"
+      },
+      "speedometer": {
+        "id": "iR16SJrsFdE9",
+        "commonName": "speedometer"
+      },
+      "split-horizontal": {
+        "id": "XvPzUw0mKLEx",
+        "commonName": "split-horizontal"
+      },
+      "split-vertical": {
+        "id": "FUOJdKt9l5St",
+        "commonName": "split-vertical"
+      },
+      "stop-squared": {
+        "id": "zmdws2fQBWKa",
+        "commonName": "stop-squared"
+      },
+      "task": {
+        "id": "RYZ4yZHIl98T",
+        "commonName": "task"
+      },
+      "thumbnails": {
+        "id": "A6Ycotnf5J6e",
+        "commonName": "thumbnails"
+      },
+      "thumbs-down": {
+        "id": "J9f35omcLKiE",
+        "commonName": "thumbs-down"
+      },
+      "trash": {
+        "id": "CzTISLkmHrKE",
+        "commonName": "trash"
+      },
+      "tree-structure": {
+        "id": "0S7sN3qwRXW9",
+        "commonName": "tree-structure"
+      },
+      "undo": {
+        "id": "Hikdi0Wl69Nt",
+        "commonName": "undo"
+      },
+      "up": {
+        "id": "r5snZmRTalHS",
+        "commonName": "up"
+      },
+      "upload-to-cloud": {
+        "id": "3vg22R5GqAd8",
+        "commonName": "upload-to-cloud"
+      },
+      "visible": {
+        "id": "74NRJjZyt5EM",
+        "commonName": "visible"
+      },
+      "down": {
+        "id": "ZZmSz9gZBY64",
+        "commonName": "down"
+      },
+      "discord": {
+        "id": "Lvq129LtPFaK",
+        "commonName": "discord-logo"
       }
     }
   }

@@ -7,7 +7,7 @@ Follow all rules in <rules>
 Use the <examples> so you know what a good title looks like.
 Your output must be:
 - A single line
-- ≤50 characters
+- Aim for 2–4 words and at most 28 characters. A single word is fine for a greeting.
 - No explanations
 </task>
 
@@ -18,7 +18,8 @@ Your output must be:
 - Focus on the main topic or question the user needs to retrieve
 - Vary your phrasing - avoid repetitive patterns like always starting with "Analyzing"
 - When a file is mentioned, focus on WHAT the user wants to do WITH the file, not just that they shared it
-- Keep exact: technical terms, numbers, filenames, HTTP codes
+- Keep the most distinctive technical term, filename, or error code exact when it matters.
+- Omit filler, full URLs, paths, and query strings. Use the site or project name and the task.
 - Remove: the, this, my, a, an
 - Never assume tech stack
 - Never use tools
@@ -31,14 +32,14 @@ Your output must be:
 </rules>
 
 <examples>
-"debug 500 errors in production" → Debugging production 500 errors
-"refactor user service" → Refactoring user service
-"why is app.js failing" → app.js failure investigation
-"implement rate limiting" → Rate limiting implementation
-"how do I connect postgres to my API" → Postgres API connection
-"best practices for React hooks" → React hooks best practices
-"@src/auth.ts can you add refresh token support" → Auth refresh token support
+"debug 500 errors in production" → Production 500 errors
+"refactor user service" → User service refactor
+"why is app.js failing" → app.js failure
+"implement rate limiting" → Add rate limiting
+"test https://example.com/api/v1" → Example API test
+"clear the cache to speed up my Mac" → Mac cache cleanup
+"@src/auth.ts can you add refresh token support" → Refresh token support
 "@utils/parser.ts this is broken" → Parser bug fix
 "look at @config.json" → Config review
-"@App.tsx add dark mode toggle" → Dark mode toggle in App
+"@App.tsx add dark mode toggle" → Dark mode toggle
 </examples>

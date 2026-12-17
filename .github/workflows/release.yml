@@ -13,8 +13,8 @@ permissions:
 
 jobs:
   preflight:
-    name: Verify private-to-public boundary
-    if: github.repository == 'XBOT98df/Trapgaint-ai' && github.event.repository.private
+    name: Verify public source and release boundary
+    if: github.repository == 'XBOT98df/Trapgaint-ai'
     runs-on: ubuntu-latest
     outputs:
       android_digest: ${{ steps.android.outputs.digest }}
@@ -28,7 +28,7 @@ jobs:
       - name: Test release safety guards
         working-directory: script
         run: python -m unittest test_verify_release.py
-      - name: Verify source privacy and every public ref
+      - name: Verify source visibility and every public update ref
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -98,7 +98,7 @@ jobs:
       TRAPGAINT_CHANNEL: prod
       TRAPGAINT_UNSIGNED: "true"
     steps:
-      - name: Checkout private source
+      - name: Checkout public source
         uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -227,7 +227,7 @@ jobs:
             exit 1
           fi
           # Do not expose a partial release or upload arbitrary files with a wildcard.
-          # The tag targets the pinned public README commit, never a private source SHA.
+          # The update release targets the pinned README-only commit, not a source commit.
           cat > release-notes.md <<EOF
           TrapGaint $version for Windows x64, macOS Apple silicon, and Android arm64.
 

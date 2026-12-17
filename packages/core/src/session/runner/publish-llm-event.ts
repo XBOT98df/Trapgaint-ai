@@ -69,7 +69,7 @@ export const createLLMEventPublisher = (events: EventV2.Interface, input: Input)
   let assistantActive = false
   let assistantFailed = false
   let providerFailed = false
-  let stepSettlement: { readonly finish: string; readonly tokens: ReturnType<typeof tokens> } | undefined
+  let completion: Extract<LLMEvent, { type: "step-finish" | "finish" }> | undefined
 
   const startAssistant = Effect.fnUntraced(function* () {
     if (assistantMessageID !== undefined) return assistantMessageID
@@ -394,12 +394,14 @@ export const createLLMEventPublisher = (events: EventV2.Interface, input: Input)
         return
       }
       case "step-finish":
+      case "finish":
+        // Some providers only send a final event. Prefer per-step usage when
+        // both arrive, since the final event can contain cumulative totals.
+        if (event.type === "finish" && completion) return
+        if (completion?.type === "step-finish") return yield* Effect.die("Duplicate step finish")
         yield* flush()
         assistantActive = false
-        if (stepSettlement) return yield* Effect.die("Duplicate step finish")
-        stepSettlement = { finish: event.reason, tokens: tokens(event.usage) }
-        return
-      case "finish":
+        completion = event
         return
       case "provider-error":
         providerFailed = true
@@ -416,7 +418,8 @@ export const createLLMEventPublisher = (events: EventV2.Interface, input: Input)
     hasActiveAssistant: () => assistantActive,
     hasAssistantStarted: () => assistantMessageID !== undefined,
     hasProviderError: () => providerFailed,
-    stepSettlement: () => stepSettlement,
+    stepSettlement: () =>
+      completion && !assistantFailed ? { finish: completion.reason, tokens: tokens(completion.usage) } : undefined,
     startAssistant,
     assistantMessageID: assistantMessageIDForTool,
   }

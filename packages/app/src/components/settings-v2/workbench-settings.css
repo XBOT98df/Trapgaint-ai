@@ -1,27 +1,22 @@
-body[data-workbench-theme] [data-component="dialog-overlay"]:has(+ [data-dialog-layer] .wb-settings-dialog) {
-  background: rgb(0 0 0 / 24%);
-  backdrop-filter: blur(3px);
-}
-
 body[data-workbench-theme] [data-component="dialog-v2"]:has(> .wb-settings-dialog) {
   padding-inline: 0;
 }
 
 body[data-workbench-theme] [data-component="dialog-v2"][data-variant="settings"] .wb-settings-dialog {
-  --settings-surface: light-dark(#fff, #191919);
-  --settings-rail: light-dark(#fcfcfc, #141414);
-  --settings-group: color-mix(in srgb, var(--settings-surface), var(--wb-text) 4%);
+  --settings-surface: var(--wb-editor);
+  --settings-rail: var(--wb-chrome);
+  --settings-group: color-mix(in srgb, var(--settings-surface), var(--wb-text) 3.5%);
   --v2-background-bg-base: var(--settings-surface);
   --v2-background-bg-layer-01: var(--settings-group);
-  width: min(92vw, 1120px);
-  height: min(85dvh, 784px);
+  width: 100vw;
+  height: 100dvh;
   max-width: 100vw;
   max-height: 100dvh;
-  border: 1px solid var(--wb-line);
-  border-radius: 20px;
+  border: 0;
+  border-radius: 0;
   background: var(--settings-surface);
   color: var(--wb-text);
-  box-shadow: 0 16px 70px #0004;
+  box-shadow: none;
   font: 400 13px/18px var(--wb-font);
   animation: none;
 
@@ -31,27 +26,35 @@ body[data-workbench-theme] [data-component="dialog-v2"][data-variant="settings"]
     background: var(--settings-surface);
   }
 
+  /* Keep the native window controls and drag area clear above the settings page. */
+  &:not(.wb-settings-phone)::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 36px;
+    -webkit-app-region: drag;
+  }
   .settings-v2[data-orientation="vertical"] {
     flex-direction: row;
   }
   .wb-settings-rail {
     display: flex;
     flex-direction: column;
-    flex: 0 0 clamp(194px, 21vw, 232px);
+    flex: 0 0 clamp(196px, 19vw, 224px);
     min-height: 0;
-    gap: 16px;
-    padding: 22px 12px 14px;
+    gap: 14px;
+    padding: 44px 10px 14px;
     background: var(--settings-rail);
     border-inline-end: 1px solid var(--wb-line);
   }
   .wb-settings-rail-heading {
     display: flex;
     align-items: center;
-    gap: 9px;
-    padding-inline: 3px;
+    gap: 5px;
+    padding-inline: 1px;
     h2 {
       margin: 0;
-      font: 550 17px/24px var(--wb-font);
+      font: 550 15px/20px var(--wb-font);
     }
     button {
       display: grid;
@@ -73,10 +76,10 @@ body[data-workbench-theme] [data-component="dialog-v2"][data-variant="settings"]
     gap: 7px;
     height: 30px;
     flex: none;
-    margin-inline: 4px;
+    margin-inline: 1px;
     padding-inline: 9px;
     border: 1px solid var(--wb-line);
-    border-radius: 7px;
+    border-radius: 6px;
     color: var(--wb-muted);
     background: var(--settings-group);
     input {
@@ -109,7 +112,7 @@ body[data-workbench-theme] [data-component="dialog-v2"][data-variant="settings"]
     width: 100%;
     min-width: 0;
     height: auto;
-    gap: 18px;
+    gap: 16px;
     padding: 0;
     border: 0;
     background: none;
@@ -121,7 +124,7 @@ body[data-workbench-theme] [data-component="dialog-v2"][data-variant="settings"]
     gap: 2px;
   }
   .wb-settings-group-title {
-    padding: 0 9px 4px;
+    padding: 0 9px 5px;
     color: var(--wb-subtle);
     font: 500 11px/16px var(--wb-font);
   }
@@ -131,7 +134,7 @@ body[data-workbench-theme] [data-component="dialog-v2"][data-variant="settings"]
     border-radius: 6px;
     color: var(--wb-muted);
     &:has([data-selected]) {
-      background: var(--wb-active);
+      background: color-mix(in srgb, var(--wb-text) 10%, transparent);
       color: var(--wb-text);
     }
     &:hover:not(:has([data-selected])) {
@@ -144,13 +147,13 @@ body[data-workbench-theme] [data-component="dialog-v2"][data-variant="settings"]
     height: 100%;
     padding: 0 9px;
     border-radius: inherit;
-    font: 450 13px/18px var(--wb-font);
+    font: 400 13px/18px var(--wb-font);
   }
   .wb-settings-navigation [data-slot="tabs-v2-trigger-content"] {
     gap: 10px;
   }
   .wb-settings-rail .wb-icon {
-    --wb-icon-size: 18px;
+    --wb-icon-size: 16px;
   }
   .wb-settings-rail :is(a, button, [role="tab"]):focus-visible {
     outline: 1px solid var(--wb-focus);
@@ -211,58 +214,73 @@ body[data-workbench-theme] [data-component="dialog-v2"][data-variant="settings"]
     scrollbar-width: thin;
     scrollbar-color: var(--wb-line) transparent;
     overscroll-behavior: contain;
-    scroll-padding-block-start: 84px;
+    scroll-padding-block-start: 104px;
+    scrollbar-gutter: stable both-edges;
+    container-type: inline-size;
   }
   .settings-v2-tab-header,
   .settings-v2-tab-body {
     width: 100%;
-    max-width: 768px;
+    max-width: 736px;
     margin-inline: auto;
-    padding-inline: clamp(22px, 4vw, 44px);
+    padding-inline: clamp(16px, 5cqi, 28px);
   }
   .settings-v2-tab-header {
     flex: none;
-    padding-block: 35px 23px;
+    padding-block: 48px 20px;
+    gap: 16px;
     background: var(--settings-surface);
   }
   .settings-v2-tab-title {
-    font: 550 19px/25px var(--wb-font);
-    letter-spacing: -0.3px;
+    font: 500 17px/21px var(--wb-font);
+    letter-spacing: -0.2px;
   }
   .settings-v2-tab-body {
-    gap: 26px;
-    padding-bottom: 32px;
+    gap: 28px;
+    padding-bottom: 48px;
   }
   .settings-v2-section {
     gap: 8px;
   }
   .settings-v2-section-title {
-    padding: 0;
-    font: 540 13px/18px var(--wb-font);
+    padding: 0 8px;
+    font: 550 13px/18px var(--wb-font);
   }
   .settings-v2-section-title + [data-component="settings-v2-list"] {
     margin: 0;
   }
   [data-component="settings-v2-list"] {
     min-width: 0;
-    padding-inline: 14px;
-    border-radius: 12px;
+    padding-inline: 12px;
+    border-radius: 8px;
     background: var(--settings-group);
     box-shadow: none;
   }
   [data-component="settings-v2-row"],
   .settings-v2-provider-row {
     min-width: 0;
-    padding-block: 13px;
-    gap: 14px;
+    padding-block: 12px;
+    gap: 12px;
+    border-color: var(--wb-line);
+  }
+  .settings-v2-shortcuts [data-component="settings-v2-list"],
+  .settings-v2-servers [data-component="settings-v2-list"] {
+    padding-block: 12px;
+  }
+  .settings-v2-shortcuts [data-component="settings-v2-list"] > div:not(:last-child),
+  .settings-v2-servers-row:not(:last-child) {
+    padding-bottom: 10px;
+    margin-bottom: 10px;
     border-color: var(--wb-line);
   }
   [data-slot="settings-v2-row-copy"] {
     gap: 2px;
   }
+  .settings-v2-provider-name,
   [data-slot="settings-v2-row-title"] {
     font: 500 13px/18px var(--wb-font);
   }
+  .settings-v2-provider-description,
   [data-slot="settings-v2-row-description"] {
     margin: 0;
     color: var(--wb-muted);
@@ -274,6 +292,38 @@ body[data-workbench-theme] [data-component="dialog-v2"][data-variant="settings"]
   }
   [data-slot="settings-v2-row-control"] > * {
     max-width: 100%;
+  }
+  .settings-v2-provider-lead {
+    align-items: center;
+  }
+  .settings-v2-provider-copy {
+    gap: 2px;
+  }
+  .settings-v2-provider-empty {
+    color: var(--wb-subtle);
+    padding-block: 14px;
+  }
+  .settings-v2-providers-view-all {
+    margin: 0;
+    padding: 4px 8px;
+    color: var(--wb-muted);
+    &:hover {
+      color: var(--wb-text);
+    }
+  }
+  @container (max-width: 460px) {
+    .settings-v2-provider-row,
+    [data-component="settings-v2-row"] {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .settings-v2-provider-lead,
+    [data-slot="settings-v2-row-copy"] {
+      min-width: min(100%, 160px);
+    }
+    [data-slot="settings-v2-row-control"] {
+      max-width: 100%;
+    }
   }
   .wb-settings-header-actions,
   .wb-settings-empty {
@@ -326,17 +376,13 @@ body[data-workbench-theme] [data-component="dialog-v2"][data-variant="settings"]
     transform: translateX(-12px);
   }
   @media (max-width: 639px) {
-    width: 100vw;
-    height: 100dvh;
-    border: 0;
-    border-radius: 0;
     .wb-settings-rail {
       flex: none;
       display: grid;
       grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
       align-items: center;
       gap: 10px;
-      padding: 12px;
+      padding: 40px 12px 12px;
       border-inline-end: 0;
       border-bottom: 1px solid var(--wb-line);
     }

@@ -12,6 +12,7 @@
 import { randomUUID } from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
+import { setupNode } from "./setup-node.js"
 
 const username = "trapgaint"
 const password = randomUUID()
@@ -47,10 +48,19 @@ async function main() {
   if (!state) throw new Error("TRAPGAINT_STATE_HOME must be set to the app's private files directory")
   // stageBundle replaces the extracted JavaScript directory after each APK update.
   // Keep project files in a sibling directory that outlives the installed bundle.
-  const defaultDirectory = path.join(state, "Projects")
+  const defaultDirectory = path.join(fs.realpathSync.native(state), "Projects")
   fs.mkdirSync(defaultDirectory, { recursive: true })
   process.chdir(defaultDirectory)
-  exposeNode(state)
+  // Never start the agent in app settings or another target of a substituted Projects link.
+  if (process.cwd() !== defaultDirectory || !fs.lstatSync(defaultDirectory).isDirectory()) {
+    throw new Error("The private Projects folder must be a local directory.")
+  }
+  try {
+    setupNode(path.dirname(defaultDirectory))
+  } catch (error) {
+    // A filesystem that refuses links should still allow the server to start.
+    console.warn("Could not expose embedded Node commands", error.code || error.message)
+  }
 
   Object.assign(process.env, {
     // Authentication is read from the environment rather than from listen options — see
@@ -86,30 +96,6 @@ async function main() {
     pid: process.pid,
     defaultDirectory: process.cwd(),
   })
-}
-
-/** Android installs the Node executable as libnode.so. Give child processes the familiar
- *  command name without copying an executable into app storage or putting Projects on PATH.
- *  The install path may change after an APK update. */
-function exposeNode(state) {
-  const bin = path.join(state, ".runtime-bin")
-  const node = path.join(bin, "node")
-  try {
-    fs.mkdirSync(bin, { recursive: true, mode: 0o700 })
-    if (!fs.lstatSync(bin).isDirectory() || fs.readdirSync(bin).some((name) => name !== "node")) return
-    const existing = fs.lstatSync(node, { throwIfNoEntry: false })
-    if (existing && !existing.isSymbolicLink()) return
-    if (!existing || fs.readlinkSync(node) !== process.execPath) {
-      fs.chmodSync(bin, 0o700)
-      if (existing) fs.unlinkSync(node)
-      fs.symlinkSync(process.execPath, node)
-    }
-    fs.chmodSync(bin, 0o500)
-    process.env.PATH = [process.env.PATH, bin].filter(Boolean).join(path.delimiter)
-  } catch (error) {
-    // A filesystem that refuses links should still allow the local server to start.
-    console.warn("Could not expose the embedded node command", error.code)
-  }
 }
 
 /** A proxy configured for the device must not swallow requests to the app's own server. */

@@ -36,55 +36,14 @@ export function NewSessionView(props: {
   workspace: NewSessionWorkspaceController
 }) {
   const platform = usePlatform()
-  const language = useLanguage()
   if (platform.os === "android") return <MobileAgentDraft input={props.input} project={props.project} />
   if (isAgentWorkbench(platform)) {
-    const modes = () => props.input.view.agent
-    const available = (id: string) =>
-      modes()
-        ?.options()
-        .some((option) => option.id === id)
-    const select = (id: string) => {
-      modes()?.onSelect(id)
-      props.input.restoreFocus()
-    }
     return (
-      <div
-        class="wb-chat-draft"
-        onKeyDown={(event) => {
-          if (
-            event.key !== "Tab" ||
-            !event.shiftKey ||
-            props.input.value() ||
-            !available("plan") ||
-            modes()?.current() === "plan"
-          )
-            return
-          if (!(event.target instanceof HTMLElement) || event.target.dataset.component !== "prompt-input") return
-          event.preventDefault()
-          select("plan")
-        }}
-      >
+      <div class="wb-chat-draft">
         <div class="wb-chat-draft-content">
-          <WorkbenchChatTargets project={props.project} workspace={props.workspace} />
+          <div class="wb-chat-holiday-logo" aria-hidden="true" />
           <PromptInputV2Composer controller={props.input} />
-          <div class="wb-chat-suggestions">
-            <Show when={modes()?.current() !== "plan"}>
-              <button type="button" disabled={!available("plan")} onClick={() => select("plan")}>
-                {language.t("workbench.chat.planIdea")} <kbd>⇧Tab</kbd>
-              </button>
-            </Show>
-            <Show when={modes()?.current() !== "multitask"}>
-              <button
-                type="button"
-                disabled={!available("multitask")}
-                title={available("multitask") ? undefined : language.t("workbench.chat.modeUnavailable")}
-                onClick={() => select("multitask")}
-              >
-                {language.t("workbench.chat.multitask")}
-              </button>
-            </Show>
-          </div>
+          <WorkbenchChatTargets input={props.input} project={props.project} workspace={props.workspace} />
         </div>
       </div>
     )

@@ -63,6 +63,7 @@ export function PromptInputV2(props: PromptInputV2Props) {
   const i18n = useI18n()
   const state = props.controller.state
   const view = props.controller.view
+  const externalModePicker = props.workbench && !props.touchWorkbench
   const suggestionsID = createUniqueId()
   let form: HTMLFormElement | undefined
   let editor: HTMLDivElement | undefined
@@ -137,7 +138,7 @@ export function PromptInputV2(props: PromptInputV2Props) {
             (props.controller.attachments().length ||
               props.controller.comments().length ||
               state.mode === "shell" ||
-              (view.agent && view.agent.current() !== "build"))))
+              (!externalModePicker && view.agent && view.agent.current() !== "build"))))
             ? ""
             : undefined
         }
@@ -263,7 +264,7 @@ export function PromptInputV2(props: PromptInputV2Props) {
           >
             <PromptInputV2AddMenu
               workbench={props.workbench}
-              agent={props.workbench ? view.agent : undefined}
+              agent={props.touchWorkbench ? view.agent : undefined}
               agentTitle={i18n.t("ui.promptInput.chooseAgent")}
               variant={props.workbench && (view.variant?.options().length ?? 0) > 1 ? view.variant : undefined}
               variantTitle={i18n.t("ui.promptInput.chooseVariant")}
@@ -280,12 +281,7 @@ export function PromptInputV2(props: PromptInputV2Props) {
               onContext={props.controller.openContext}
               onShell={props.controller.openShell}
             />
-            <Show
-              when={
-                props.workbench && !props.touchWorkbench && view.agent?.current() === "build" ? undefined : view.agent
-              }
-              keyed
-            >
+            <Show when={!externalModePicker && view.agent} keyed>
               {(control) => (
                 <PromptInputV2ConfiguredSelect
                   workbench={props.workbench}

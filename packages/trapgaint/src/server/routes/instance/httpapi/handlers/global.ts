@@ -1,4 +1,7 @@
 import { Config } from "@/config/config"
+import { Auth } from "@/auth"
+import { Pulse } from "@trapgaint-ai/core/pulse"
+import { PulseAccount } from "@trapgaint-ai/core/pulse-account"
 import { GlobalBus, type GlobalEvent as GlobalBusEvent } from "@/bus/global"
 import { EffectBridge } from "@/effect/bridge"
 import { EventV2 } from "@trapgaint-ai/core/event"
@@ -68,11 +71,17 @@ function eventResponse() {
 export const globalHandlers = HttpApiBuilder.group(RootHttpApi, "global", (handlers) =>
   Effect.gen(function* () {
     const config = yield* Config.Service
+    const auth = yield* Auth.Service
     const installation = yield* Installation.Service
     const bridge = yield* EffectBridge.make()
 
     const health = Effect.fn("GlobalHttpApi.health")(function* () {
       return { healthy: true as const, version: InstallationVersion }
+    })
+
+    const pulse = Effect.fn("GlobalHttpApi.pulse")(function* () {
+      const info = yield* auth.get(Pulse.id).pipe(Effect.orDie)
+      return yield* Effect.promise(() => PulseAccount.usage(info?.type === "api" ? info.key : undefined))
     })
 
     const event = Effect.fn("GlobalHttpApi.event")(function* () {
@@ -147,6 +156,7 @@ export const globalHandlers = HttpApiBuilder.group(RootHttpApi, "global", (handl
 
     return handlers
       .handle("health", health)
+      .handle("pulse", pulse)
       .handleRaw("event", event)
       .handle("configGet", configGet)
       .handle("configUpdate", configUpdate)

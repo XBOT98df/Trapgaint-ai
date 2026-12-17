@@ -1,4 +1,4 @@
-const modelsUrl = process.env.TRAPGAINT_MODELS_URL || "https://models.trapgaint.studio"
+const modelsUrl = process.env.TRAPGAINT_MODELS_URL || "https://models.dev"
 
 export const modelsData = process.env.MODELS_DEV_API_JSON
   ? await Bun.file(process.env.MODELS_DEV_API_JSON).text()

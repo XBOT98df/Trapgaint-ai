@@ -31,6 +31,7 @@ export type Result = "compact" | "stop" | "continue"
 
 export interface Handle {
   readonly message: SessionV1.Assistant
+  readonly startToolCall: (toolCallID: string) => void
   readonly updateToolCall: (
     toolCallID: string,
     update: (part: SessionV1.ToolPart) => SessionV1.ToolPart,
@@ -114,6 +115,14 @@ const layer = Layer.effect(
       }
       let aborted = false
 
+      // The SDK can dispatch a local tool before we consume its tool-call event.
+      // Only retry the original input while it is safe to replay the whole step.
+      const running = new Set<string>()
+      let recorded = false
+      const startToolCall = (id: string) => {
+        running.add(id)
+      }
+
       const parse = (e: unknown) =>
         MessageV2.fromError(e, {
           providerID: input.model.providerID,
@@ -121,6 +130,7 @@ const layer = Layer.effect(
         })
 
       const settleToolCall = Effect.fn("SessionProcessor.settleToolCall")(function* (toolCallID: string) {
+        if (running.delete(toolCallID)) recorded = true
         const done = ctx.toolcalls[toolCallID]?.done
         delete ctx.toolcalls[toolCallID]
         if (done) yield* Deferred.succeed(done, undefined).pipe(Effect.ignore)
@@ -332,6 +342,7 @@ const layer = Layer.effect(
             if (ctx.assistantMessage.summary) {
               throw new Error(`Tool call not allowed while generating summary: ${value.name}`)
             }
+            if (!value.providerExecuted) startToolCall(value.id)
             yield* ensureToolCall(value)
             const input = isRecord(value.input) ? value.input : { value: value.input }
             yield* updateToolCall(value.id, (match) => ({
@@ -532,6 +543,7 @@ const layer = Layer.effect(
             return
 
           case "finish":
+            ctx.assistantMessage.finish ??= value.reason
             return
         }
       })
@@ -586,7 +598,11 @@ const layer = Layer.effect(
               ...part.state,
               status: "error",
               error: "Tool execution aborted",
-              metadata: { ...metadata, interrupted: true },
+              metadata: {
+                ...metadata,
+                interrupted: true,
+                ...(part.state.status === "pending" && !running.has(toolCallID) ? { pending: true } : {}),
+              },
               time: { start: "time" in part.state ? part.state.time.start : end, end },
             },
           })
@@ -644,6 +660,7 @@ const layer = Layer.effect(
               Stream.takeUntil(() => ctx.needsCompaction),
               Stream.runDrain,
             )
+            if (!ctx.needsCompaction) ctx.assistantMessage.finish ??= "unknown"
           }).pipe(
             Effect.onInterrupt(() =>
               Effect.gen(function* () {
@@ -657,8 +674,9 @@ const layer = Layer.effect(
               (cause) => !Cause.hasInterruptsOnly(cause),
               (cause) => Effect.fail(Cause.squash(cause)),
             ),
-            Effect.retry(
-              SessionRetry.policy({
+            Effect.retry({
+              while: () => !recorded && running.size === 0,
+              schedule: SessionRetry.policy({
                 provider: input.model.providerID,
                 parse,
                 set: (info) => {
@@ -671,11 +689,33 @@ const layer = Layer.effect(
                   })
                 },
               }),
-            ),
-            Effect.catch(halt),
+            }),
+            Effect.catch((error) => {
+              if (ctx.blocked || !SessionRetry.retryable(parse(error), input.model.providerID)) return halt(error)
+              if (running.size > 0) {
+                return halt(
+                  new Error(`${errorMessage(error)}. A tool may have run. Check its outcome before retrying.`),
+                )
+              }
+              if (!recorded || Object.keys(ctx.toolcalls).length > 0) return halt(error)
+              // Continue through the session loop so the next request includes the saved results.
+              ctx.assistantMessage.finish = "tool-calls"
+              return Effect.void
+            }),
             Effect.ensuring(cleanup()),
           )
 
+          // A transport can end normally without delivering a local result. Wait
+          // for cleanup's late settlements before deciding whether replay is safe.
+          if (running.size && !ctx.assistantMessage.error && !ctx.blocked) {
+            ctx.needsCompaction = false
+            yield* halt(
+              new Error(
+                "The stream ended before a tool result arrived. A tool may have run. Check its outcome before retrying.",
+              ),
+            )
+            yield* session.updateMessage(ctx.assistantMessage)
+          }
           if (ctx.needsCompaction) return "compact"
           if (ctx.blocked || ctx.assistantMessage.error) return "stop"
           return "continue"
@@ -686,6 +726,7 @@ const layer = Layer.effect(
         get message() {
           return ctx.assistantMessage
         },
+        startToolCall,
         updateToolCall,
         completeToolCall,
         process,

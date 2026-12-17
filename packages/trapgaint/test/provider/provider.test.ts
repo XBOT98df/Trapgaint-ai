@@ -544,6 +544,23 @@ it.instance(
 )
 
 it.instance(
+  "defaultModel skips a disconnected environment provider even if it was the configured default",
+  Effect.gen(function* () {
+    yield* set("ANTHROPIC_API_KEY", "test-api-key")
+    yield* set("OPENAI_API_KEY", "test-openai-key")
+    const model = yield* Provider.use.defaultModel()
+    expect(model.providerID).toBe(ProviderV2.ID.openai)
+  }),
+  {
+    config: {
+      model: "anthropic/claude-sonnet-4-20250514",
+      enabled_providers: ["anthropic", "openai"],
+      disabled_providers: ["anthropic"],
+    },
+  },
+)
+
+it.instance(
   "defaultModel treats empty provider config as no allowlist",
   Effect.gen(function* () {
     yield* setProcessEnv("ANTHROPIC_API_KEY", "test-api-key")

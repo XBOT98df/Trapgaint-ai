@@ -33,7 +33,7 @@ def asar(files):
 
 def snapshot():
     return [
-        {"full_name": guard.SOURCE_REPOSITORY, "private": True},
+        {"full_name": guard.SOURCE_REPOSITORY, "private": False},
         {"full_name": guard.UPDATES_REPOSITORY, "private": False, "fork": False, "default_branch": "main"},
         [{"ref": "refs/heads/main", "object": {"type": "commit", "sha": guard.PUBLIC_COMMIT}},
          {"ref": "refs/tags/v1.0.6", "object": {"type": "commit", "sha": guard.PUBLIC_COMMIT}}],
@@ -192,6 +192,8 @@ class AndroidTests(unittest.TestCase):
     def test_apk_contains_local_runtime_and_no_private_files(self):
         files = dict.fromkeys(guard.ANDROID_FILES, b"runtime")
         files["assets/capacitor.config.json"] = b'{"appId":"ai.trapgaint.mobile"}'
+        files["assets/nodejs/node_modules/jsonc-parser/package.json"] = b'{"name":"jsonc-parser"}'
+        files["lib/arm64-v8a/libnpm.so"] = b"launcher"
 
         def inspect(payload):
             stream = io.BytesIO()
@@ -201,6 +203,18 @@ class AndroidTests(unittest.TestCase):
             guard.inspect_zip(stream, android=True)
 
         inspect(files)
+        for required in ["assets/nodejs/node_modules/npm/bin/npm-cli.js", "assets/nodejs/node_modules/npm/bin/npx-cli.js",
+                         "assets/nodejs/node_modules/jsonc-parser/package.json", "lib/arm64-v8a/libnpm.so"]:
+            with self.subTest(missing=required), self.assertRaises(ValueError):
+                inspect({name: data for name, data in files.items() if name != required})
+            with self.subTest(empty=required), self.assertRaises(ValueError):
+                inspect({**files, required: b""})
+        additional = {**files, "lib/x86_64/libnode.so": b"runtime"}
+        with self.assertRaises(ValueError):
+            inspect(additional)
+        with self.assertRaises(ValueError):
+            inspect({**additional, "lib/x86_64/libnpm.so": b""})
+        inspect({**additional, "lib/x86_64/libnpm.so": b"launcher"})
         with self.assertRaises(ValueError):
             inspect({name: value for name, value in files.items() if name != "lib/arm64-v8a/libnode.so"})
         for name in ["assets/key.jks", "assets/MainActivity.java", "assets/private.ts", "assets/config.keystore",
@@ -232,9 +246,9 @@ class RepositoryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             guard.validate_public_snapshot(*data)
 
-    def test_source_must_be_private(self):
+    def test_source_must_be_public(self):
         data = snapshot()
-        data[0]["private"] = False
+        data[0]["private"] = True
         with self.assertRaises(ValueError):
             guard.validate_public_snapshot(*data)
 

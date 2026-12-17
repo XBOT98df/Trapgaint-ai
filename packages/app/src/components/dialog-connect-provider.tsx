@@ -7,11 +7,13 @@ import { IconButton } from "@trapgaint-ai/ui/icon-button"
 import { List, type ListRef } from "@trapgaint-ai/ui/list"
 import { ProviderIcon } from "@trapgaint-ai/ui/provider-icon"
 import { Spinner } from "@trapgaint-ai/ui/spinner"
+import { pulseID } from "@/hooks/provider-catalog"
 import { Tag } from "@trapgaint-ai/ui/tag"
 import { TextField } from "@trapgaint-ai/ui/text-field"
 import { ButtonV2 } from "@trapgaint-ai/ui/v2/button-v2"
 import { DialogBody, DialogHeader, DialogTitle, DialogV2 } from "@trapgaint-ai/ui/v2/dialog-v2"
 import { TextInputV2 } from "@trapgaint-ai/ui/v2/text-input-v2"
+import "./settings-v2/controls.css"
 import { showToast } from "@/utils/toast"
 import {
   type Accessor,
@@ -81,7 +83,15 @@ export const DialogConnectProvider: Component<{
         <Match when={controller.selected() === CUSTOM_ANTHROPIC_ID}>
           <CustomProviderForm autofocus={!newLayout()} format="anthropic" onSuccess={props.onComplete} />
         </Match>
-        <Match when={controller.selected() && controller.selected() !== CUSTOM_ID && controller.selected() !== CUSTOM_ANTHROPIC_ID ? controller.selected() : undefined}>
+        <Match
+          when={
+            controller.selected() &&
+            controller.selected() !== CUSTOM_ID &&
+            controller.selected() !== CUSTOM_ANTHROPIC_ID
+              ? controller.selected()
+              : undefined
+          }
+        >
           {(provider) => (
             <ProviderConnection
               provider={provider()}
@@ -126,10 +136,7 @@ export const DialogConnectProvider: Component<{
         </Dialog>
       }
     >
-      <DialogV2
-        containerClass="!h-[min(calc(100vh_-_16px),512px)] !w-[min(calc(100vw_-_16px),640px)]"
-        class="[font-family:var(--v2-font-family-sans)] [&_[data-slot=dialog-header]]:!px-5 [&_[data-slot=dialog-header-title]]:!text-[15px] [&_[data-slot=dialog-header-title]]:!tracking-[-0.13px]"
-      >
+      <DialogV2 containerClass="provider-dialog">
         <DialogHeader closeLabel={language.t("common.close")}>
           <Show
             when={controller.selected()}
@@ -145,7 +152,7 @@ export const DialogConnectProvider: Component<{
             </button>
           </Show>
         </DialogHeader>
-        <DialogBody class="min-h-0 flex-1 overflow-hidden px-2 pb-2">
+        <DialogBody class="min-h-0 flex-1 overflow-auto px-4 pb-4">
           <div ref={focusHost} tabIndex={-1} class="flex min-h-0 flex-1 flex-col outline-none">
             <Content />
           </div>
@@ -239,7 +246,7 @@ function ProviderPickerV2(props: {
     active: undefined as string | undefined,
     connecting: undefined as string | undefined,
   })
-  const featured = ["anthropic", "openai", "google", "openrouter", "vercel"]
+  const featured = [pulseID, "anthropic", "openai", "google", "openrouter", "vercel"]
   const custom = () => ({ id: CUSTOM_ID, name: language.t("dialog.provider.custom.label") })
   const customAnthropic = () => ({ id: CUSTOM_ANTHROPIC_ID, name: language.t("dialog.provider.customAnthropic.label") })
   const all = createMemo(() => {
@@ -297,10 +304,11 @@ function ProviderPickerV2(props: {
   }
 
   return (
-    <div ref={picker} class="flex min-h-0 flex-1 flex-col gap-4" onKeyDown={handleKeyDown}>
+    <div ref={picker} class="provider-picker flex min-h-0 flex-1 flex-col gap-4" onKeyDown={handleKeyDown}>
       <div class="shrink-0 px-1 pt-px">
         <TextInputV2
           ref={search}
+          aria-label={language.t("dialog.provider.search.placeholder")}
           type="search"
           class="!w-full [font-family:var(--v2-font-family-sans)]"
           leadingIcon={<Icon name="magnifying-glass" size="small" />}
@@ -734,27 +742,19 @@ export function ProviderConnection(props: {
   function MethodSelection() {
     if (newLayout())
       return (
-        <div class="flex flex-col gap-2">
-          <div class="px-3 text-[13px] font-[440] leading-5 tracking-[-0.04px] text-v2-text-text-muted">
-            {language.t("provider.connect.selectMethod", { provider: provider().name })}
-          </div>
+        <div class="provider-methods">
+          <div>{language.t("provider.connect.selectMethod", { provider: provider().name })}</div>
           <div class="flex flex-col">
             <For each={methods()}>
               {(item, index) => {
                 const details = () => methodDetails(item)
                 return (
-                  <button
-                    type="button"
-                    class="group flex h-9 w-full items-center gap-2 rounded-md px-3 text-left text-[13px] leading-5 tracking-[-0.04px] hover:bg-v2-overlay-simple-overlay-hover focus-visible:bg-v2-overlay-simple-overlay-hover focus-visible:outline-none"
-                    onClick={() => void selectMethod(index())}
-                  >
-                    <span class="flex h-2 w-4 shrink-0 items-center justify-center rounded-[1px] bg-v2-background-bg-base shadow-[var(--v2-elevation-button-neutral)]">
-                      <span class="hidden h-0.5 w-2.5 bg-v2-icon-icon-base group-hover:block group-focus-visible:block" />
-                    </span>
+                  <button type="button" class="provider-method" onClick={() => void selectMethod(index())}>
                     <span class="font-[530] text-v2-text-text-base">{details().label}</span>
                     <Show when={details().hint}>
                       {(hint) => <span class="font-[440] text-v2-text-text-muted">{hint()}</span>}
                     </Show>
+                    <Icon name="chevron-right" size="small" />
                   </button>
                 )
               }}
@@ -824,22 +824,23 @@ export function ProviderConnection(props: {
       await serverSDK().api.integration.connect.key({
         integrationID: props.provider,
         location: location(),
-        key: apiKey,
+        key: apiKey.trim(),
       })
       await complete()
     }
 
     if (newLayout())
       return (
-        <div class="flex flex-col gap-5 px-3 text-[13px] font-[440] leading-5 tracking-[-0.04px] text-v2-text-text-muted">
+        <div class="provider-auth">
           {language.t("provider.connect.apiKey.description", { provider: provider().name })}
-          <form onSubmit={handleSubmit} class="flex flex-col items-start gap-5 self-stretch">
+          <form onSubmit={handleSubmit} class="provider-auth-form">
             <label class="flex w-full flex-col gap-1 font-[530] leading-4 text-v2-text-text-base">
               {language.t("provider.connect.apiKey.label", { provider: provider().name })}
               <TextInputV2
                 ref={apiKey}
                 class="!w-full"
                 name="apiKey"
+                type="password"
                 data-input="provider-api-key"
                 placeholder={language.t("provider.connect.apiKey.placeholder")}
                 value={formStore.value}
@@ -852,7 +853,7 @@ export function ProviderConnection(props: {
             </label>
             <Show when={formStore.error}>
               {(error) => (
-                <div id={errorID} role="alert" class="-mt-4 text-xs text-v2-state-fg-danger">
+                <div id={errorID} role="alert" class="text-xs text-v2-state-fg-danger">
                   {error()}
                 </div>
               )}
@@ -867,13 +868,13 @@ export function ProviderConnection(props: {
     return (
       <div class="flex flex-col gap-6">
         <div class="text-14-regular text-text-base">
-              {language.t("provider.connect.apiKey.description", { provider: provider().name })}
-            </div>
+          {language.t("provider.connect.apiKey.description", { provider: provider().name })}
+        </div>
         <form onSubmit={handleSubmit} class="flex flex-col items-start gap-4">
           <TextField
             autofocus={!newLayout()}
             ref={apiKey}
-            type="text"
+            type="password"
             label={language.t("provider.connect.apiKey.label", { provider: provider().name })}
             placeholder={language.t("provider.connect.apiKey.placeholder")}
             name="apiKey"
@@ -934,7 +935,7 @@ export function ProviderConnection(props: {
 
     if (newLayout())
       return (
-        <div class="flex flex-col gap-5 px-3 text-[13px] font-[440] leading-5 tracking-[-0.04px] text-v2-text-text-muted">
+        <div class="provider-auth">
           <div>
             {language.t("provider.connect.oauth.code.visit.prefix")}
             <ExternalLink href={store.authorization!.url} class="text-v2-text-text-base">
@@ -942,7 +943,7 @@ export function ProviderConnection(props: {
             </ExternalLink>
             {language.t("provider.connect.oauth.code.visit.suffix", { provider: provider().name })}
           </div>
-          <form onSubmit={handleSubmit} class="flex flex-col items-start gap-5 self-stretch">
+          <form onSubmit={handleSubmit} class="provider-auth-form">
             <label class="flex w-full flex-col gap-1 font-[530] leading-4 text-v2-text-text-base">
               {language.t("provider.connect.oauth.code.label", { method: method()?.label ?? "" })}
               <TextInputV2
@@ -960,7 +961,7 @@ export function ProviderConnection(props: {
             </label>
             <Show when={formStore.error}>
               {(error) => (
-                <div id={errorID} role="alert" class="-mt-4 text-xs text-v2-state-fg-danger">
+                <div id={errorID} role="alert" class="text-xs text-v2-state-fg-danger">
                   {error()}
                 </div>
               )}
@@ -1070,9 +1071,9 @@ export function ProviderConnection(props: {
   }
 
   return (
-    <div class={newLayout() ? "flex min-h-0 flex-1 flex-col" : "flex flex-col gap-6 px-2.5 pb-3"}>
+    <div class="provider-connection">
       <Show when={!props.hideHeader}>
-        <div class={newLayout() ? "flex h-10 shrink-0 items-start gap-2 px-3" : "flex items-center gap-4 px-2.5"}>
+        <div class="provider-form-heading">
           <ProviderIcon
             id={props.provider}
             class={newLayout() ? "mt-0.5 size-4 shrink-0 text-v2-icon-icon-base" : "size-5 shrink-0 icon-strong-base"}
@@ -1093,7 +1094,7 @@ export function ProviderConnection(props: {
           </div>
         </div>
       </Show>
-      <div class={newLayout() ? "flex min-h-0 flex-1 flex-col" : "flex flex-col gap-6 px-2.5 pb-10"}>
+      <div class="provider-connection-body">
         <div
           onKeyDown={handleKey}
           tabIndex={newLayout() ? undefined : 0}

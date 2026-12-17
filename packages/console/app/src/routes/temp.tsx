@@ -158,10 +158,10 @@ export default function Home() {
 
         <footer data-component="footer">
           <div data-slot="cell">
-            <a href="https://x.com/opencode">{i18n.t("footer.x")}</a>
+            <a href="https://x.com/trapgaint">{i18n.t("footer.x")}</a>
           </div>
           <div data-slot="cell">
-            <a href="https://github.com/anomalyco/trapgaint">{i18n.t("footer.github")}</a>
+            <a href="https://github.com/XBOT98df/Trapgaint-ai">{i18n.t("footer.github")}</a>
           </div>
           <div data-slot="cell">
             <a href="https://trapgaint.studio/discord">{i18n.t("footer.discord")}</a>
@@ -171,7 +171,7 @@ export default function Home() {
 
       <div data-component="legal">
         <span>
-          ©2025 <a href="https://anoma.ly">Anomaly</a>
+          ©2025 <a href="https://trapgaint.studio">TrapGaint</a>
         </span>
       </div>
     </main>

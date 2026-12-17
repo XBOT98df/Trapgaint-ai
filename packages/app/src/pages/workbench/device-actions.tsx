@@ -1,15 +1,26 @@
+import { GenericTool } from "@trapgaint-ai/session-ui/basic-tool"
 import { ToolRegistry, type ToolProps } from "@trapgaint-ai/session-ui/message-part"
 import { createMemo, createSignal, Show } from "solid-js"
 import { useLanguage } from "@/context/language"
 import { usePlatform } from "@/context/platform"
+import { ServerConnection } from "@/context/server"
+import { useServerSDK } from "@/context/server-sdk"
+import { downloadAction } from "./download-action"
 import "./device-actions.css"
 
 function DeviceAction(props: ToolProps) {
   const platform = usePlatform()
+  const sdk = useServerSDK()
   const language = useLanguage()
   const [status, setStatus] = createSignal<"idle" | "busy" | "saved" | "opened" | "canceled" | "failed">("idle")
   const action = createMemo(() => {
     if (props.status !== "completed" || props.metadata.action !== props.tool) return
+    if (props.tool === "download") {
+      if (platform.os !== "android" || !platform.saveDownload) return
+      const file = downloadAction(ServerConnection.defaultDirectory(sdk().server), props.metadata)
+      if (file) return { ...file, label: undefined, content: undefined }
+      return
+    }
     const input: Record<string, unknown> = props.input
     if (props.tool === "create_pdf") {
       if (typeof input.title !== "string" || !input.title.trim() || input.title.length > 120) return
@@ -31,10 +42,12 @@ function DeviceAction(props: ToolProps) {
     }
   })
   const pdf = () => action()?.type === "pdf"
-  const available = () => (pdf() ? platform.savePdf : platform.openAlarm)
+  const download = () => action()?.type === "download"
+  const available = () => (download() ? platform.saveDownload : pdf() ? platform.savePdf : platform.openAlarm)
   const buttonLabel = () => {
     if (status() === "saved") return language.t("workbench.chat.savePdfAgain")
     if (status() === "opened") return language.t("workbench.chat.openAlarmAgain")
+    if (download()) return language.t("common.save")
     return language.t(pdf() ? "workbench.chat.savePdf" : "workbench.chat.openAlarm")
   }
   const feedback = () => {
@@ -43,12 +56,13 @@ function DeviceAction(props: ToolProps) {
       case "busy":
         return language.t("workbench.chat.deviceBusy")
       case "saved":
-        return language.t("workbench.chat.pdfSaved")
+        return language.t(download() ? "workbench.chat.fileSaved" : "workbench.chat.pdfSaved")
       case "opened":
         return language.t("workbench.chat.alarmOpened")
       case "canceled":
         return language.t("workbench.chat.pdfCanceled")
       case "failed":
+        if (download()) return language.t("workbench.chat.fileFailed")
         return language.t(pdf() ? "workbench.chat.pdfFailed" : "workbench.chat.alarmFailed")
     }
   }
@@ -57,6 +71,11 @@ function DeviceAction(props: ToolProps) {
     if (!item || status() === "busy" || event.detail > 1 || !available()) return
     setStatus("busy")
     try {
+      if (item.type === "download" && platform.saveDownload) {
+        const saved = await platform.saveDownload({ filepath: item.filepath, bytes: item.bytes, mime: item.mime })
+        setStatus(saved ? "saved" : "canceled")
+        return
+      }
       if (item.type === "pdf" && platform.savePdf) {
         const saved = await platform.savePdf({ title: item.title, content: item.content })
         setStatus(saved ? "saved" : "canceled")
@@ -71,7 +90,7 @@ function DeviceAction(props: ToolProps) {
     }
   }
   return (
-    <Show when={action()} fallback={<span>{props.output}</span>}>
+    <Show when={action()} fallback={<GenericTool {...props} />}>
       {(item) => (
         <section class="wb-device-action">
           <div>
@@ -98,3 +117,4 @@ function DeviceAction(props: ToolProps) {
 
 ToolRegistry.register({ name: "create_pdf", render: DeviceAction })
 ToolRegistry.register({ name: "set_alarm", render: DeviceAction })
+ToolRegistry.register({ name: "download", render: DeviceAction })

@@ -43,12 +43,13 @@ type Query = {
 }
 
 export function parseQuery(raw: string): Query {
-  const trimmed = raw.trim()
   const select: string[] = []
   const required: string[] = []
   const keywords: string[] = []
 
-  for (const token of trimmed.split(/\s+/).filter(Boolean)) {
+  // A comma continues an exact selection, even across whitespace. Keep +filters separate.
+  const tokens = raw.match(/select:\s*[^,\s+]+(?:\s*,\s*(?!select:)[^,\s+]+)*|\S+/gi) ?? []
+  for (const token of tokens) {
     const lower = token.toLowerCase()
     if (lower.startsWith(SELECT_PREFIX)) {
       for (const name of token.slice(SELECT_PREFIX.length).split(",")) {
@@ -61,7 +62,7 @@ export function parseQuery(raw: string): Query {
       required.push(lower.slice(1))
       continue
     }
-    keywords.push(lower)
+    keywords.push(token)
   }
 
   return { select, required, keywords }
@@ -90,7 +91,7 @@ export function search(entries: CatalogEntry[], raw: string, limit: number) {
   if (!query.keywords.length) return eligible.slice(0, limit)
 
   const words = keywords(query.keywords.join(" "))
-  const names = new Set(query.keywords)
+  const names = new Set(query.keywords.map((name) => name.toLowerCase()))
   return eligible
     .map((entry) => ({
       entry,

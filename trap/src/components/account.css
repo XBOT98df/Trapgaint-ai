@@ -1,0 +1,427 @@
+.ta-shell {
+  color: var(--fg-primary);
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+  line-height: 1.55;
+  --line: color-mix(in srgb, currentColor 15%, transparent);
+  --subtle: color-mix(in srgb, currentColor 70%, transparent);
+  --tint: color-mix(in srgb, currentColor 4%, transparent);
+  --pulse: #9ad4b7;
+}
+html:not(.dark) .ta-shell {
+  --pulse: #1b785a;
+}
+.ta-shell :is(button, a) {
+  cursor: pointer;
+  transition:
+    opacity 0.15s,
+    background-color 0.15s;
+}
+.ta-shell button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.ta-shell :is(button, a):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+.ta-brand,
+.ta-row,
+.ta-dashboard header,
+.ta-dashboard footer,
+.ta-totals,
+.ta-grid dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.ta-brand {
+  padding: 24px clamp(18px, 4vw, 56px);
+  font-size: 13px;
+}
+.ta-brand a,
+.ta-row > span,
+.ta-dashboard footer a,
+.ta-dashboard footer span {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.ta-brand a:last-child,
+.ta-content p,
+.ta-totals,
+.ta-grid dt,
+.ta-chart span,
+.ta-dashboard footer,
+.ta-content small {
+  color: var(--subtle);
+}
+.ta-brand a:hover,
+.ta-content small a:hover,
+.ta-dashboard footer :is(a, button):hover {
+  color: var(--fg-primary);
+}
+.ta-content {
+  width: min(780px, calc(100% - 40px));
+  margin: clamp(26px, 6vh, 80px) auto 64px;
+}
+.ta-auth {
+  background: #fafafa;
+  --fg-primary: #202022;
+  --btn-primary-bg: #242425;
+  --btn-primary-fg: #fff;
+}
+.dark .ta-auth {
+  background: #151517;
+  --fg-primary: #f3f3f4;
+  --btn-primary-bg: #f3f3f4;
+  --btn-primary-fg: #141415;
+}
+.ta-auth .ta-brand {
+  padding: 20px 24px;
+}
+.ta-center {
+  max-width: 420px;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 36px 0;
+  gap: 6px;
+}
+.ta-welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.ta-welcome > a {
+  margin: -7px -8px 8px;
+}
+.ta-caption {
+  text-align: center;
+  color: var(--subtle);
+  padding: 16px 20px 20px;
+  font-size: 12px;
+  line-height: 20px;
+}
+.ta-caption span {
+  margin-inline: 8px;
+}
+.ta-caption a:hover {
+  text-decoration: underline;
+}
+.ta-content h1 {
+  font-size: clamp(25px, 3vw, 30px);
+  line-height: 1.2;
+  letter-spacing: -0.048em;
+  font-weight: 550;
+  text-wrap: balance;
+}
+.ta-center h1 {
+  margin-top: 8px;
+  font-size: 19px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+.ta-welcome h1 {
+  margin-top: 0;
+}
+.ta-center p {
+  font-size: 15px;
+  line-height: 21px;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.ta-content.ta-center > small {
+  width: 100%;
+  text-align: center;
+  max-width: none;
+}
+.ta-center > .ta-primary {
+  width: 100%;
+  margin-top: 24px;
+}
+.ta-content small {
+  font-size: 12px;
+  line-height: 1.65;
+  max-width: 310px;
+  overflow-wrap: anywhere;
+}
+.ta-content small :is(a, button),
+.ta-dashboard footer span button {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ta-options {
+  width: 100%;
+  display: grid;
+  gap: 10px;
+  margin: 24px 0 10px;
+}
+.ta-options label {
+  font-weight: 500;
+  font-size: 13px;
+}
+.ta-options input {
+  font: inherit;
+  color: inherit;
+  border-radius: 9px;
+  padding: 0 13px;
+  width: 100%;
+  height: 44px;
+  background: var(--tint);
+  border: 1px solid var(--line);
+  outline-offset: 2px;
+}
+.ta-options input:focus-visible {
+  outline: 1px solid var(--subtle);
+}
+.ta-options .ta-digits {
+  font: 500 20px var(--font-mono);
+  letter-spacing: 0.35em;
+  text-align: center;
+}
+.ta-options .ta-error {
+  margin: 0;
+}
+.ta-options .ta-primary {
+  min-height: 43px;
+  border-radius: 9px;
+  margin-top: 4px;
+}
+.ta-code-actions {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 13px;
+  color: var(--subtle);
+}
+.ta-code-actions button:hover {
+  color: var(--fg-primary);
+}
+.ta-subscribe {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--subtle);
+  font-size: 13px;
+}
+.ta-subscribe input {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  accent-color: var(--pulse);
+}
+.ta-outline,
+.ta-primary {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0 16px;
+  min-height: 39px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: inherit;
+  font-weight: 500;
+  background: var(--tint);
+}
+.ta-outline:hover,
+.ta-row button:hover {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+@media (pointer: coarse) {
+  .ta-auth .ta-options > :is(a, button) {
+    min-height: 46px;
+  }
+}
+.ta-primary {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  border-color: transparent;
+}
+.ta-primary:hover {
+  opacity: 0.88;
+}
+.ta-code {
+  font: 500 23px/1.4 var(--font-mono);
+  letter-spacing: 0.09em;
+  margin-top: 10px;
+}
+.ta-error {
+  font-size: 13px;
+  padding: 11px 14px;
+  color: light-dark(#a43530, #ffb6a2);
+  background: color-mix(in srgb, #f76a40 9%, transparent);
+  border-radius: 9px;
+  margin-bottom: 16px;
+}
+.ta-dashboard {
+  display: grid;
+  gap: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.ta-dashboard header {
+  margin-bottom: 10px;
+}
+.ta-dashboard header p {
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+.ta-dashboard .ta-outline {
+  min-height: 34px;
+  padding: 0 12px;
+  white-space: nowrap;
+  font-size: 13px;
+  border-radius: 24px;
+  background: none;
+}
+.ta-dashboard section {
+  padding: 24px 26px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--tint);
+}
+.ta-dashboard .ta-balance {
+  background: linear-gradient(116deg, color-mix(in srgb, var(--pulse) 9%, transparent), var(--tint));
+  padding-bottom: 25px;
+}
+.ta-dashboard h2,
+.ta-row > span {
+  font-size: 15px;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  font-weight: 550;
+}
+.ta-row > span > svg {
+  margin-left: -4px;
+}
+.ta-dashboard .ta-row button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 100%;
+}
+.ta-figure {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+  margin: 22px 0 17px;
+  flex-wrap: wrap;
+}
+.ta-figure b {
+  font-size: clamp(40px, 7vw, 52px);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.06em;
+}
+.ta-figure span {
+  font-size: 15px;
+  color: var(--subtle);
+}
+.ta-dashboard progress {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  background: var(--line);
+  border: 0;
+  border-radius: 99px;
+  overflow: hidden;
+  accent-color: var(--pulse);
+}
+.ta-dashboard progress::-webkit-progress-bar {
+  background: transparent;
+}
+.ta-dashboard progress::-webkit-progress-value {
+  background: var(--pulse);
+  border-radius: 99px;
+}
+.ta-dashboard progress::-moz-progress-bar {
+  background: var(--pulse);
+  border-radius: 99px;
+}
+.ta-totals,
+.ta-note {
+  margin-top: 12px;
+  font-size: 13px;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ta-grid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: 1fr 1fr;
+}
+.ta-grid dl {
+  margin: 20px 0 0;
+  display: grid;
+  gap: 10px;
+}
+.ta-chart {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+  margin: 23px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ta-chart li {
+  display: grid;
+  gap: 8px;
+  text-align: center;
+  font-size: 11px;
+}
+.ta-chart li div {
+  height: 96px;
+  display: flex;
+  align-items: end;
+  border-radius: 5px;
+  background: var(--bg-pill);
+  overflow: hidden;
+}
+.ta-chart i {
+  width: 100%;
+  background: var(--pulse);
+  border-radius: 5px;
+}
+.ta-dashboard footer {
+  font-size: 13px;
+  flex-wrap: wrap;
+  row-gap: 12px;
+}
+@media (max-width: 640px) {
+  .ta-grid {
+    grid-template-columns: 1fr;
+  }
+  .ta-dashboard section {
+    padding: 18px;
+  }
+  .ta-dashboard header {
+    align-items: start;
+  }
+  .ta-brand {
+    padding-top: 18px;
+  }
+  .ta-figure {
+    gap: 8px;
+  }
+  .ta-chart li div {
+    height: 80px;
+  }
+  .ta-brand a:last-child {
+    font-size: 12px;
+  }
+  .ta-dashboard .ta-outline {
+    padding: 0 10px;
+  }
+  .ta-dashboard .ta-outline svg {
+    display: none;
+  }
+}

@@ -3,6 +3,7 @@
 - Supports configurable result counts and returns the content from the most relevant websites
 - Use this tool for accessing information beyond knowledge cutoff
 - Searches are performed automatically within a single API call
+- Search results are references. To save a requested file, use download with its direct URL when available and inspect the saved result.
 
 Usage notes:
   - Supports live crawling modes when available: 'fallback' (backup if cached unavailable) or 'preferred' (prioritize live crawling)

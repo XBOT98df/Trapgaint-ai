@@ -22,6 +22,7 @@ const SESSION_CONTENT_EVENTS = new Set([
   "session.diff",
   "todo.updated",
   "session.status",
+  "session.idle",
   "message.updated",
   "message.removed",
   "message.part.updated",
@@ -262,6 +263,12 @@ export function applyDirectoryEvent(input: {
       const props = event.properties as { sessionID: string; todos: Todo[] }
       input.setStore("todo", props.sessionID, reconcile(props.todos, { key: "id" }))
       input.setSessionTodo?.(props.sessionID, props.todos)
+      break
+    }
+    case "session.idle": {
+      const props = event.properties as { sessionID: string }
+      if (input.store.session_status[props.sessionID]?.type !== "idle")
+        input.setStore("session_status", props.sessionID, { type: "idle" })
       break
     }
     case "session.status": {

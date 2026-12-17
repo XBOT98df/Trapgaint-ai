@@ -3,6 +3,7 @@ import { Effect, Exit, Scope } from "effect"
 import { AgentV2 } from "@trapgaint-ai/core/agent"
 import { AppNodeBuilder } from "@trapgaint-ai/core/effect/app-node-builder"
 import { Location } from "@trapgaint-ai/core/location"
+import { PermissionV2 } from "@trapgaint-ai/core/permission"
 import { AgentPlugin } from "@trapgaint-ai/core/plugin/agent"
 import { AbsolutePath } from "@trapgaint-ai/core/schema"
 import { location } from "./fixture/location"
@@ -99,7 +100,7 @@ describe("AgentV2", () => {
     }),
   )
 
-  it.effect("does not ambiently opt built-in agents into bash", () =>
+  it.effect("keeps file retrieval in Build and research in Plan without opting agents into bash", () =>
     Effect.gen(function* () {
       const agent = yield* AgentV2.Service
       yield* AgentPlugin.Plugin.effect(
@@ -126,6 +127,20 @@ describe("AgentV2", () => {
       for (const item of agents) {
         expect(item.permissions.some((rule) => rule.action === "bash" && rule.effect !== "deny")).toBe(false)
       }
+      const build = yield* agent.default()
+      const plan = yield* agent.resolve("plan")
+      if (!build || !plan) throw new Error("Missing built-in agents")
+      expect(build.system).toContain("follow-up")
+      expect(build.system).toContain("verify the saved file")
+      expect(plan.system).toContain("Plan mode")
+      for (const action of ["websearch", "webfetch"]) {
+        expect(PermissionV2.evaluate(action, "https://example.com", plan.permissions).effect).toBe("allow")
+      }
+      for (const action of ["download", "edit"]) {
+        expect(PermissionV2.evaluate(action, "logo.svg", build.permissions).effect).toBe("allow")
+        expect(PermissionV2.evaluate(action, "logo.svg", plan.permissions).effect).toBe("deny")
+      }
+      expect(PermissionV2.evaluate("edit", ".trapgaint/plans/todo.md", plan.permissions).effect).toBe("allow")
     }),
   )
 })

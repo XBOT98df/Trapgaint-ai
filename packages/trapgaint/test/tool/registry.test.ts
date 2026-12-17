@@ -58,6 +58,13 @@ const replacements = [
 ] as const
 
 const it = testEffect(LayerNode.compile(root, replacements))
+const desktop = testEffect(
+  LayerNode.compile(root, [
+    [Config.node, configLayer],
+    [RuntimeFlags.node, RuntimeFlags.layer({ client: "desktop" })],
+    bootstrapReplacement,
+  ]),
+)
 const withCodeMode = testEffect(
   LayerNode.compile(root, [
     [Config.node, configLayer],
@@ -199,7 +206,55 @@ describe("tool.registry", () => {
       const registry = yield* ToolRegistry.Service
       const ids = yield* registry.ids()
 
-      for (const id of GATED) expect(ids).not.toContain(id)
+      for (const id of [...GATED, "plan_exit"]) expect(ids).not.toContain(id)
+    }),
+  )
+
+  desktop.instance("offers plan approval only to an enabled desktop Plan agent", () =>
+    Effect.gen(function* () {
+      const registry = yield* ToolRegistry.Service
+      const agents = yield* Agent.Service
+      const input = {
+        providerID: ProviderV2.ID.trapgaint,
+        modelID: ModelV2.ID.make("test"),
+        agent: yield* agents.get("plan"),
+      }
+      const plan = yield* registry.tools(input)
+      expect(plan.find((tool) => tool.id === "plan_exit")?.description).toContain("chat")
+      expect(plan.some((tool) => tool.id === "plan_enter")).toBe(false)
+      for (const tools of [
+        yield* registry.tools({ ...input, agent: yield* agents.get("build") }),
+        yield* registry.tools({ ...input, enabled: { plan_exit: false } }),
+        yield* registry.tools({ ...input, permission: [{ permission: "plan_exit", pattern: "*", action: "deny" }] }),
+      ]) {
+        expect(tools.some((tool) => tool.id === "plan_exit")).toBe(false)
+      }
+    }),
+  )
+
+  desktop.instance("only offers download when the agent can fetch and save files", () =>
+    Effect.gen(function* () {
+      const registry = yield* ToolRegistry.Service
+      const agents = yield* Agent.Service
+      const input = {
+        providerID: ProviderV2.ID.trapgaint,
+        modelID: ModelV2.ID.make("test"),
+        agent: yield* agents.get("build"),
+      }
+      const offered = Effect.fnUntraced(function* (options: Parameters<typeof registry.tools>[0]) {
+        const tools = yield* registry.tools(options)
+        return tools.some((tool) => tool.id === "download")
+      })
+      expect(yield* offered(input)).toBe(true)
+      expect(yield* offered({ ...input, agent: yield* agents.get("plan") })).toBe(false)
+      expect(yield* offered({ ...input, agent: yield* agents.get("explore") })).toBe(false)
+      for (const permission of ["download", "edit", "webfetch"]) {
+        expect(yield* offered({ ...input, permission: [{ permission, pattern: "*", action: "deny" }] })).toBe(false)
+      }
+      for (const id of ["download", "edit", "write", "webfetch"]) {
+        expect(yield* offered({ ...input, enabled: { [id]: false } })).toBe(false)
+      }
+      expect(yield* offered({ ...input, enabled: { bash: false, websearch: false } })).toBe(true)
     }),
   )
 
@@ -214,7 +269,7 @@ describe("tool.registry", () => {
         agent: yield* agents.defaultInfo(),
       })
 
-      for (const id of [...GATED, ...READONLY]) expect(ids).toContain(id)
+      for (const id of [...GATED, ...READONLY, "plan_exit"]) expect(ids).toContain(id)
       // A registered tool that never reaches a request is not a tool the model has.
       // `plan_enter` is the exception: the build agent is allowed it, but the plan
       // agent is the one that owns `plan_exit`, and neither ships both.
@@ -263,7 +318,7 @@ describe("tool.registry", () => {
       }
       // All three editing tools reach every model, and web search no longer depends on
       // whose API key is in use.
-      for (const id of ["edit", "write", "apply_patch", "websearch", "workspace_search"])
+      for (const id of ["edit", "write", "apply_patch", "websearch", "webfetch", "download", "workspace_search"])
         expect(reference).toContain(id)
     }),
   )

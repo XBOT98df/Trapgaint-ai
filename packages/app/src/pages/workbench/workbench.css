@@ -1,23 +1,23 @@
 body[data-workbench-theme] {
-  --wb-chrome: #141414;
-  --wb-sidebar-bottom: #272727;
-  --wb-sidebar-surface: linear-gradient(180deg, var(--wb-chrome), var(--wb-sidebar-bottom));
-  --wb-sidebar-edge: rgb(255 255 255 / 10%);
-  --wb-editor: #000000;
-  --wb-text: #f7f7f7;
-  --wb-muted: #b4b4b4;
-  --wb-subtle: #a1a1a1;
-  --wb-line: rgb(255 255 255 / 10%);
-  --wb-hover: rgb(255 255 255 / 7%);
-  --wb-active: #2a2a2a;
-  --wb-focus: #8d8d8d;
-  --wb-input: #1c1c1c;
-  --wb-popover: #222222;
-  --wb-popover-border: rgb(255 255 255 / 10%);
-  --wb-popover-shadow: 0 4px 12px #0005, 0 12px 36px #0007;
-  --wb-composer-surface: #202020;
-  --wb-composer-border: rgb(255 255 255 / 10%);
-  --wb-composer-border-hover: rgb(255 255 255 / 10%);
+  --wb-chrome: #101010;
+  --wb-sidebar-bottom: var(--wb-chrome);
+  --wb-sidebar-surface: var(--wb-chrome);
+  --wb-sidebar-edge: rgb(245 245 245 / 10%);
+  --wb-editor: #141414;
+  --wb-text: #f5f5f5;
+  --wb-muted: rgb(245 245 245 / 74%);
+  --wb-subtle: rgb(245 245 245 / 62%);
+  --wb-line: rgb(245 245 245 / 10%);
+  --wb-hover: rgb(245 245 245 / 8%);
+  --wb-active: rgb(245 245 245 / 12%);
+  --wb-focus: #3898ff;
+  --wb-input: #191919;
+  --wb-popover: #1f1f1f;
+  --wb-popover-border: rgb(245 245 245 / 12%);
+  --wb-popover-shadow: 0 2px 6px #0003, 0 12px 32px #0006;
+  --wb-composer-surface: #1f1f1f;
+  --wb-composer-border: rgb(245 245 245 / 12%);
+  --wb-composer-border-hover: rgb(245 245 245 / 20%);
   --wb-font: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --v2-background-bg-base: var(--wb-editor);
   --v2-background-bg-deep: var(--wb-chrome);
@@ -52,6 +52,7 @@ body[data-workbench-theme] {
 body[data-workbench-theme="light"] {
   --wb-chrome: #ffffff;
   --wb-sidebar-bottom: #f1f1f1;
+  --wb-sidebar-surface: linear-gradient(180deg, var(--wb-chrome), var(--wb-sidebar-bottom));
   --wb-sidebar-edge: rgb(0 0 0 / 10%);
   --wb-editor: #fcfcfc;
   --wb-text: #202020;
@@ -71,7 +72,76 @@ body[data-workbench-theme="light"] {
   color-scheme: light;
 }
 
+@media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) and (forced-colors: none) {
+  body[data-workbench-theme="dark"] {
+    --wb-composer-surface: rgb(32 32 32 / 84%);
+    --wb-floating: rgb(32 32 32 / 88%);
+    --wb-blur: blur(22px) saturate(125%);
+  }
+
+  /* The theme loader paints the document inline. Only clear it over a native material. */
+  html[data-window-material]:has(> body[data-workbench-theme="dark"]) {
+    background-color: transparent !important;
+
+    body,
+    #root {
+      background: transparent;
+    }
+
+    [data-component="desktop-workbench"] {
+      position: relative;
+      isolation: isolate;
+      background: rgb(3 3 3 / 50%);
+
+      /* A single tint behind the titlebar and all panes keeps split views seamless. */
+      &::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: color-mix(in srgb, var(--wb-editor) 72%, transparent);
+        pointer-events: none;
+      }
+
+      .wb-main,
+      .wb-chat,
+      .wb-page,
+      .wb-apps-column,
+      [data-component="session-window"],
+      [data-component="session-review-v2"],
+      [data-slot="session-review-v2-sidebar"] {
+        background: transparent;
+      }
+
+      &[data-sidebar="true"] {
+        &::before {
+          inset-inline-start: var(--wb-agents-width);
+          border-inline-start: 1px solid var(--wb-sidebar-edge);
+          border-start-start-radius: 16px;
+          border-end-start-radius: 16px;
+        }
+
+        :is(.wb-nav, .wb-agent-rail)::after {
+          content: none;
+        }
+
+        @media (width > 600px) {
+          .wb-nav,
+          .wb-agent-rail {
+            background: color-mix(in srgb, var(--wb-chrome) 36%, transparent);
+          }
+        }
+      }
+    }
+  }
+}
+
 [data-component="desktop-workbench"] {
+  --wb-titlebar-height: 44px;
+  --wb-apps-width: 260px;
+  &[data-compact-apps="true"] {
+    --wb-apps-width: 40px;
+  }
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -96,9 +166,17 @@ body[data-workbench-theme="light"] {
 }
 .wb-titlebar {
   position: relative;
-  height: 44px;
+  height: var(--wb-titlebar-height);
   user-select: none;
   -webkit-app-region: drag;
+}
+.wb-titlebar-split-line {
+  position: absolute;
+  inset-block: 0;
+  z-index: 1;
+  width: 1px;
+  background: var(--v2-border-border-base);
+  pointer-events: none;
 }
 .wb-titlebar button,
 .wb-titlebar [role="button"] {
@@ -116,8 +194,8 @@ body[data-workbench-theme="light"] {
   width: var(--wb-agents-width);
   max-width: 100%;
   height: 100%;
-  padding-inline-end: 10px;
-  gap: 2px;
+  padding-inline-end: 12px;
+  gap: 6px;
   background: var(--wb-chrome);
   border-inline-end: 1px solid transparent;
 }
@@ -145,6 +223,11 @@ body[data-workbench-theme="light"] {
   flex: none;
   cursor: default;
 }
+.wb-nav .wb-action {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
 .wb-action .codicon {
   font-size: 16px;
 }
@@ -167,6 +250,8 @@ body[data-workbench-theme="light"] {
 .wb-chat-tab {
   display: inline-flex;
   align-items: center;
+  font-size: 12px;
+  line-height: 16px;
   gap: 6px;
   min-width: 0;
   max-width: 55%;
@@ -272,7 +357,24 @@ body[data-workbench-theme="light"] {
   contain: layout;
 }
 .wb-panels[data-split] .wb-chat-draft {
+  padding-inline: 14px;
+}
+.wb-panels[data-split] .wb-chat-draft-content {
   padding-inline: 0;
+}
+.wb-panels[data-split] > [data-pane="secondary"] .wb-chat-holiday-logo {
+  display: none;
+}
+/* Align both draft composers without repeating the logo. */
+.wb-panels[data-split="right"]:has([data-pane="primary"] .wb-chat-holiday-logo)
+  > [data-pane="secondary"]
+  .wb-chat-holiday-logo {
+  display: block;
+  visibility: hidden;
+}
+.wb-chat-tab .codicon {
+  color: var(--wb-muted);
+  font-size: 16px;
 }
 .wb-panels[data-split="right"] > [data-pane="secondary"] {
   border-inline-start: 1px solid var(--wb-line);
@@ -286,9 +388,10 @@ body[data-workbench-theme="light"] {
 .wb-panel-header {
   display: flex;
   flex: none;
-  height: 44px;
+  height: 38px;
   align-items: center;
-  padding-inline: 8px 10px;
+  border-bottom: 1px solid var(--wb-line);
+  padding-inline: 2px 8px;
   gap: 4px;
 }
 .wb-secondary-bar {
@@ -309,18 +412,19 @@ body[data-workbench-theme="light"] {
 }
 .wb-apps-column {
   position: relative;
-  flex: 0 0 clamp(208px, 20vw, 260px);
+  flex: 0 0 var(--wb-apps-width);
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border-inline-start: 1px solid var(--wb-line);
   background: var(--wb-editor);
 }
-.wb-main:has([data-component="session-panels"][data-mode]) + .wb-apps-column {
+.wb-main:has(.wb-panels[data-split="right"], [data-component="session-panels"][data-mode]) + .wb-apps-column {
   --wb-detail-width: clamp(280px, 26vw, 400px);
 }
 .wb-apps-column:has(.wb-context-rail[data-pane]) {
-  flex-basis: var(--wb-detail-width, clamp(320px, 34vw, 520px));
+  --workspace: calc(100% - var(--wb-agents-width));
+  flex-basis: var(--wb-detail-width, clamp(340px, var(--workspace) / 2, 680px));
+  border-inline-start: 1px solid var(--wb-line);
 }
 /* Keep the chat and its tools mounted and measured when the apps view takes the available space. */
 .wb-body[data-context-full="true"] > .wb-main {
@@ -351,6 +455,19 @@ body[data-workbench-theme] :is(.wb-menu, [data-component="dropdown-menu-content"
   background: var(--wb-popover);
   border: 1px solid var(--wb-popover-border);
   border-radius: 8px;
+  box-shadow: var(--wb-popover-shadow);
+}
+body[data-workbench-theme="dark"]
+  :is(
+    .wb-menu,
+    [data-component="dropdown-menu-content"],
+    [data-component="dropdown-menu-sub-content"],
+    [data-component="menu-v2-content"],
+    [data-component="popover-content"],
+    .wb-chat-prompt-suggestions
+  ) {
+  background: var(--wb-floating, var(--wb-popover));
+  backdrop-filter: var(--wb-blur, none);
   box-shadow: var(--wb-popover-shadow);
 }
 body[data-workbench-theme] .settings-v2-dialog {
@@ -468,7 +585,7 @@ body[data-workbench-theme] .settings-v2-nav-bar {
   .wb-context-heading {
     min-height: 48px;
   }
-  .wb-context-rail :is(.wb-context-back, .wb-context-item, .wb-context-entry, .wb-context-open) {
+  .wb-context-rail :is(.wb-context-back, .wb-context-item, .wb-context-entry, .wb-context-path button) {
     min-height: 44px;
   }
   .wb-context-back {

@@ -67,6 +67,7 @@ type PlatformBase = {
   saveFilePickerDialog?(opts?: SaveFilePickerOptions): Promise<string | null>
   saveExportFile?(filename: string, file: Blob, signal?: AbortSignal): Promise<boolean>
   savePdf?(input: { title: string; content: string }): Promise<boolean>
+  saveDownload?(input: { filepath: string; bytes: number; mime: string }): Promise<boolean>
   openAlarm?(input: { hour: number; minute: number; label?: string }): Promise<void>
 
   /** Storage mechanism, defaults to localStorage */

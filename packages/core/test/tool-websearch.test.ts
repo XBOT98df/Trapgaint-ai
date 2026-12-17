@@ -52,6 +52,29 @@ describe("WebSearchTool MCP response parser", () => {
     expect(await Effect.runPromise(WebSearchTool.parseResponse(payload("search results")))).toBe("search results")
   })
 
+  test("retains links from later text blocks after SSE progress and non-text content", async () => {
+    const result = JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      result: {
+        content: [
+          { type: "text", text: "Landing page" },
+          { type: "image", data: "AA==", mimeType: "image/png" },
+          { type: "text", text: "https://example.com/file.svg" },
+        ],
+      },
+    })
+    const events = `data: {"jsonrpc":"2.0","method":"notifications/progress"}\n\ndata:${result}\n\n`
+    expect(await Effect.runPromise(WebSearchTool.parseResponse(events))).toBe(
+      "Landing page\n\nhttps://example.com/file.svg",
+    )
+  })
+
+  test("treats a search provider failure as an error even when it contains text", async () => {
+    const body = JSON.stringify({ result: { isError: true, content: [{ type: "text", text: "provider error" }] } })
+    expect(await Effect.runPromise(WebSearchTool.parseResponse(body).pipe(Effect.flip))).toBeInstanceOf(Error)
+  })
+
   test("parses SSE JSON-RPC responses and ignores non-JSON frames", async () => {
     expect(
       await Effect.runPromise(

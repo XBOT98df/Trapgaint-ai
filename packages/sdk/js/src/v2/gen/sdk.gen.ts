@@ -86,6 +86,8 @@ import type {
   GlobalEventResponses,
   GlobalHealthErrors,
   GlobalHealthResponses,
+  GlobalPulseErrors,
+  GlobalPulseResponses,
   GlobalUpgradeErrors,
   GlobalUpgradeResponses,
   InstanceDisposeErrors,
@@ -1324,6 +1326,18 @@ export class Global extends HeyApiClient {
   public health<ThrowOnError extends boolean = false>(options?: Options<never, ThrowOnError>) {
     return (options?.client ?? this.client).get<GlobalHealthResponses, GlobalHealthErrors, ThrowOnError>({
       url: "/global/health",
+      ...options,
+    })
+  }
+
+  /**
+   * Get TrapGaint Pulse usage
+   *
+   * Read the signed-in account's daily Pulse balance in millionths of a dollar.
+   */
+  public pulse<ThrowOnError extends boolean = false>(options?: Options<never, ThrowOnError>) {
+    return (options?.client ?? this.client).get<GlobalPulseResponses, GlobalPulseErrors, ThrowOnError>({
+      url: "/global/pulse",
       ...options,
     })
   }
@@ -5752,7 +5766,7 @@ export class Session3 extends HeyApiClient {
   public events<ThrowOnError extends boolean = false>(
     parameters: {
       sessionID: string
-      after?: string
+      after?: number | string
     },
     options?: Options<never, ThrowOnError>,
   ) {

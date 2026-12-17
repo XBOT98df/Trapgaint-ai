@@ -105,7 +105,7 @@ for (const item of targets) {
         name: `@trapgaint-ai/${name}`,
         version: Script.version,
         license: "MIT",
-        repository: { type: "git", url: "git+https://github.com/anomalyco/trapgaint.git" },
+        repository: { type: "git", url: "git+https://github.com/XBOT98df/Trapgaint-ai.git" },
         os: [item.os],
         cpu: [item.arch],
       },

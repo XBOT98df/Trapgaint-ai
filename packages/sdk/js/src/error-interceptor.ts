@@ -22,10 +22,17 @@ export function wrapClientError(
   // NamedError-shaped responses (the common case for trapgaint 4xx) come
   // through as POJOs — extract a useful message first, then wrap.
   if (typeof error === "object" && error !== null && Object.keys(error).length > 0) {
-    const obj = error as { data?: { message?: unknown }; message?: unknown; name?: unknown }
+    const obj = error as {
+      data?: { message?: unknown }
+      message?: unknown
+      name?: unknown
+      error?: string | { message?: unknown }
+    }
     const message =
       (typeof obj.data?.message === "string" && obj.data.message) ||
       (typeof obj.message === "string" && obj.message) ||
+      (typeof obj.error === "object" && typeof obj.error?.message === "string" && obj.error.message) ||
+      (typeof obj.error === "string" && obj.error) ||
       (typeof obj.name === "string" && obj.name) ||
       describe(request, response)
     return new Error(message, { cause: { body: error, status: response?.status } })
@@ -44,7 +51,7 @@ export function wrapClientError(
 
 function describe(request: Request | undefined, response: Response | undefined) {
   const method = request?.method ?? "?"
-  const url = request?.url ?? "?"
+  const url = request ? new URL(request.url).pathname : "?"
   const status = response?.status
   const statusText = response?.statusText
   return `${method} ${url}${status ? " → " + status : ""}${statusText ? " " + statusText : ""}`

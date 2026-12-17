@@ -1,4 +1,9 @@
 export const settingsCopy = {
+  "settings.providers.section.disabled": "Disabled providers",
+  "settings.providers.enable": "Enable",
+  "settings.providers.enabled": "{{provider}} enabled",
+  "settings.providers.environmentDisabled":
+    "TrapGaint will ignore this provider on this server. Your environment variables are unchanged.",
   "settings.updates.action.install": "Install",
   "settings.updates.changelog": "Changelog",
   "settings.updates.changelog.empty": "No releases have been published yet.",

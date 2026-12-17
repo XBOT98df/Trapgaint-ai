@@ -153,16 +153,76 @@ export function createBrowserDraftStore(): DraftStore {
   })
 }
 
+const MAX_INLINE_IMAGE_BYTES = 3_500_000
+const MAX_IMAGE_DIMENSION = 2_000
+const JPEG_QUALITIES = [0.85, 0.7, 0.55, 0.4]
+
+function encodeCanvasBlob(canvas: HTMLCanvasElement, mime: string, quality?: number) {
+  return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, mime, quality))
+}
+
+async function prepareImageBlob(data: Blob, mime: string): Promise<{ blob: Blob; mime: string }> {
+  if (!mime.startsWith("image/") || mime === "image/svg+xml") return { blob: data, mime }
+  if (mime === "image/gif" && data.size <= MAX_INLINE_IMAGE_BYTES) return { blob: data, mime }
+  if (typeof createImageBitmap !== "function" || typeof document === "undefined") return { blob: data, mime }
+
+  let bitmap: ImageBitmap
+  try {
+    bitmap = await createImageBitmap(data)
+  } catch {
+    return { blob: data, mime }
+  }
+
+  try {
+    if (bitmap.width <= MAX_IMAGE_DIMENSION && bitmap.height <= MAX_IMAGE_DIMENSION && data.size <= MAX_INLINE_IMAGE_BYTES) {
+      return { blob: data, mime }
+    }
+
+    const scale = Math.min(1, MAX_IMAGE_DIMENSION / bitmap.width, MAX_IMAGE_DIMENSION / bitmap.height)
+    let width = Math.max(1, Math.round(bitmap.width * scale))
+    let height = Math.max(1, Math.round(bitmap.height * scale))
+    const canvas = document.createElement("canvas")
+    const context = canvas.getContext("2d")
+    if (!context) return { blob: data, mime }
+
+    for (let step = 0; step < 12; step++) {
+      canvas.width = width
+      canvas.height = height
+      context.clearRect(0, 0, width, height)
+      context.drawImage(bitmap, 0, 0, width, height)
+
+      if (mime !== "image/jpeg") {
+        const png = await encodeCanvasBlob(canvas, "image/png")
+        if (png && png.size <= MAX_INLINE_IMAGE_BYTES) return { blob: png, mime: "image/png" }
+      }
+
+      for (const quality of JPEG_QUALITIES) {
+        const jpeg = await encodeCanvasBlob(canvas, "image/jpeg", quality)
+        if (jpeg && jpeg.size <= MAX_INLINE_IMAGE_BYTES) return { blob: jpeg, mime: "image/jpeg" }
+      }
+
+      if (width === 1 && height === 1) break
+      width = width === 1 ? 1 : Math.max(1, Math.floor(width * 0.75))
+      height = height === 1 ? 1 : Math.max(1, Math.floor(height * 0.75))
+    }
+
+    return { blob: data, mime }
+  } finally {
+    bitmap.close()
+  }
+}
+
 export async function blobDataUrl(blob: BlobReference, mime: string) {
-  const data = await fetch(blob.url).then((response) => response.blob())
+  const raw = await fetch(blob.url).then((response) => response.blob())
+  const prepared = await prepareImageBlob(raw, mime)
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
     reader.addEventListener("error", () => reject(reader.error))
     reader.addEventListener("load", () => {
       const value = typeof reader.result === "string" ? reader.result : ""
-      resolve(`data:${mime};base64,${value.slice(value.indexOf(",") + 1)}`)
+      resolve(`data:${prepared.mime};base64,${value.slice(value.indexOf(",") + 1)}`)
     })
-    reader.readAsDataURL(data)
+    reader.readAsDataURL(prepared.blob)
   })
 }
 

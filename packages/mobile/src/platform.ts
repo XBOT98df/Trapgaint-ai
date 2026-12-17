@@ -23,6 +23,7 @@ const actions =
   Capacitor.getPlatform() === "android" && Capacitor.isPluginAvailable("DeviceActions")
     ? registerPlugin<{
         savePdf(input: { title: string; content: string }): Promise<{ saved: boolean }>
+        saveDownload(input: { filepath: string; bytes: number; mime: string }): Promise<{ saved: boolean }>
         openAlarm(input: { hour: number; minute: number; label?: string }): Promise<void>
       }>("DeviceActions")
     : undefined
@@ -123,6 +124,7 @@ export function createPlatform(setSystemBarsDimmed: (dimmed: boolean) => void): 
     storage,
     saveExportFile,
     savePdf: actions && (async (input) => (await actions.savePdf(input)).saved),
+    saveDownload: actions && (async (input) => (await actions.saveDownload(input)).saved),
     openAlarm: actions && ((input) => actions.openAlarm(input)),
     dictation: {
       available: async () => (await speech.available()).available,

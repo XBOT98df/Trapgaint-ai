@@ -3,7 +3,7 @@
   "name": "@trapgaint-ai/sdk-next",
   "private": true,
   "type": "module",
-  "license": "PROPRIETARY",
+  "license": "MIT",
   "exports": {
     ".": "./src/index.ts"
   },

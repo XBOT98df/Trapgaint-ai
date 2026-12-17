@@ -4,7 +4,7 @@ import { PermissionV1 } from "@trapgaint-ai/core/v1/permission"
 import { Provider } from "@/provider/provider"
 import { SessionV1 } from "@trapgaint-ai/core/v1/session"
 import { serviceUse } from "@trapgaint-ai/core/effect/service-use"
-import { Context, Effect, Layer } from "effect"
+import { Context, Effect, Layer, Schema } from "effect"
 import * as Stream from "effect/Stream"
 import { streamText, wrapLanguageModel, type ModelMessage, type Tool } from "ai"
 import type { LLMEvent } from "@trapgaint-ai/llm"
@@ -300,17 +300,38 @@ const live: Layer.Layer<
             const matches = names.filter(
               (key) => key.toLowerCase() === name.toLowerCase() && key !== "invalid" && key !== "_noop",
             )
-            if (!Object.hasOwn(prepared.tools, name) && matches.length === 1) {
+            const target = Object.hasOwn(prepared.tools, name) ? name : matches.length === 1 ? matches[0] : undefined
+            // The SDK only attempts one repair. A name change alone would leave
+            // truncated arguments unrepairable and surface the raw parser error.
+            if (
+              target &&
+              target !== name &&
+              Option.isSome(Schema.decodeUnknownOption(Schema.UnknownFromJsonString)(failed.toolCall.input || "{}"))
+            ) {
               return {
                 ...failed.toolCall,
-                toolName: matches[0]!,
+                toolName: target,
               }
             }
+            if (!Object.hasOwn(prepared.tools, "invalid")) return null
+            // The SDK's parse error can contain the entire rejected input. Use the
+            // active definition to help the model retry with a complete payload.
+            const schema = target ? await failed.inputSchema({ toolName: target }) : undefined
+            const required = schema?.required?.slice(0, 20).map((key) => {
+              const field = schema.properties?.[key]
+              return typeof field === "object" && field.type ? `${key} (${field.type})` : key
+            })
             return {
               ...failed.toolCall,
               input: JSON.stringify({
                 tool: name,
-                error: [failed.error.message, toolCorrection(name, names)].join("\n"),
+                error: [
+                  target ? `Send complete, valid JSON arguments for ${target}.` : `Tool ${name} is unavailable.`,
+                  required?.length ? `Required fields include ${required.join(", ")}.` : undefined,
+                  toolCorrection(target ?? name, names),
+                ]
+                  .filter(Boolean)
+                  .join("\n"),
               }),
               toolName: "invalid",
             }

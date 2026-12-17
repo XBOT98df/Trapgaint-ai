@@ -39,6 +39,19 @@ test("explicit names, required terms and limits stay strict", () => {
   expect(search(entries, "unknownoperation", 3)).toEqual([])
 })
 
+test("spaces in a selection preserve exact names and required filters", () => {
+  expect(search(entries, "select:write, read", 3).map((entry) => entry.name)).toEqual(["read", "write"])
+  expect(search(entries, "SELECT: read ,\n issues_createTicket +jira", 3).map((entry) => entry.name)).toEqual([
+    "issues_createTicket",
+  ])
+  expect(search(entries, "select:unknown, read_file", 3)).toEqual([])
+})
+
+test("a camelCase query can find namespaced tools by their constituent words", () => {
+  expect(search(entries, "createTicket", 1).map((entry) => entry.name)).toEqual(["issues_createTicket"])
+  expect(search(entries, "createPDF", 1).map((entry) => entry.name)).toEqual(["create_pdf"])
+})
+
 test("repairs suggest only currently exposed names and distinguish malformed arguments", () => {
   expect(toolCorrection("run_shell", ["bash", "read"])).toContain("bash")
   expect(toolCorrection("read_file", ["write", "read"])).toContain("read")

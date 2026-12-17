@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://trapgaint.studio/discord"><img alt="Discord" src="https://img.shields.io/discord/1391832426048651334?style=flat-square&label=discord" /></a>
   <a href="https://www.npmjs.com/package/trapgaint-ai"><img alt="npm" src="https://img.shields.io/npm/v/trapgaint-ai?style=flat-square" /></a>
-  <a href="https://github.com/anomalyco/trapgaint/actions/workflows/publish.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/anomalyco/trapgaint/publish.yml?style=flat-square&branch=dev" /></a>
+  <a href="https://github.com/XBOT98df/Trapgaint-ai/actions/workflows/release.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/XBOT98df/Trapgaint-ai/release.yml?style=flat-square&branch=dev" /></a>
 </p>
 
 [![TrapGaint Terminal UI](packages/web/src/assets/lander/screenshot.png)](https://trapgaint.studio)
@@ -28,12 +28,11 @@ curl -fsSL https://trapgaint.studio/install | bash
 npm i -g trapgaint-ai@latest        # or bun/pnpm/yarn
 scoop install trapgaint             # Windows
 choco install trapgaint             # Windows
-brew install anomalyco/tap/trapgaint # macOS and Linux (recommended, always up to date)
-brew install trapgaint              # macOS and Linux (official brew formula, updated less)
+brew install trapgaint              # macOS and Linux
 sudo pacman -S trapgaint            # Arch Linux (Stable)
 paru -S trapgaint-bin               # Arch Linux (Latest from AUR)
 mise use -g trapgaint               # Any OS
-nix run nixpkgs#trapgaint           # or github:anomalyco/trapgaint for latest dev branch
+nix run nixpkgs#trapgaint           # or github:XBOT98df/Trapgaint-ai for latest dev branch
 ```
 
 > [!TIP]
@@ -41,7 +40,7 @@ nix run nixpkgs#trapgaint           # or github:anomalyco/trapgaint for latest d
 
 ### Desktop App (BETA)
 
-TrapGaint is also available as a desktop application. Download directly from the [releases page](https://github.com/anomalyco/trapgaint/releases) or [trapgaint.studio/download](https://trapgaint.studio/download).
+TrapGaint is also available as a desktop application. Download directly from the [releases page](https://github.com/XBOT98df/Trapgaint-ai/releases) or [trapgaint.studio/download](https://trapgaint.studio/download).
 
 | Platform              | Download                            |
 | --------------------- | ----------------------------------- |
@@ -101,4 +100,4 @@ If you are working on a project that's related to TrapGaint and is using "trapga
 
 ---
 
-**Join our community** [Discord](https://discord.gg/opencode) | [X.com](https://x.com/opencode)
+**Join our community** [Discord](https://trapgaint.studio/discord)

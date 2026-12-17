@@ -139,6 +139,7 @@ export function normalizeProviderList(
   return {
     all,
     connected: providers.map((provider) => provider.id),
+    ...(defaultModel && { preferred: { providerID: defaultModel.providerID, modelID: defaultModel.id } }),
     default: Object.fromEntries(
       providers.flatMap((provider) => {
         const model =

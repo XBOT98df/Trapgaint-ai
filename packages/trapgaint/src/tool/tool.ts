@@ -1,5 +1,5 @@
 import { PermissionV1 } from "@trapgaint-ai/core/v1/permission"
-import { Effect, Schema } from "effect"
+import { Effect, Option, Schema, SchemaIssue } from "effect"
 import { SessionV1 } from "@trapgaint-ai/core/v1/session"
 import type { JSONSchema7 } from "@ai-sdk/provider"
 import type { MCP } from "@/mcp"
@@ -30,6 +30,34 @@ export class InvalidArgumentsError extends Schema.TaggedErrorClass<InvalidArgume
 ) {
   override get message() {
     return `The ${this.tool} tool was called with invalid arguments: ${this.detail}.\nPlease rewrite the input so it satisfies the expected schema.`
+  }
+}
+
+// Tool errors are sent back to the model. Effect's default formatter includes the
+// rejected value, which can be a whole file or other sensitive arguments.
+function validationDetail(issue: SchemaIssue.Issue, path = ""): string {
+  switch (issue._tag) {
+    case "Encoding":
+      return validationDetail(issue.issue, path)
+    case "Composite":
+      return validationDetail(issue.issues[0], path)
+    case "Pointer":
+      return validationDetail(issue.issue, path + issue.path.map((key) => `[${JSON.stringify(key)}]`).join(""))
+    case "MissingKey":
+      return `Missing required field ${path}`
+    case "UnexpectedKey":
+      return `Unexpected field ${path}`
+    case "InvalidType":
+    case "AnyOf": {
+      const expected = SchemaIssue.defaultLeafHook(new SchemaIssue.InvalidType(issue.ast, Option.none()))
+      return expected.replace(/, got no value provided$/, "") + (path ? ` at ${path}` : "")
+    }
+    case "Filter":
+      if (issue.filter.annotations?.expected)
+        return `Expected ${issue.filter.annotations.expected} at ${path || "input"}`
+      return validationDetail(issue.issue, path)
+    default:
+      return `Invalid value at ${path || "input"}`
   }
 }
 
@@ -131,7 +159,9 @@ function wrap<Parameters extends Schema.Decoder<unknown>, Result extends Metadat
               (error) =>
                 new InvalidArgumentsError({
                   tool: id,
-                  detail: toolInfo.formatValidationError ? toolInfo.formatValidationError(error) : String(error),
+                  detail: toolInfo.formatValidationError
+                    ? toolInfo.formatValidationError(error)
+                    : validationDetail(error.issue),
                 }),
             ),
           )

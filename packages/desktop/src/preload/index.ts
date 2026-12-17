@@ -2,6 +2,12 @@ import { contextBridge, ipcRenderer, webUtils } from "electron"
 import type { ElectronAPI, WslServersEvent } from "./types"
 import type { UpdaterState } from "@trapgaint-ai/app/updater"
 
+if (process.argv.includes("--workbench-material")) {
+  window.addEventListener("DOMContentLoaded", () =>
+    document.documentElement.toggleAttribute("data-window-material", true),
+  )
+}
+
 const updaterCallbacks = new Set<(state: UpdaterState) => void>()
 let updaterState: UpdaterState | undefined
 let updaterSubscription: Promise<void> | undefined

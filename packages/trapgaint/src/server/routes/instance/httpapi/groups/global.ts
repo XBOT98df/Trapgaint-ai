@@ -7,6 +7,7 @@ import "@/server/event"
 import { Schema } from "effect"
 import { HttpApi, HttpApiEndpoint, HttpApiError, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/unstable/httpapi"
 import { described } from "./metadata"
+import { PulseAccount } from "@trapgaint-ai/core/pulse-account"
 
 const GlobalHealth = Schema.Struct({
   healthy: Schema.Literal(true),
@@ -64,6 +65,7 @@ const GlobalUpgradeResult = Schema.Union([
 
 export const GlobalPaths = {
   health: "/global/health",
+  pulse: "/global/pulse",
   event: "/global/event",
   config: "/global/config",
   dispose: "/global/dispose",
@@ -80,6 +82,15 @@ export const GlobalApi = HttpApi.make("global").add(
           identifier: "global.health",
           summary: "Get health",
           description: "Get health information about the TrapGaint server.",
+        }),
+      ),
+      HttpApiEndpoint.get("pulse", GlobalPaths.pulse, {
+        success: described(PulseAccount.Status, "Pulse account and today's usage"),
+      }).annotateMerge(
+        OpenApi.annotations({
+          identifier: "global.pulse",
+          summary: "Get TrapGaint Pulse usage",
+          description: "Read the signed-in account's daily Pulse balance in millionths of a dollar.",
         }),
       ),
       HttpApiEndpoint.get("event", GlobalPaths.event, {

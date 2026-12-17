@@ -2,7 +2,7 @@
   "name": "@trapgaint-ai/web",
   "private": true,
   "type": "module",
-  "license": "PROPRIETARY",
+  "license": "MIT",
   "version": "1.0.0",
   "scripts": {
     "dev": "astro dev",

@@ -1,5 +1,8 @@
 export const sidebarCopy = {
   "workbench.sidebar.newAgent": "New Chat",
+  "workbench.sidebar.chatActions": "Actions for {{name}}",
+  "workbench.sidebar.deleteTitle": "Delete chat?",
+  "workbench.sidebar.deleteConfirm": "This will permanently delete “{{name}}” and its messages. You can’t undo this.",
   "workbench.sidebar.openWorkspace": "Open Workspace",
   "workbench.sidebar.repositories": "Repositories",
   "workbench.sidebar.newProjectAgent": "New chat in {{project}}",

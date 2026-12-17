@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test"
-import { filterReviewFiles, reviewDiffDirectory, reviewDiffKinds, reviewDiffNeedsLoad } from "./review-diff-kinds"
+import {
+  filterReviewFiles,
+  preferredReviewDiff,
+  reviewDiffDirectory,
+  reviewDiffKinds,
+  reviewDiffNeedsLoad,
+} from "./review-diff-kinds"
 
 describe("reviewDiffKinds", () => {
   test("maps file and directory kinds", () => {
@@ -26,6 +32,21 @@ describe("filterReviewFiles", () => {
     const files = ["src/a.ts", "src/b.ts", "lib/c.ts"]
     expect(filterReviewFiles(files, "b.ts")).toEqual(["src/b.ts"])
     expect(filterReviewFiles(files, "")).toEqual(files)
+  })
+})
+
+describe("preferredReviewDiff", () => {
+  test("opens a text diff before a large binary metadata entry", () => {
+    expect(
+      preferredReviewDiff([
+        { file: ".DS_Store", additions: 957_488, deletions: 0 },
+        { file: "src/index.ts", additions: 1, deletions: 1, patch: "@@ -1 +1 @@\n-old\n+new" },
+      ]),
+    ).toBe("src/index.ts")
+  })
+
+  test("keeps a useful file selected when every change is binary", () => {
+    expect(preferredReviewDiff([{ file: ".DS_Store", additions: 0, deletions: 0 }])).toBe(".DS_Store")
   })
 })
 

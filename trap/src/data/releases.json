@@ -1,0 +1,111 @@
+[
+  {
+    "tag": "v1.1.2",
+    "title": "TrapGaint 1.1.2",
+    "published": "2026-12-13T11:20:48Z",
+    "notes": "TrapGaint 1.1.2 for Windows x64, macOS Apple silicon, and Android arm64.",
+    "prerelease": false,
+    "files": [
+      "trapgaint-desktop-mac-arm64.dmg",
+      "trapgaint-desktop-win-x64.exe",
+      "trapgaint-android-arm64.apk",
+      "trapgaint-desktop-mac-arm64.zip"
+    ]
+  },
+  {
+    "tag": "v1.1.0",
+    "title": "TrapGaint 1.1.0",
+    "published": "2026-09-19T16:27:29Z",
+    "notes": "Windows and macOS installers plus auto-update manifests for TrapGaint 1.1.0.",
+    "prerelease": false,
+    "files": [
+      "trapgaint-desktop-mac-arm64.dmg",
+      "trapgaint-desktop-win-x64.exe",
+      "trapgaint-desktop-mac-arm64.zip"
+    ]
+  },
+  {
+    "tag": "v1.0.9",
+    "title": "TrapGaint 1.0.9",
+    "published": "2026-09-19T16:04:12Z",
+    "notes": "Windows and macOS installers plus auto-update manifests for TrapGaint 1.0.9.",
+    "prerelease": false,
+    "files": [
+      "trapgaint-desktop-mac-arm64.dmg",
+      "trapgaint-desktop-win-x64.exe",
+      "trapgaint-desktop-mac-arm64.zip"
+    ]
+  },
+  {
+    "tag": "v1.0.8",
+    "title": "TrapGaint 1.0.8",
+    "published": "2026-09-19T14:54:08Z",
+    "notes": "Windows and macOS installers plus auto-update manifests for TrapGaint 1.0.8.",
+    "prerelease": false,
+    "files": [
+      "trapgaint-desktop-mac-arm64.dmg",
+      "trapgaint-desktop-win-x64.exe",
+      "trapgaint-desktop-mac-arm64.zip"
+    ]
+  },
+  {
+    "tag": "v1.0.7",
+    "title": "TrapGaint 1.0.7",
+    "published": "2026-09-12T11:36:00Z",
+    "notes": "Windows and macOS installers plus auto-update manifests for TrapGaint 1.0.7.",
+    "prerelease": false,
+    "files": [
+      "trapgaint-desktop-mac-arm64.dmg",
+      "trapgaint-desktop-win-x64.exe",
+      "trapgaint-desktop-mac-arm64.zip"
+    ]
+  },
+  {
+    "tag": "v1.0.6",
+    "title": "TrapGaint 1.0.6",
+    "published": "2026-09-12T08:47:51Z",
+    "notes": "Windows and macOS installers plus auto-update manifests for TrapGaint 1.0.6.",
+    "prerelease": false,
+    "files": [
+      "trapgaint-desktop-mac-arm64.dmg",
+      "trapgaint-desktop-win-x64.exe",
+      "trapgaint-desktop-mac-arm64.zip"
+    ]
+  },
+  {
+    "tag": "v1.0.5",
+    "title": "TrapGaint 1.0.5",
+    "published": "2026-09-12T08:14:30Z",
+    "notes": "Windows and macOS installers plus auto-update manifests for TrapGaint 1.0.5.",
+    "prerelease": false,
+    "files": [
+      "trapgaint-desktop-mac-arm64.dmg",
+      "trapgaint-desktop-win-x64.exe",
+      "trapgaint-desktop-mac-arm64.zip"
+    ]
+  },
+  {
+    "tag": "v1.0.4",
+    "title": "TrapGaint 1.0.4",
+    "published": "2026-09-12T07:32:31Z",
+    "notes": "Windows and macOS installers plus auto-update manifests for TrapGaint 1.0.4.",
+    "prerelease": false,
+    "files": [
+      "trapgaint-desktop-mac-arm64.dmg",
+      "trapgaint-desktop-win-x64.exe",
+      "trapgaint-desktop-mac-arm64.zip"
+    ]
+  },
+  {
+    "tag": "v1.0.3",
+    "title": "TrapGaint 1.0.3",
+    "published": "2026-09-12T05:43:56Z",
+    "notes": "Windows and macOS installers plus auto-update manifests for TrapGaint 1.0.3.",
+    "prerelease": false,
+    "files": [
+      "trapgaint-desktop-mac-arm64.dmg",
+      "trapgaint-desktop-win-x64.exe",
+      "trapgaint-desktop-mac-arm64.zip"
+    ]
+  }
+]

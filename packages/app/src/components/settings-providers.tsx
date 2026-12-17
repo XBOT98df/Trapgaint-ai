@@ -2,19 +2,14 @@ import { Button } from "@trapgaint-ai/ui/button"
 import { useDialog } from "@trapgaint-ai/ui/context/dialog"
 import { ProviderIcon, inferProviderIcon } from "@trapgaint-ai/ui/provider-icon"
 import { Tag } from "@trapgaint-ai/ui/tag"
-import { showToast } from "@/utils/toast"
+import { useProviderSettings } from "@/components/provider-settings"
 import { popularProviders, useProviders } from "@/hooks/use-providers"
 import { createMemo, type Component, For, Show } from "solid-js"
 import { useLanguage } from "@/context/language"
-import { useServerProtocol, useServerSDK } from "@/context/server-sdk"
-import { useServerSync } from "@/context/server-sync"
 import { DialogConnectProvider, useProviderConnectController } from "./dialog-connect-provider"
 import { DialogCustomProvider } from "./dialog-custom-provider"
 import { SettingsList } from "./settings-list"
 import { SettingsServerPicker, SettingsServerScope } from "./settings-server-picker"
-
-type ProviderSource = "env" | "api" | "config" | "custom"
-type ProviderItem = ReturnType<ReturnType<typeof useProviders>["connected"]>[number]
 
 const PROVIDER_NOTES = [
   { match: (id: string) => id === "anthropic", key: "dialog.provider.anthropic.note" },
@@ -36,9 +31,7 @@ export const SettingsProviders: Component<{ onBack?: () => void }> = (props) => 
 const SettingsProvidersContent: Component<{ onBack?: () => void }> = (props) => {
   const dialog = useDialog()
   const language = useLanguage()
-  const serverSDK = useServerSDK()
-  const protocol = useServerProtocol()
-  const serverSync = useServerSync()
+  const access = useProviderSettings()
   const providers = useProviders(() => undefined)
   const providerConnect = useProviderConnectController({ onBack: props.onBack })
 
@@ -47,10 +40,7 @@ const SettingsProvidersContent: Component<{ onBack?: () => void }> = (props) => 
     void dialog.show(() => <DialogConnectProvider controller={providerConnect} />)
   }
 
-  const connected = createMemo(() => {
-    return providers
-      .connected()
-  })
+  const connected = createMemo(providers.connected)
 
   const popular = createMemo(() => {
     const connectedIDs = new Set(connected().map((p) => p.id))
@@ -62,85 +52,7 @@ const SettingsProvidersContent: Component<{ onBack?: () => void }> = (props) => 
     return items
   })
 
-  const source = (item: ProviderItem): ProviderSource | undefined => {
-    if (!("source" in item)) return
-    const value = item.source
-    if (value === "env" || value === "api" || value === "config" || value === "custom") return value
-    return
-  }
-
-  const type = (item: ProviderItem) => {
-    const current = source(item)
-    if (current === "env") return language.t("settings.providers.tag.environment")
-    if (current === "api") return language.t("provider.connect.method.apiKey")
-    if (current === "config") {
-      if (isConfigCustom(item.id)) return language.t("settings.providers.tag.custom")
-      return language.t("settings.providers.tag.config")
-    }
-    if (current === "custom") return language.t("settings.providers.tag.custom")
-    return language.t("settings.providers.tag.other")
-  }
-
-  const canDisconnect = (item: ProviderItem) =>
-    source(item) !== "env" && (protocol() === "v1" || !isConfigCustom(item.id))
-
   const note = (id: string) => PROVIDER_NOTES.find((item) => item.match(id))?.key
-
-  const isConfigCustom = (providerID: string) => {
-    const provider = serverSync().data.config.provider?.[providerID]
-    if (!provider) return false
-    if (provider.npm !== "@ai-sdk/openai-compatible" && provider.npm !== "@ai-sdk/anthropic") return false
-    if (!provider.models || Object.keys(provider.models).length === 0) return false
-    return true
-  }
-
-  const disableProvider = async (providerID: string, name: string) => {
-    if (protocol() !== "v1") return
-    const before = serverSync().data.config.disabled_providers ?? []
-    const next = before.includes(providerID) ? before : [...before, providerID]
-    serverSync().set("config", "disabled_providers", next)
-
-    await serverSync()
-      .updateConfig({ disabled_providers: next })
-      .then(() => {
-        showToast({
-          variant: "success",
-          icon: "circle-check",
-          title: language.t("provider.disconnect.toast.disconnected.title", { provider: name }),
-          description: language.t("provider.disconnect.toast.disconnected.description", { provider: name }),
-        })
-      })
-      .catch((err: unknown) => {
-        serverSync().set("config", "disabled_providers", before)
-        const message = err instanceof Error ? err.message : String(err)
-        showToast({ title: language.t("common.requestFailed"), description: message })
-      })
-  }
-
-  const disconnect = async (providerID: string, name: string) => {
-    if (isConfigCustom(providerID)) {
-      await serverSDK()
-        .client.auth.remove({ providerID })
-        .catch(() => undefined)
-      await disableProvider(providerID, name)
-      return
-    }
-    await serverSDK()
-      .client.auth.remove({ providerID })
-      .then(async () => {
-        await serverSDK().client.global.dispose()
-        showToast({
-          variant: "success",
-          icon: "circle-check",
-          title: language.t("provider.disconnect.toast.disconnected.title", { provider: name }),
-          description: language.t("provider.disconnect.toast.disconnected.description", { provider: name }),
-        })
-      })
-      .catch((err: unknown) => {
-        const message = err instanceof Error ? err.message : String(err)
-        showToast({ title: language.t("common.requestFailed"), description: message })
-      })
-  }
 
   return (
     <div class="flex flex-col h-full overflow-y-auto no-scrollbar px-4 pb-10 sm:px-10 sm:pb-10">
@@ -167,19 +79,26 @@ const SettingsProvidersContent: Component<{ onBack?: () => void }> = (props) => 
                 {(item) => (
                   <div class="group flex flex-wrap items-center justify-between gap-4 min-h-16 py-3 border-b border-border-weak-base last:border-none">
                     <div class="flex items-center gap-3 min-w-0">
-                      <ProviderIcon id={inferProviderIcon(item.id, { providerName: item.name, modelIDs: Object.keys(item.models), modelNames: Object.values(item.models).map(m => m.name) })} class="size-5 shrink-0 icon-strong-base" />
+                      <ProviderIcon
+                        id={inferProviderIcon(item.id, {
+                          providerName: item.name,
+                          modelIDs: Object.keys(item.models),
+                          modelNames: Object.values(item.models).map((m) => m.name),
+                        })}
+                        class="size-5 shrink-0 icon-strong-base"
+                      />
                       <span class="text-14-medium text-text-strong truncate">{item.name}</span>
-                      <Tag>{type(item)}</Tag>
+                      <Tag>{access.type(item)}</Tag>
                     </div>
                     <Show
-                      when={canDisconnect(item)}
+                      when={access.canDisconnect(item)}
                       fallback={
                         <span class="text-14-regular text-text-base opacity-0 group-hover:opacity-100 transition-opacity duration-200 pr-3 cursor-default">
                           {language.t("settings.providers.connected.environmentDescription")}
                         </span>
                       }
                     >
-                      <Button size="large" variant="ghost" onClick={() => void disconnect(item.id, item.name)}>
+                      <Button size="large" variant="ghost" disabled={access.busy()} onClick={() => access.change(item)}>
                         {language.t("common.disconnect")}
                       </Button>
                     </Show>
@@ -190,6 +109,36 @@ const SettingsProvidersContent: Component<{ onBack?: () => void }> = (props) => 
           </SettingsList>
         </div>
 
+        <Show when={access.disabled().length > 0}>
+          <details data-component="disabled-providers-section">
+            <summary class="text-14-medium text-text-strong pb-2 cursor-pointer">
+              {language.t("settings.providers.section.disabled")} ({access.disabled().length})
+            </summary>
+            <SettingsList>
+              <For each={access.disabled()}>
+                {(item) => (
+                  <div class="flex items-center justify-between gap-4 min-h-16 py-3 border-b border-border-weak-base last:border-none">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <ProviderIcon id={item.id} class="size-5 shrink-0 icon-strong-base" />
+                      <span class="text-14-medium text-text-strong truncate" title={item.id}>
+                        {item.name}
+                      </span>
+                    </div>
+                    <Button
+                      size="large"
+                      variant="secondary"
+                      disabled={access.busy()}
+                      onClick={() => access.change(item)}
+                    >
+                      {language.t("settings.providers.enable")}
+                    </Button>
+                  </div>
+                )}
+              </For>
+            </SettingsList>
+          </details>
+        </Show>
+
         <div class="flex flex-col gap-1">
           <h3 class="text-14-medium text-text-strong pb-2">{language.t("settings.providers.section.popular")}</h3>
           <SettingsList>
@@ -198,7 +147,14 @@ const SettingsProvidersContent: Component<{ onBack?: () => void }> = (props) => 
                 <div class="flex flex-wrap items-center justify-between gap-4 min-h-16 py-3 border-b border-border-weak-base last:border-none">
                   <div class="flex flex-col min-w-0">
                     <div class="flex items-center gap-x-3">
-                      <ProviderIcon id={inferProviderIcon(item.id, { providerName: item.name, modelIDs: Object.keys(item.models), modelNames: Object.values(item.models).map(m => m.name) })} class="size-5 shrink-0 icon-strong-base" />
+                      <ProviderIcon
+                        id={inferProviderIcon(item.id, {
+                          providerName: item.name,
+                          modelIDs: Object.keys(item.models),
+                          modelNames: Object.values(item.models).map((m) => m.name),
+                        })}
+                        class="size-5 shrink-0 icon-strong-base"
+                      />
                       <span class="text-14-medium text-text-strong">{item.name}</span>
                     </div>
                     <Show when={note(item.id)}>
@@ -212,7 +168,7 @@ const SettingsProvidersContent: Component<{ onBack?: () => void }> = (props) => 
               )}
             </For>
 
-            <Show when={protocol() === "v1"}>
+            <Show when={access.protocol() === "v1"}>
               <div class="flex items-center justify-between py-3 border-b border-border-base-subtle">
                 <div class="flex flex-col min-w-0">
                   <div class="flex flex-wrap items-center gap-x-3 gap-y-1">

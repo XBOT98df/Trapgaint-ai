@@ -10,6 +10,7 @@ const terms = new Map([
   ["history_search", "recall earlier previous chat conversation decision requirement messages"],
   ["workspace_search", "locate implementation codebase feature symbol definition behavior"],
   ["webfetch", "open read fetch web page website url"],
+  ["download", "download save retrieve fetch web internet online url file pdf document binary curl wget resume"],
   ["websearch", "search web internet online"],
   ["task", "delegate subagent parallel research"],
   ["create_pdf", "save export print document documents pdf"],

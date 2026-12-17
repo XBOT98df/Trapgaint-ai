@@ -146,6 +146,15 @@ function providerMeta(metadata: Record<string, any> | undefined) {
   return Object.keys(rest).length > 0 ? rest : undefined
 }
 
+function unfinishedToolError(state: Exclude<SessionV1.ToolPart["state"], { status: "completed" }>, maxChars?: number) {
+  if (state.status === "pending") return toolErrorText("Tool input was interrupted before execution was confirmed.")
+  if (state.status === "error" && state.metadata?.interrupted !== true) return toolErrorText(state.error)
+  const warning = "Tool execution was interrupted. Check the outcome before retrying."
+  const output = state.metadata?.output
+  if (typeof output !== "string" || !output.trim()) return toolErrorText(warning)
+  return toolErrorText(warning + "\nPartial output\n" + truncateToolOutput(output, maxChars))
+}
+
 export const toModelMessagesEffect = Effect.fnUntraced(function* (
   input: WithParts[],
   model: Provider.Model,
@@ -263,15 +272,18 @@ export const toModelMessagesEffect = Effect.fnUntraced(function* (
       const differentModel = `${model.providerID}/${model.id}` !== `${msg.info.providerID}/${msg.info.modelID}`
       const media: Array<{ mime: string; url: string; filename?: string }> = []
 
-      if (
-        msg.info.error &&
-        !(
-          AbortedError.isInstance(msg.info.error) &&
-          msg.parts.some((part) => part.type !== "step-start" && part.type !== "reasoning")
-        )
-      ) {
-        continue
-      }
+      const failed = msg.info.error
+      const aborted = AbortedError.isInstance(failed)
+      const parts = msg.parts.filter((part) => {
+        if (part.type !== "tool") return !failed || aborted
+        // A partial input discarded before dispatch is not a call to replay.
+        const state = part.state
+        if (state.status === "error" && state.metadata?.interrupted === true && state.metadata.pending === true)
+          return false
+        // A failed provider response can still contain local actions that changed the workspace.
+        return !failed || (state.status !== "pending" && (aborted || !part.metadata?.providerExecuted))
+      })
+      if (aborted && parts.every((part) => part.type === "step-start" || part.type === "reasoning")) continue
       const assistantMessage: UIMessage = {
         id: msg.info.id,
         role: "assistant",
@@ -288,11 +300,11 @@ export const toModelMessagesEffect = Effect.fnUntraced(function* (
       // here is the only safe replay point we have.
       // Use a single space so the separator survives replay without changing
       // the neighboring signed reasoning blocks.
-      const hasSignedReasoning = msg.parts.some((part) => {
+      const hasSignedReasoning = parts.some((part) => {
         if (part.type !== "reasoning") return false
         return part.metadata?.anthropic?.signature != null
       })
-      for (const part of msg.parts) {
+      for (const part of parts) {
         if (part.type === "text") {
           const text = part.text === "" && hasSignedReasoning ? " " : part.text
           assistantMessage.parts.push({
@@ -339,43 +351,18 @@ export const toModelMessagesEffect = Effect.fnUntraced(function* (
               ...(part.metadata?.providerExecuted ? { providerExecuted: true } : {}),
               ...(differentModel ? {} : { callProviderMetadata: providerMeta(part.metadata) }),
             })
+            continue
           }
-          if (part.state.status === "error") {
-            const output = part.state.metadata?.interrupted === true ? part.state.metadata.output : undefined
-            if (typeof output === "string") {
-              assistantMessage.parts.push({
-                type: ("tool-" + part.tool) as `tool-${string}`,
-                state: "output-available",
-                toolCallId: part.callID,
-                input: part.state.input,
-                output,
-                ...(part.metadata?.providerExecuted ? { providerExecuted: true } : {}),
-                ...(differentModel ? {} : { callProviderMetadata: providerMeta(part.metadata) }),
-              })
-            } else {
-              assistantMessage.parts.push({
-                type: ("tool-" + part.tool) as `tool-${string}`,
-                state: "output-error",
-                toolCallId: part.callID,
-                input: part.state.input,
-                errorText: toolErrorText(part.state.error),
-                ...(part.metadata?.providerExecuted ? { providerExecuted: true } : {}),
-                ...(differentModel ? {} : { callProviderMetadata: providerMeta(part.metadata) }),
-              })
-            }
-          }
-          // Handle pending/running tool calls to prevent dangling tool_use blocks
-          // Anthropic/Claude APIs require every tool_use to have a corresponding tool_result
-          if (part.state.status === "pending" || part.state.status === "running")
-            assistantMessage.parts.push({
-              type: ("tool-" + part.tool) as `tool-${string}`,
-              state: "output-error",
-              toolCallId: part.callID,
-              input: part.state.input,
-              errorText: toolErrorText("Tool execution was interrupted"),
-              ...(part.metadata?.providerExecuted ? { providerExecuted: true } : {}),
-              ...(differentModel ? {} : { callProviderMetadata: providerMeta(part.metadata) }),
-            })
+          // Pair every remaining call with an explicit error, even if a partial output was saved.
+          assistantMessage.parts.push({
+            type: ("tool-" + part.tool) as `tool-${string}`,
+            state: "output-error",
+            toolCallId: part.callID,
+            input: part.state.input,
+            errorText: unfinishedToolError(part.state, options?.toolOutputMaxChars),
+            ...(part.metadata?.providerExecuted ? { providerExecuted: true } : {}),
+            ...(differentModel ? {} : { callProviderMetadata: providerMeta(part.metadata) }),
+          })
         }
         if (part.type === "reasoning") {
           if (differentModel) {

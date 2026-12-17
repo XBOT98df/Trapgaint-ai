@@ -23,7 +23,7 @@ import { MessageV2 } from "../../src/session/message-v2"
 import { SessionV1 } from "@trapgaint-ai/core/v1/session"
 import { Database } from "@trapgaint-ai/core/database/database"
 import { SessionProjector } from "@trapgaint-ai/core/session/projector"
-import { provideTmpdirServer } from "../fixture/fixture"
+import { bootstrapReplacement, provideTmpdirServer } from "../fixture/fixture"
 import { testEffect } from "../lib/effect"
 import { TestLLMServer } from "../lib/llm-server"
 
@@ -88,6 +88,7 @@ const root = LayerNode.group([
 ])
 const it = testEffect(
   LayerNode.compile(root, [
+    bootstrapReplacement,
     [MCP.node, mcp],
     [LSP.node, lsp],
     [RuntimeFlags.node, RuntimeFlags.layer({ experimentalEventSystem: true })],

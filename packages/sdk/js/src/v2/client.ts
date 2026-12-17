@@ -4,7 +4,9 @@ export type { FileSystemEntry as LocationFileSystemEntry } from "./gen/types.gen
 import { createClient } from "./gen/client/client.gen.js"
 import { type Config } from "./gen/client/types.gen.js"
 import { TrapgaintClient } from "./gen/sdk.gen.js"
+import { checkResponse, defaultBaseUrl, fetchRequest, locationHeaders } from "../client-options.js"
 import { wrapClientError } from "../error-interceptor.js"
+import { threadLocations } from "./thread.js"
 export { type Config as TrapgaintClientConfig, TrapgaintClient }
 
 function pick(value: string | null, fallback?: string, encode?: (value: string) => string) {
@@ -31,11 +33,11 @@ function rewrite(request: Request, values: { directory?: string; workspace?: str
       key === "directory" ? encodeURIComponent : undefined,
     )
     if (!value) continue
-    for (const query of url.pathname.startsWith("/api/") ? [key, `location[${key}]`] : [key]) {
-      if (!url.searchParams.has(query)) {
-        url.searchParams.set(query, value)
-      }
-    }
+    const nested = `location[${key}]`
+    const scoped = url.pathname.startsWith("/api/")
+    const explicit = (scoped ? url.searchParams.get(nested) : null) ?? url.searchParams.get(key)
+    url.searchParams.set(key, explicit ?? value)
+    if (scoped) url.searchParams.set(nested, explicit ?? value)
     changed = true
   }
 
@@ -48,46 +50,25 @@ function rewrite(request: Request, values: { directory?: string; workspace?: str
 }
 
 export function createTrapgaintClient(config?: Config & { directory?: string; experimental_workspaceID?: string }) {
-  if (!config?.fetch) {
-    const customFetch: any = (req: any) => {
-      // @ts-ignore
-      req.timeout = false
-      return fetch(req)
-    }
-    config = {
-      ...config,
-      fetch: customFetch,
-    }
+  const options = {
+    ...config,
+    baseUrl: config?.baseUrl ?? defaultBaseUrl,
+    headers: locationHeaders(config),
+    fetch: config?.fetch ?? fetchRequest,
   }
-
-  if (config?.directory) {
-    config.headers = {
-      ...config.headers,
-      "x-trapgaint-directory": encodeURIComponent(config.directory),
-    }
-  }
-
-  if (config?.experimental_workspaceID) {
-    config.headers = {
-      ...config.headers,
-      "x-trapgaint-workspace": config.experimental_workspaceID,
-    }
-  }
-
-  const client = createClient(config)
+  const client = createClient(options)
   client.interceptors.request.use((request) =>
     rewrite(request, {
-      directory: config?.directory,
-      workspace: config?.experimental_workspaceID,
+      directory: options.directory,
+      workspace: options.experimental_workspaceID,
     }),
   )
-  client.interceptors.response.use((response) => {
-    const contentType = response.headers.get("content-type")
-    if (contentType === "text/html")
-      throw new Error("Request is not supported by this version of TrapGaint Server (Server responded with text/html)")
-
-    return response
-  })
+  client.interceptors.response.use(checkResponse)
   client.interceptors.error.use(wrapClientError)
-  return new TrapgaintClient({ client })
+  const sdk = new TrapgaintClient({ client })
+  if (options.directory)
+    threadLocations.set(sdk, { directory: options.directory, workspaceID: options.experimental_workspaceID })
+  return sdk
 }
+
+export { startThread, resumeThread, Thread, type ThreadOptions, type Turn, type TurnOptions } from "./thread.js"

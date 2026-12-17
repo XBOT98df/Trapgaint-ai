@@ -188,6 +188,7 @@ const layer = Layer.effect(
       const session = yield* getSession(sessionID)
       if (session.location.directory !== location.directory || session.location.workspaceID !== location.workspaceID)
         return yield* Effect.interrupt
+      yield* models.ready
       const agent = yield* agents.select(session.agent)
       const initialized = yield* SessionContextEpoch.initialize(db, loadSystemContext(agent), session.id)
       const toolFibers = yield* FiberSet.make<void, ToolOutputStore.Error>()
@@ -205,7 +206,21 @@ const layer = Layer.effect(
       }
       const system =
         initialized ?? (yield* SessionContextEpoch.prepare(db, events, loadSystemContext(agent), session.id))
-      const model = yield* models.resolve(session)
+      // A wake is asynchronous. Return model selection failures to the caller
+      // through durable history as well as the explicit resume error channel.
+      const model = yield* models.resolve(session).pipe(
+        Effect.tapError((error) => {
+          if (!session.model) return Effect.void
+          const publisher = createLLMEventPublisher(events, {
+            sessionID: session.id,
+            agent: agent.id,
+            model: session.model,
+          })
+          return publisher.failAssistant(
+            error._tag === "Integration.Authorization" ? "Provider authorization failed" : error.message,
+          )
+        }),
+      )
       const entries = yield* SessionHistory.entriesForRunner(db, session.id, system.baselineSeq)
       const context = entries.map((entry) => entry.message)
       const isLastStep = agent.info?.steps !== undefined && currentStep >= agent.info.steps
@@ -235,6 +250,7 @@ const layer = Layer.effect(
         snapshot: startSnapshot,
       })
       const withPublication = Semaphore.makeUnsafe(1).withPermit
+      let disabledTool = false
       const publish = (event: LLMEvent, outputPaths: ReadonlyArray<string> = []) =>
         withPublication(publisher.publish(event, outputPaths))
       let overflowFailure: ProviderErrorEvent | undefined
@@ -251,6 +267,7 @@ const layer = Layer.effect(
             yield* publish(event)
             if (event.type !== "tool-call" || event.providerExecuted) return
             if (!toolMaterialization) {
+              disabledTool = true
               yield* withPublication(publisher.failUnsettledTools("Tools are disabled after the maximum agent steps"))
               return
             }
@@ -306,6 +323,7 @@ const layer = Layer.effect(
           if (settled._tag === "Failure" && isUserDeclined(settled.cause)) {
             yield* FiberSet.clear(toolFibers)
             yield* withPublication(publisher.failUnsettledTools("Tool execution interrupted"))
+            yield* withPublication(publisher.failAssistant("Tool execution interrupted"))
             return yield* Effect.interrupt
           }
           if (
@@ -314,14 +332,19 @@ const layer = Layer.effect(
           ) {
             yield* FiberSet.clear(toolFibers)
             yield* withPublication(publisher.failUnsettledTools("Tool execution interrupted"))
-            if (publisher.hasActiveAssistant())
-              yield* withPublication(publisher.failAssistant("Provider turn interrupted"))
+            yield* withPublication(publisher.failAssistant("Provider turn interrupted"))
           }
           if (settled._tag === "Failure" && !Cause.hasInterrupts(settled.cause)) {
             const failure = Cause.squash(settled.cause)
             const message = failure instanceof Error ? failure.message : String(failure)
             yield* withPublication(publisher.failUnsettledTools(`Tool execution failed: ${message}`))
           }
+          // These turns have no follow-up provider call. Give observers a terminal
+          // step even if the stream ended normally at the transport layer.
+          if (disabledTool)
+            yield* withPublication(publisher.failAssistant("Tools are disabled after the maximum agent steps"))
+          if (stream._tag === "Success" && publisher.hasActiveAssistant() && !needsContinuation)
+            yield* withPublication(publisher.failAssistant("Provider stream ended before the turn finished"))
           const stepSettlement = publisher.stepSettlement()
           if (stepSettlement && !publisher.hasProviderError()) {
             const endSnapshot = yield* snapshots.capture()

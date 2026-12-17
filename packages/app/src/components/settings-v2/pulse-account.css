@@ -1,0 +1,23 @@
+.tg-account {
+  --setup-accent: var(--wb-text, var(--text-strong));
+  --setup-on-accent: var(--wb-editor, var(--background-base));
+  --setup-accent-hover: var(--wb-muted, var(--text-base));
+}
+.tg-account h3 { display: flex; align-items: center; gap: 6px; }
+.tg-account [data-component="logo-mark"] { width: 22px; height: 22px; margin-left: -4px; }
+.tg-account .tg-sign-in { min-width: 90px; max-width: 290px; }
+.tg-account [data-component="settings-v2-row"]:has(.tg-verify) { flex-wrap: wrap; }
+.tg-account [data-slot="settings-v2-row-title"] { overflow-wrap: anywhere; }
+.tg-balance { display: grid; gap: 8px; padding: 12px 16px; font-size: 13px; }
+.tg-balance > div { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.tg-balance > div:last-child { color: var(--wb-muted, var(--text-base)); font-size: 12px; }
+.tg-balance strong { font-weight: 500; font-variant-numeric: tabular-nums; }
+.tg-balance meter { display: block; width: 100%; height: 6px; background: color-mix(in srgb, currentColor 12%, transparent); border: 0; border-radius: 5px; overflow: hidden; appearance: none; }
+.tg-balance meter::-webkit-meter-bar { background: transparent; border: 0; }
+.tg-balance meter::-webkit-meter-optimum-value { background: #55af89; border-radius: 5px; }
+.tg-balance meter::-moz-meter-bar { background: #55af89; border-radius: 5px; }
+.tg-balance button, .tg-usage-link { cursor: pointer; display: inline-flex; align-items: center; gap: 7px; border-radius: 5px; background: none; color: inherit; }
+.tg-balance button { padding: 4px; }
+.tg-usage-link { font-weight: 500; font-size: 13px; padding: 10px 16px; }
+.tg-account button:hover:enabled:is(.tg-usage-link, .tg-balance button) { background: var(--wb-hover); }
+.tg-account .codicon { font-size: 14px; }

@@ -11,6 +11,7 @@ import { Plugin } from "../plugin"
 import { serviceUse } from "@trapgaint-ai/core/effect/service-use"
 import { type LanguageModelV3 } from "@ai-sdk/provider"
 import { ModelsDev } from "@trapgaint-ai/core/models-dev"
+import { Pulse } from "@trapgaint-ai/core/pulse"
 import { Auth } from "../auth"
 import { Env } from "../env"
 import { InstallationVersion } from "@trapgaint-ai/core/installation/version"
@@ -18,7 +19,7 @@ import { iife } from "@/util/iife"
 import { Global } from "@trapgaint-ai/core/global"
 import path from "path"
 import { pathToFileURL } from "url"
-import { Effect, Layer, Context, Schema, Types } from "effect"
+import { Effect, Layer, Context, Option, Schema, ScopedCache, Types } from "effect"
 import { EffectBridge } from "@/effect/bridge"
 import { InstanceState } from "@/effect/instance-state"
 import { EffectPromise } from "@/effect/promise"
@@ -71,6 +72,100 @@ function wrapSSE(res: Response, ms: number, ctl: AbortController) {
     },
     async cancel(reason) {
       ctl.abort(reason)
+      await reader.cancel(reason)
+    },
+  })
+
+  return new Response(body, {
+    headers: new Headers(res.headers),
+    status: res.status,
+    statusText: res.statusText,
+  })
+}
+
+const decodeSSEJson = Schema.decodeUnknownOption(Schema.UnknownFromJsonString)
+
+// Gateways such as sub2api emit synthetic placeholder frames before upstream responds:
+// `response.created` / `response.in_progress` without `response.id` (which fails @ai-sdk/openai
+// Zod validation) and `sub2api_placeholder: true` empty-space message items.
+function normalizeOpenAIResponsesSSEFrame(frame: string): string | undefined {
+  if (
+    !frame.includes("sub2api_placeholder") &&
+    !frame.includes("response.created") &&
+    !frame.includes("response.in_progress")
+  ) {
+    return frame
+  }
+
+  const lines = frame.split(/\r?\n/)
+  const dataLines = lines
+    .filter((line) => line.startsWith("data:"))
+    .map((line) => line.slice(line.startsWith("data: ") ? 6 : 5))
+  if (dataLines.length === 0) return frame
+
+  const dataText = dataLines.join("\n").trim()
+  if (!dataText || dataText === "[DONE]") return frame
+
+  const decoded = decodeSSEJson(dataText)
+  if (Option.isNone(decoded) || !isRecord(decoded.value)) return frame
+  const payload = decoded.value
+  if (payload.sub2api_placeholder === true) return undefined
+
+  if (
+    (payload.type === "response.created" || payload.type === "response.in_progress") &&
+    isRecord(payload.response) &&
+    typeof payload.response.id !== "string"
+  ) {
+    const id = typeof payload.response_id === "string" ? payload.response_id : "resp_placeholder"
+    const normalized = { ...payload, response: { ...payload.response, id } }
+    const headerLines = lines.filter((line) => !line.startsWith("data:"))
+    return [...headerLines, `data: ${JSON.stringify(normalized)}`].join("\n")
+  }
+
+  return frame
+}
+
+function normalizeOpenAIResponsesSSE(res: Response) {
+  if (!res.body) return res
+  if (!res.headers.get("content-type")?.includes("text/event-stream")) return res
+
+  const reader = res.body.getReader()
+  const encoder = new TextEncoder()
+  const decoder = new TextDecoder()
+  let buffer = ""
+
+  const body = new ReadableStream<Uint8Array>({
+    async pull(ctrl) {
+      while (true) {
+        const boundary = /\r?\n\r?\n/.exec(buffer)
+        if (boundary) {
+          const frame = buffer.slice(0, boundary.index)
+          buffer = buffer.slice(boundary.index + boundary[0].length)
+          const normalized = normalizeOpenAIResponsesSSEFrame(frame)
+          if (normalized === undefined) continue
+          ctrl.enqueue(encoder.encode(normalized + boundary[0]))
+          return
+        }
+
+        const part = await reader.read()
+        if (part.done) {
+          buffer += decoder.decode()
+          if (buffer.trim().length > 0) {
+            const tail = normalizeOpenAIResponsesSSEFrame(buffer)
+            buffer = ""
+            if (tail !== undefined) {
+              ctrl.enqueue(encoder.encode(tail + "\n\n"))
+              return
+            }
+          }
+          ctrl.close()
+          return
+        }
+
+        buffer += decoder.decode(part.value, { stream: true })
+      }
+    },
+    async cancel(reason) {
       await reader.cancel(reason)
     },
   })
@@ -1082,6 +1177,7 @@ export function toPublicInfo(provider: Info): Info {
     JSON.stringify(
       {
         ...provider,
+        ...(provider.id === Pulse.id && { key: undefined, options: omit(provider.options, ["apiKey"]) }),
         models: Object.fromEntries(Object.entries(provider.models).filter(([, model]) => Schema.is(Model)(model))),
       },
       (_, value) => {
@@ -1152,6 +1248,7 @@ export type DefaultModelError = ModelNotFoundError | NoProvidersError | NoModels
 export type Error = ModelNotFoundError | InitError | NoProvidersError | NoModelsError
 
 export interface Interface {
+  readonly invalidate: () => Effect.Effect<void>
   readonly list: () => Effect.Effect<Record<ProviderV2.ID, Info>>
   readonly getProvider: (providerID: ProviderV2.ID) => Effect.Effect<Info>
   readonly getModel: (providerID: ProviderV2.ID, modelID: ModelV2.ID) => Effect.Effect<Model, ModelNotFoundError>
@@ -1390,7 +1487,8 @@ const layer = Layer.effect(
         const plugins = yield* plugin.list()
 
         // now read config providers - includes any modifications from plugin config() hook
-        const configProviders = Object.entries(cfg.provider ?? {})
+        // Only the bundled catalog may specify where the account's device token is sent.
+        const configProviders = Object.entries(cfg.provider ?? {}).filter(([id]) => id !== Pulse.id)
         const disabled = new Set(cfg.disabled_providers ?? [])
         const enabled = cfg.enabled_providers ? new Set(cfg.enabled_providers) : null
 
@@ -1630,6 +1728,12 @@ const layer = Layer.effect(
 
           const configProvider = cfg.provider?.[providerID]
 
+          // The OpenAI SDK falls back to OPENAI_API_KEY if no key is passed. Only a Pulse key may reach Pulse.
+          if (providerID === Pulse.id && (!Pulse.isToken(provider.key ?? "") || provider.models[Pulse.modelID]?.api.url !== Pulse.provider.api)) {
+            delete providers[providerID]
+            continue
+          }
+
           for (const [modelID, model] of Object.entries(provider.models)) {
             model.api.id = model.api.id ?? model.id ?? modelID
             if (
@@ -1780,8 +1884,8 @@ const layer = Layer.effect(
             timeout: false,
           }).finally(() => headerTimeoutCtl?.clear())
 
-          if (!chunkAbortCtl) return res
-          return wrapSSE(res, chunkTimeout, chunkAbortCtl)
+          const streamed = chunkAbortCtl ? wrapSSE(res, chunkTimeout, chunkAbortCtl) : res
+          return model.api.npm === "@ai-sdk/openai" ? normalizeOpenAIResponsesSSE(streamed) : streamed
         }
 
         const bundledLoader = BUNDLED_PROVIDERS[model.api.npm]
@@ -1963,9 +2067,17 @@ const layer = Layer.effect(
 
     const defaultModel = Effect.fn("Provider.defaultModel")(function* () {
       const cfg = yield* config.get()
-      if (cfg.model) return parseModel(cfg.model)
-
       const s = yield* InstanceState.get(state)
+      const configuredModel = cfg.model && parseModel(cfg.model)
+      if (
+        configuredModel &&
+        !cfg.disabled_providers?.includes(configuredModel.providerID) &&
+        (configuredModel.providerID !== Pulse.id || s.providers[configuredModel.providerID])
+      )
+        return configuredModel
+      const pulse = s.providers[ProviderV2.ID.make(Pulse.id)]?.models[Pulse.modelID]
+      if (pulse) return { providerID: pulse.providerID, modelID: pulse.id }
+
       const recent = yield* fs.readJson(path.join(Global.Path.state, "model.json")).pipe(
         Effect.map((x): { providerID: ProviderV2.ID; modelID: ModelV2.ID }[] => {
           if (!isRecord(x) || !Array.isArray(x.recent)) return []
@@ -1996,7 +2108,9 @@ const layer = Layer.effect(
       }
     })
 
-    return Service.of({ list, getProvider, getModel, getLanguage, closest, getSmallModel, defaultModel })
+    // Device credentials are global, while provider catalogs and SDK clients are cached by project.
+    const invalidate = () => ScopedCache.invalidateAll(state.cache)
+    return Service.of({ invalidate, list, getProvider, getModel, getLanguage, closest, getSmallModel, defaultModel })
   }),
 )
 

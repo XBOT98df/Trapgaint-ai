@@ -1,0 +1,21 @@
+/tui.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=300
+
+/config.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=300
+
+/changelog.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-cache
+
+/login
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Cache-Control: no-store
+
+/account
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Cache-Control: no-store

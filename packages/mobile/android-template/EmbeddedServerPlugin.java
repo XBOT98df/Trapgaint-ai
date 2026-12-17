@@ -350,7 +350,11 @@ public class EmbeddedServerPlugin extends Plugin {
         File root = new File(getContext().getFilesDir(), ASSETS);
         File stamp = new File(root, STAMP);
         String installed = Long.toString(new File(getContext().getApplicationInfo().sourceDir).lastModified());
-        if (new File(root, ENTRY).isFile() && installed.equals(readText(stamp))) return root;
+        if (installed.equals(readText(stamp)) && new File(root, ENTRY).isFile()
+                && new File(root, "setup-node.js").isFile()
+                && new File(root, "npm-shell.js").isFile()
+                && new File(root, "node_modules/npm/bin/npm-cli.js").isFile()
+                && new File(root, "node_modules/npm/bin/npx-cli.js").isFile()) return root;
         deleteTree(root);
         if (!root.mkdirs()) throw new IOException("could not create the runtime directory");
         copyAssets(getContext().getAssets(), ASSETS, root);

@@ -13,6 +13,7 @@ import { useLanguage } from "@/context/language"
 import { useLayout } from "@/context/layout"
 import { usePlatform } from "@/context/platform"
 import { useServerSDK } from "@/context/server-sdk"
+import { SessionWindow, SessionWindowAction } from "@/pages/session/session-window"
 import { Persist, persisted } from "@/utils/persist"
 import { SessionRouteKey, SessionStateKey } from "@/utils/server-scope"
 import { SYSTEM_WORKSPACE } from "@/utils/workspace"
@@ -25,13 +26,27 @@ const Preview = lazy(async () => {
 
 const views = ["files", "changes", "terminal", "browser", "canvas", "tasks", "sideChat"] as const
 type Pane = (typeof views)[number]
+const windows = {
+  files: "files",
+  changes: "review",
+  browser: "preview",
+  canvas: "canvas",
+  terminal: "terminal",
+  tasks: "tasks",
+} as const
 type RailProps = {
+  compact: boolean
+  toggleCompact?: () => void
+  onDetail: (open: boolean) => void
+  changes?: { additions: number; deletions: number }
+  sideOpen: boolean
   directory?: string
   file?: { path: string }
   pane?: { sessionID?: string; draftID?: string }
   newAgent: () => void
   automatic: boolean
   close: () => void
+  clearFile?: () => void
 }
 
 export function AgentContextRail(props: RailProps) {
@@ -79,12 +94,14 @@ function RailNavigation(props: RailProps & { session?: string; chat?: string; se
   const available = createMemo(() =>
     views.filter((pane) => {
       if (pane === "tasks") return props.sessionVisible
+      if (pane === "terminal")
+        return props.sessionVisible && (platform.os !== "android" || sdk().server.type !== "sidecar")
       if (platform.os !== "android") return true
-      return pane !== "sideChat" && (pane !== "terminal" || sdk().server.type !== "sidecar")
+      return pane !== "sideChat"
     }),
   )
   const [state, setState] = createStore({
-    pane: undefined as Exclude<Pane, "sideChat" | "tasks"> | undefined,
+    pane: undefined as Exclude<Pane, "sideChat" | "tasks" | "terminal"> | undefined,
     picked: undefined as { path: string } | undefined,
   })
   createEffect(
@@ -109,7 +126,18 @@ function RailNavigation(props: RailProps & { session?: string; chat?: string; se
       props.close()
     }
   })
-  const menu = () => setState({ pane: undefined, picked: undefined })
+  let rail: HTMLElement | undefined
+  createEffect(() => {
+    if (!state.pane) return
+    props.onDetail(true)
+    onCleanup(() => props.onDetail(false))
+  })
+  const menu = () => {
+    const pane = state.pane
+    setState({ pane: undefined, picked: undefined })
+    props.clearFile?.()
+    queueMicrotask(() => rail?.querySelector<HTMLButtonElement>(`[data-app="${pane}"]`)?.focus({ preventScroll: true }))
+  }
   createEffect(() => {
     if (!state.pane || !platform.onSystemBack) return
     onCleanup(
@@ -125,6 +153,13 @@ function RailNavigation(props: RailProps & { session?: string; chat?: string; se
       tasks.setOpened(true)
       return props.close()
     }
+    if (pane === "terminal") {
+      props.close()
+      if (!props.sessionVisible) return
+      if (!view.terminal.opened()) command.trigger("terminal.toggle")
+      view.terminal.open()
+      return
+    }
     if (props.sessionVisible && (pane === "changes" || pane === "browser")) {
       const panel = pane === "changes" ? view.reviewPanel : view.preview
       panel.open()
@@ -133,60 +168,86 @@ function RailNavigation(props: RailProps & { session?: string; chat?: string; se
     setState({ pane, picked: undefined })
   }
   return (
-    <section class="wb-context-rail" data-pane={state.pane} aria-label={language.t("workbench.rail.label")}>
-      <header class="wb-context-heading">
-        <Show when={state.pane || platform.os === "android"}>
-          <button
-            type="button"
-            class="wb-context-back"
-            onClick={() => (state.pane ? menu() : props.close())}
-            title={language.t(state.pane ? "workbench.rail.back" : "common.goBack")}
-            aria-label={language.t(state.pane ? "workbench.rail.back" : "common.goBack")}
-          >
-            <WorkbenchIcon name="back" />
-          </button>
-        </Show>
-        <strong>{state.pane ? language.t(`workbench.rail.${state.pane}`) : language.t("workbench.appsLabel")}</strong>
-        <Show when={state.pane || platform.os !== "android"}>
-          <button
-            type="button"
-            class="wb-context-back"
-            onClick={props.close}
-            title={language.t("common.close")}
-            aria-label={language.t("common.close")}
-          >
-            <WorkbenchIcon name="close" />
-          </button>
-        </Show>
-      </header>
+    <section
+      ref={rail}
+      class="wb-context-rail"
+      data-pane={state.pane}
+      data-compact={props.compact}
+      aria-label={language.t("workbench.rail.label")}
+    >
       <Show
         when={state.pane}
+        keyed
         fallback={
           <>
-            <p class="wb-context-location" title={props.directory}>
-              {props.directory
-                ? language.t("workbench.rail.project", { project: getFilename(props.directory) || props.directory })
-                : language.t(platform.os === "macos" ? "workbench.rail.localMac" : "workbench.rail.local")}
-            </p>
-            <nav class="wb-context-list" aria-label={language.t("workbench.rail.label")}>
+            <Show when={platform.os === "android"}>
+              <header class="wb-context-heading">
+                <button
+                  type="button"
+                  class="wb-context-back"
+                  onClick={props.close}
+                  aria-label={language.t("common.goBack")}
+                >
+                  <i class="codicon codicon-arrow-left" aria-hidden="true" />
+                </button>
+                <strong>{language.t("workbench.appsLabel")}</strong>
+              </header>
+            </Show>
+            <nav class="wb-context-list" aria-label={language.t("workbench.appsLabel")}>
+              <div class="wb-context-location">
+                <span title={props.directory}>
+                  {props.directory
+                    ? language.t("workbench.rail.project", { project: getFilename(props.directory) || props.directory })
+                    : language.t(platform.os === "macos" ? "workbench.rail.localMac" : "workbench.rail.local")}
+                </span>
+                <Show when={props.toggleCompact}>
+                  <button
+                    type="button"
+                    class="wb-context-toggle"
+                    aria-expanded={!props.compact}
+                    aria-label={language.t(props.compact ? "session.todo.expand" : "session.todo.collapse")}
+                    title={language.t(props.compact ? "session.todo.expand" : "session.todo.collapse")}
+                    onClick={props.toggleCompact}
+                  >
+                    <i
+                      class={
+                        props.compact
+                          ? "codicon codicon-layout-sidebar-right"
+                          : "codicon codicon-layout-sidebar-right-off"
+                      }
+                      aria-hidden="true"
+                    />
+                  </button>
+                </Show>
+              </div>
               <For each={available()}>
                 {(pane) => (
                   <button
                     type="button"
                     class="wb-context-item"
+                    data-app={pane}
+                    aria-label={language.t(`workbench.rail.${pane}`)}
+                    title={props.compact ? language.t(`workbench.rail.${pane}`) : undefined}
                     onClick={() => select(pane)}
                     aria-pressed={
                       props.sessionVisible && pane === "changes"
                         ? view.reviewPanel.opened()
                         : props.sessionVisible && pane === "browser"
                           ? view.preview.opened()
-                          : pane === "tasks"
-                            ? tasks.opened()
-                            : undefined
+                          : props.sessionVisible && pane === "terminal"
+                            ? view.terminal.opened()
+                            : pane === "tasks"
+                              ? tasks.opened()
+                              : pane === "sideChat"
+                                ? props.sideOpen
+                                : undefined
                     }
                   >
-                    <WorkbenchIcon name={pane === "sideChat" ? "new-chat" : pane === "tasks" ? "activity" : pane} />
-                    {language.t(`workbench.rail.${pane}`)}
+                    <WorkbenchIcon name={pane === "sideChat" ? "new-chat" : pane === "tasks" ? "checklist" : pane} />
+                    <span>{language.t(`workbench.rail.${pane}`)}</span>
+                    <Show when={pane === "changes" && !props.compact && props.changes}>
+                      {(changes) => <ChangeCount {...changes()} />}
+                    </Show>
                   </button>
                 )}
               </For>
@@ -194,45 +255,56 @@ function RailNavigation(props: RailProps & { session?: string; chat?: string; se
           </>
         }
       >
-        <Switch>
-          <Match when={state.pane === "files"}>
-            <Show
-              when={props.directory}
-              keyed
-              fallback={<p class="wb-context-message">{language.t("workbench.rail.noFolder")}</p>}
-            >
-              {(dir) => <ContextFiles directory={dir} file={state.picked} />}
-            </Show>
-          </Match>
-          <Match when={state.pane === "changes"}>
-            <Show
-              when={props.directory}
-              keyed
-              fallback={<p class="wb-context-message">{language.t("workbench.rail.noFolder")}</p>}
-            >
-              {(directory) => <ContextChanges directory={directory} />}
-            </Show>
-          </Match>
-          <Match when={state.pane === "browser"}>
-            <Suspense fallback={<p class="wb-context-message">{language.t("common.loading")}</p>}>
-              <Preview servers={() => []} />
-            </Suspense>
-          </Match>
-          <Match when={state.pane === "terminal"}>
-            <ContextTerminals
-              directory={directory()}
-              sessionVisible={props.sessionVisible}
-              open={(existing) => {
-                if (existing) view.terminal.open()
-                else command.trigger("terminal.new")
-                props.close()
-              }}
-            />
-          </Match>
-          <Match when={state.pane === "canvas"}>
-            <ContextCanvas directory={directory()} session={props.chat} />
-          </Match>
-        </Switch>
+        {(pane) => (
+          <SessionWindow
+            name={windows[pane]}
+            label={language.t(`workbench.rail.${pane}`)}
+            actions={
+              <>
+                <Show when={platform.os === "android"}>
+                  <SessionWindowAction label={language.t("workbench.rail.back")} onClick={menu}>
+                    <i class="codicon codicon-arrow-left" aria-hidden="true" />
+                  </SessionWindowAction>
+                </Show>
+                <SessionWindowAction
+                  label={language.t("common.close")}
+                  onClick={platform.os === "android" ? props.close : menu}
+                >
+                  <i class="codicon codicon-close" aria-hidden="true" />
+                </SessionWindowAction>
+              </>
+            }
+          >
+            <Switch>
+              <Match when={pane === "files"}>
+                <Show
+                  when={props.directory}
+                  keyed
+                  fallback={<p class="wb-context-message">{language.t("workbench.rail.noFolder")}</p>}
+                >
+                  {(dir) => <ContextFiles directory={dir} file={state.picked} />}
+                </Show>
+              </Match>
+              <Match when={pane === "changes"}>
+                <Show
+                  when={props.directory}
+                  keyed
+                  fallback={<p class="wb-context-message">{language.t("workbench.rail.noFolder")}</p>}
+                >
+                  {(directory) => <ContextChanges directory={directory} />}
+                </Show>
+              </Match>
+              <Match when={pane === "browser"}>
+                <Suspense fallback={<p class="wb-context-message">{language.t("common.loading")}</p>}>
+                  <Preview servers={() => []} />
+                </Suspense>
+              </Match>
+              <Match when={pane === "canvas"}>
+                <ContextCanvas directory={directory()} session={props.chat} />
+              </Match>
+            </Switch>
+          </SessionWindow>
+        )}
       </Show>
     </section>
   )
@@ -244,6 +316,11 @@ function ContextFiles(props: { directory: string; file?: { path: string } }) {
   const client = createMemo(() => server().createClient({ directory: props.directory, throwOnError: true }))
   const [state, setState] = createStore({ folder: "", selected: "" })
   const parent = (path: string) => path.split("/").slice(0, -1).join("/")
+  const ancestors = createMemo(() =>
+    parent(state.selected || state.folder)
+      .split("/")
+      .filter(Boolean),
+  )
   createEffect(
     on(
       () => [props.file, props.file?.path] as const,
@@ -289,11 +366,40 @@ function ContextFiles(props: { directory: string; file?: { path: string } }) {
             aria-label={language.t("workbench.rail.up")}
             onClick={() => (state.selected ? setState("selected", "") : setState("folder", parent(state.folder)))}
           >
-            <WorkbenchIcon name="back" />
+            <i class="codicon codicon-arrow-left" aria-hidden="true" />
           </button>
         </Show>
+        <Show
+          when={state.folder || state.selected}
+          fallback={<i class="codicon codicon-folder-opened" aria-hidden="true" />}
+        >
+          <button type="button" title={props.directory} onClick={() => setState({ folder: "", selected: "" })}>
+            {getFilename(props.directory) || props.directory}
+          </button>
+          <i class="codicon codicon-chevron-right" aria-hidden="true" />
+        </Show>
+        <For each={ancestors()}>
+          {(part, index) => (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  setState({
+                    folder: ancestors()
+                      .slice(0, index() + 1)
+                      .join("/"),
+                    selected: "",
+                  })
+                }
+              >
+                {part}
+              </button>
+              <i class="codicon codicon-chevron-right" aria-hidden="true" />
+            </>
+          )}
+        </For>
         <span title={state.selected || state.folder || props.directory}>
-          {state.selected || state.folder || getFilename(props.directory)}
+          {getFilename(state.selected || state.folder || props.directory) || props.directory}
         </span>
       </div>
       <Show
@@ -327,18 +433,31 @@ function ContextFiles(props: { directory: string; file?: { path: string } }) {
             </p>
           </Match>
           <Match when={entries.isSuccess}>
-            <For each={entries.data} fallback={<p class="wb-context-message">{language.t("session.files.empty")}</p>}>
+            <For
+              each={entries.data}
+              fallback={
+                <p class="wb-context-message">
+                  <i class="codicon codicon-folder-opened" aria-hidden="true" />
+                  {language.t("session.files.empty")}
+                </p>
+              }
+            >
               {(entry) => (
                 <button
                   type="button"
                   class="wb-context-entry"
                   title={entry.path}
                   onClick={() =>
-                    entry.type === "directory" ? setState("folder", entry.path) : setState("selected", entry.path)
+                    entry.type === "directory"
+                      ? setState("folder", entry.path.replace(/\/$/, ""))
+                      : setState("selected", entry.path)
                   }
                 >
                   <FileIcon node={{ path: entry.path, type: entry.type }} />
                   <span>{getFilename(entry.path)}</span>
+                  <Show when={entry.type === "directory"}>
+                    <i class="codicon codicon-chevron-right" aria-hidden="true" />
+                  </Show>
                 </button>
               )}
             </For>
@@ -374,15 +493,21 @@ function ContextChanges(props: { directory: string }) {
         <Match when={changes.isSuccess}>
           <For
             each={changes.data}
-            fallback={<p class="wb-context-message">{language.t("session.review.noChanges")}</p>}
+            fallback={
+              <p class="wb-context-message">
+                <i class="codicon codicon-git-compare" aria-hidden="true" />
+                {language.t("session.review.noChanges")}
+              </p>
+            }
           >
             {(change) => (
               <div class="wb-context-entry" title={change.file}>
                 <FileIcon node={{ path: change.file, type: "file" }} />
-                <span>{change.file}</span>
-                <small class="wb-context-count">
-                  +{change.additions} −{change.deletions}
-                </small>
+                <span>{getFilename(change.file)}</span>
+                <Show when={change.file.includes("/")}>
+                  <small class="wb-context-folder">{change.file.slice(0, change.file.lastIndexOf("/"))}</small>
+                </Show>
+                <ChangeCount additions={change.additions} deletions={change.deletions} />
               </div>
             )}
           </For>
@@ -392,50 +517,12 @@ function ContextChanges(props: { directory: string }) {
   )
 }
 
-function ContextTerminals(props: { directory: string; sessionVisible: boolean; open: (existing: boolean) => void }) {
-  const server = useServerSDK()
-  const language = useLanguage()
-  // The session terminal automatically starts a shell when its window opens.
-  // The rail lists terminals first and leaves launching one to the explicit action.
-  const terminals = createQuery(() => ({
-    queryKey: ["agents-context-terminals", server().scope, props.directory] as const,
-    queryFn: ({ signal }) =>
-      server()
-        .api.pty.list({ location: { directory: props.directory } }, { signal })
-        .then((response) => response.data),
-    retry: false,
-  }))
+function ChangeCount(props: { additions: number; deletions: number }) {
   return (
-    <div class="wb-context-detail">
-      <Switch>
-        <Match when={terminals.isPending}>
-          <p class="wb-context-message">{language.t("common.loading")}</p>
-        </Match>
-        <Match when={terminals.isError}>
-          <p class="wb-context-message" role="alert">
-            {terminals.error?.message}
-          </p>
-        </Match>
-        <Match when={terminals.isSuccess}>
-          <For
-            each={terminals.data}
-            fallback={<p class="wb-context-message">{language.t("workbench.rail.noTerminals")}</p>}
-          >
-            {(terminal) => (
-              <div class="wb-context-entry">
-                <WorkbenchIcon name="terminal" />
-                <span>{terminal.title}</span>
-              </div>
-            )}
-          </For>
-          <Show when={props.sessionVisible}>
-            <button type="button" class="wb-context-open" onClick={() => props.open(!!terminals.data?.length)}>
-              {language.t(terminals.data?.length ? "workbench.rail.openTerminal" : "command.terminal.new")}
-            </button>
-          </Show>
-        </Match>
-      </Switch>
-    </div>
+    <small class="wb-context-count" dir="ltr">
+      <span>+{props.additions}</span>
+      <span>−{props.deletions}</span>
+    </small>
   )
 }
 

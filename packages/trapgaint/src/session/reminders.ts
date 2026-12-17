@@ -5,8 +5,8 @@ import { Agent } from "@/agent/agent"
 import { FSUtil } from "@trapgaint-ai/core/fs-util"
 import { InstanceState } from "@/effect/instance-state"
 import { RuntimeFlags } from "@/effect/runtime-flags"
+import { canExitPlan } from "@/tool/plan"
 import { PartID } from "./schema"
-import { MessageV2 } from "./message-v2"
 import { Session } from "./session"
 import PROMPT_PLAN from "./prompt/plan.txt"
 import BUILD_SWITCH from "./prompt/build-switch.txt"
@@ -26,12 +26,22 @@ export const apply = Effect.fn("SessionReminders.apply")(function* (input: {
 
   if (!flags.experimentalPlanMode) {
     if (input.agent.name === "plan") {
+      const workbench = ["desktop", "mobile"].includes(flags.client) && !input.session.parentID
+      const approval =
+        workbench &&
+        userMessage.info.role === "user" &&
+        canExitPlan(input.agent, input.session.permission, userMessage.info.tools)
+      const handoff = approval
+        ? "Present the plan in chat. If the user wants the task carried out, call plan_exit once to request the switch to Agent. Stay read-only until the switch is confirmed. Do not ask again after a decline or dismissal."
+        : workbench
+          ? "Present the plan in chat. If the user wants the task carried out, explain that they can select Agent in the mode picker and ask to continue. Stay read-only."
+          : ""
       userMessage.parts.push({
         id: PartID.ascending(),
         messageID: userMessage.info.id,
         sessionID: userMessage.info.sessionID,
         type: "text",
-        text: PROMPT_PLAN,
+        text: PROMPT_PLAN.replace("${handoff}", handoff),
         synthetic: true,
       })
     }

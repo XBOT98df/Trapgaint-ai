@@ -99,7 +99,7 @@ describe("groupableTool", () => {
     expect(groupableTool(part("question", "error"))).toBe(false)
   })
 
-  test.each(["create_pdf", "set_alarm"])("%s keeps its own row for review and confirmation", (tool) => {
+  test.each(["create_pdf", "set_alarm", "download"])("%s keeps its own row for review and confirmation", (tool) => {
     expect(groupableTool(part(tool, "running"))).toBe(false)
     expect(groupableTool(part(tool, "completed"))).toBe(false)
   })

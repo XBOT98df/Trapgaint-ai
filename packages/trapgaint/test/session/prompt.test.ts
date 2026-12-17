@@ -52,7 +52,7 @@ import { Ripgrep } from "@trapgaint-ai/core/ripgrep"
 import { Format } from "../../src/format"
 import { bootstrapReplacement, TestInstance } from "../fixture/fixture"
 import { awaitWithTimeout, pollWithTimeout, testEffect } from "../lib/effect"
-import { reply, TestLLMServer } from "../lib/llm-server"
+import { raw, reply, TestLLMServer } from "../lib/llm-server"
 import { RuntimeFlags } from "@/effect/runtime-flags"
 import { ProviderV2 } from "@trapgaint-ai/core/provider"
 import { ModelV2 } from "@trapgaint-ai/core/model"
@@ -272,6 +272,26 @@ const spokenTurn = (text: string) => [
   LLMEvent.stepFinish({ index: 0, reason: "stop" }),
   LLMEvent.finish({ reason: "stop" }),
 ]
+const hostedSearch = (name: string) => [
+  LLMEvent.toolCall({ id: "search-1", name, input: { query: "release notes" }, providerExecuted: true }),
+  LLMEvent.toolResult({
+    id: "search-1",
+    name,
+    result: { type: "text", value: "https://example.test/release-notes" },
+    providerExecuted: true,
+  }),
+]
+const readTurn = (...paths: string[]) => [
+  LLMEvent.stepStart({ index: 0 }),
+  ...paths.map((filePath, index) => LLMEvent.toolCall({ id: "read-" + index, name: "read", input: { filePath } })),
+  ...paths.map((filePath, index) =>
+    filePath === "present.txt"
+      ? LLMEvent.toolResult({ id: "read-" + index, name: "read", result: { type: "text", value: "found it" } })
+      : LLMEvent.toolError({ id: "read-" + index, name: "read", message: "File missing" }),
+  ),
+  LLMEvent.stepFinish({ index: 0, reason: "tool-calls" }),
+  LLMEvent.finish({ reason: "tool-calls" }),
+]
 const EDIT_MISSING_NEW_STRING_WARNING = '⚠ Could not execute tool(s): "edit": required field "newString" is missing'
 
 // Scripted, network-free stand-in for the provider: each loop step shifts the
@@ -281,7 +301,11 @@ const EDIT_MISSING_NEW_STRING_WARNING = '⚠ Could not execute tool(s): "edit": 
 const scripted = {
   turns: [] as Array<Array<LLMEvent>>,
   calls: 0,
-  inputs: [] as Array<{ system: string[]; messages: ReadonlyArray<{ role: string; content: unknown }> }>,
+  inputs: [] as Array<{
+    system: string[]
+    messages: ReadonlyArray<{ role: string; content: unknown }>
+    tools: string[]
+  }>,
 }
 const scriptedLLM = Layer.succeed(
   LLM.Service,
@@ -289,7 +313,7 @@ const scriptedLLM = Layer.succeed(
     stream: (input) =>
       Stream.suspend(() => {
         scripted.calls++
-        scripted.inputs.push({ system: input.system, messages: input.messages })
+        scripted.inputs.push({ system: input.system, messages: input.messages, tools: Object.keys(input.tools) })
         return Stream.fromIterable(scripted.turns.shift() ?? emptyTurn())
       }),
   }),
@@ -1027,6 +1051,176 @@ scriptedIt.instance(
 )
 
 scriptedIt.instance(
+  "loop continues past reasoning and progress updates until there is a user-facing answer",
+  () =>
+    Effect.gen(function* () {
+      yield* script(
+        [
+          LLMEvent.stepStart({ index: 0 }),
+          LLMEvent.reasoningStart({ id: "r" }),
+          LLMEvent.reasoningDelta({ id: "r", text: "considering the result" }),
+          LLMEvent.reasoningEnd({ id: "r" }),
+          ...emptyTurn().slice(1),
+        ],
+        [
+          ...spokenTurn("I will check.").slice(0, 3),
+          LLMEvent.textEnd({ id: "text-1", providerMetadata: { openai: { phase: "commentary" } } }),
+          ...emptyTurn().slice(1),
+        ],
+        spokenTurn("The result is 42."),
+      )
+      const current = yield* boot()
+      yield* user(current.chat.id, "What is six times seven?")
+      const result = yield* current.prompt.loop({ sessionID: current.chat.id })
+
+      expect(scripted.calls).toBe(3)
+      expect(result.parts).toContainEqual(expect.objectContaining({ type: "text", text: "The result is 42." }))
+    }),
+  { config: cfg },
+)
+
+scriptedIt.instance(
+  "loop continues from a hosted web search and progress update to a local tool and answer",
+  () =>
+    Effect.gen(function* () {
+      yield* script(
+        [
+          ...spokenTurn("I will check the release notes.").slice(0, 3),
+          LLMEvent.textEnd({ id: "text-1", providerMetadata: { openai: { phase: "commentary" } } }),
+          ...hostedSearch("web_search"),
+          ...emptyTurn().slice(1),
+        ],
+        readTurn("present.txt"),
+        spokenTurn("They match."),
+      )
+      const current = yield* boot()
+      yield* user(current.chat.id, "Compare the release notes with present.txt.")
+      const result = yield* current.prompt.loop({ sessionID: current.chat.id })
+
+      expect(scripted.calls).toBe(3)
+      expect(JSON.stringify(scripted.inputs[1].messages)).toContain("https://example.test/release-notes")
+      expect(scripted.inputs[1].tools).toContain("read")
+      expect(JSON.stringify(scripted.inputs[2].messages.at(-1)?.content)).toContain("found it")
+      expect(result.parts).toContainEqual(expect.objectContaining({ type: "text", text: "They match." }))
+    }),
+  { config: cfg },
+)
+
+scriptedIt.instance(
+  "loop continues after a hosted web search preview with no text",
+  () =>
+    Effect.gen(function* () {
+      yield* script(
+        [LLMEvent.stepStart({ index: 0 }), ...hostedSearch("web_search_preview"), ...emptyTurn().slice(1)],
+        spokenTurn("Published."),
+      )
+      const current = yield* boot()
+      yield* user(current.chat.id, "Are the release notes published?")
+      const result = yield* current.prompt.loop({ sessionID: current.chat.id })
+
+      expect(scripted.calls).toBe(2)
+      expect(result.parts).toContainEqual(expect.objectContaining({ type: "text", text: "Published." }))
+    }),
+  { config: cfg },
+)
+
+scriptedIt.instance(
+  "loop stops after a hosted web search with a final answer",
+  () =>
+    Effect.gen(function* () {
+      yield* script([
+        LLMEvent.stepStart({ index: 0 }),
+        ...hostedSearch("web_search"),
+        ...spokenTurn("Published.").slice(1),
+      ])
+      const current = yield* boot()
+      yield* user(current.chat.id, "Are the release notes published?")
+      const result = yield* current.prompt.loop({ sessionID: current.chat.id })
+
+      expect(scripted.calls).toBe(1)
+      expect(result.parts).toContainEqual(expect.objectContaining({ type: "text", text: "Published." }))
+    }),
+  { config: cfg },
+)
+
+scriptedIt.instance(
+  "loop resumes from a saved tool result if the connection drops before the step finishes",
+  () =>
+    Effect.gen(function* () {
+      yield* script(
+        [
+          LLMEvent.stepStart({ index: 0 }),
+          LLMEvent.toolCall({ id: "call-1", name: "write", input: { filePath: "notes.txt", content: "note" } }),
+          LLMEvent.toolResult({ id: "call-1", name: "write", result: { type: "text", value: "saved-once" } }),
+          LLMEvent.providerError({ message: "connection lost" }),
+        ],
+        spokenTurn("Saved."),
+      )
+      const current = yield* boot()
+      yield* user(current.chat.id, "Write the note once.")
+      const result = yield* current.prompt.loop({ sessionID: current.chat.id })
+
+      expect(scripted.calls).toBe(2)
+      const history = scripted.inputs[1].messages
+      expect(history.at(-1)?.role).toBe("tool")
+      expect(JSON.stringify(history.at(-1)?.content)).toContain("saved-once")
+      expect(result.parts).toContainEqual(expect.objectContaining({ type: "text", text: "Saved." }))
+    }),
+  { config: cfg },
+)
+
+scriptedIt.instance(
+  "loop does not repeat an unsettled write after a clean stream ends",
+  () =>
+    Effect.gen(function* () {
+      yield* script(
+        [
+          LLMEvent.stepStart({ index: 0 }),
+          LLMEvent.toolCall({ id: "call-1", name: "write", input: { filePath: "notes.txt", content: "note" } }),
+        ],
+        spokenTurn("This request should not run."),
+      )
+      const current = yield* boot()
+      yield* user(current.chat.id, "Write the note once.")
+      const result = yield* current.prompt.loop({ sessionID: current.chat.id })
+
+      expect(scripted.calls).toBe(1)
+      expect(result.info).toMatchObject({ error: { data: { message: expect.stringContaining("Check its outcome") } } })
+      expect(result.parts.find((part) => part.type === "tool")?.state).toMatchObject({
+        status: "error",
+        metadata: { interrupted: true },
+      })
+    }),
+  { config: cfg },
+)
+
+scriptedIt.instance(
+  "loop does not retry a disconnected tool call whose outcome is unknown",
+  () =>
+    Effect.gen(function* () {
+      yield* script(
+        [
+          LLMEvent.stepStart({ index: 0 }),
+          LLMEvent.toolCall({ id: "call-1", name: "write", input: { filePath: "notes.txt", content: "note" } }),
+          LLMEvent.providerError({ message: "connection lost" }),
+        ],
+        spokenTurn("This request should not run."),
+      )
+      const current = yield* boot()
+      yield* user(current.chat.id, "Write the note once.")
+      const result = yield* current.prompt.loop({ sessionID: current.chat.id })
+
+      expect(scripted.calls).toBe(1)
+      expect(result.info).toMatchObject({ error: { data: { message: expect.stringContaining("connection lost") } } })
+      expect(result.parts.find((part) => part.type === "tool")?.state).toMatchObject({
+        status: "error",
+        metadata: { interrupted: true },
+      })
+    }),
+  { config: cfg },
+)
+
+scriptedIt.instance(
   "loop surfaces an error when the provider only ever returns empty turns",
   () =>
     Effect.gen(function* () {
@@ -1423,6 +1617,278 @@ desktop.instance(
       expect(requests[3].tools.map((item) => item.function.name)).not.toContain("question")
     }),
   15_000,
+)
+
+desktop.instance("Responses replays local tool_search as a function on the next step and later requests", () =>
+  Effect.gen(function* () {
+    const server = yield* useServerConfig((url) => ({
+      provider: { test: { ...providerCfg(url).provider.test, npm: "@ai-sdk/openai" } },
+    }))
+    const current = yield* boot()
+    const sessionID = current.chat.id
+    const query = { query: "select:read", limit: 1 }
+    yield* server.llm.tool("tool_search", query)
+    yield* server.llm.text("I found read.")
+    yield* user(sessionID, "Find the tool for reading a file.")
+    yield* current.prompt.loop({ sessionID })
+
+    yield* server.llm.text("It was read.")
+    yield* current.prompt.prompt({
+      sessionID,
+      model: ref,
+      tools: { tool_search: false },
+      parts: [{ type: "text", text: "Which one did you find?" }],
+    })
+
+    const hits = yield* server.llm.hits
+    expect(hits).toHaveLength(3)
+    expect(hits[0].body.tools).toContainEqual(expect.objectContaining({ type: "function", name: "tool_search" }))
+    for (const hit of hits.slice(1)) {
+      expect(hit.url.pathname).toBe("/v1/responses")
+      expect(hit.body.input).toContainEqual(
+        expect.objectContaining({
+          type: "function_call",
+          call_id: "call_1",
+          name: "tool_search",
+          arguments: JSON.stringify(query),
+        }),
+      )
+      expect(hit.body.input).toContainEqual(
+        expect.objectContaining({
+          type: "function_call_output",
+          call_id: "call_1",
+          output: expect.stringContaining('"name":"read"'),
+        }),
+      )
+    }
+  }),
+)
+
+it.instance(
+  "a midstream server error after a real write sends its result forward exactly once",
+  () =>
+    Effect.gen(function* () {
+      const server = yield* useServerConfig(providerCfg)
+      const current = yield* boot()
+      const sessionID = current.chat.id
+      const filePath = path.join(server.dir, "receipt.txt")
+      const response = reply().tool("write", { filePath, content: "one receipt" }).item()
+      if (response.type !== "sse") throw new Error("Expected stream")
+      const gate = defer<void>()
+      yield* server.llm.push(
+        raw({
+          head: [...response.head, ...response.tail],
+          wait: gate.promise,
+          tail: [{ error: { code: "server_error", type: "server_error", message: "connection lost" } }],
+        }),
+      )
+      yield* server.llm.text("File saved.")
+      yield* user(sessionID, "Write a receipt.")
+      const fiber = yield* current.prompt.loop({ sessionID }).pipe(Effect.forkChild)
+      yield* Effect.addFinalizer(() => current.prompt.cancel(sessionID))
+      yield* Effect.addFinalizer(() => Effect.sync(() => gate.resolve()))
+      const calls = current.sessions
+        .messages({ sessionID })
+        .pipe(Effect.map((rows) => rows.flatMap((row) => row.parts).filter((part) => part.type === "tool")))
+      yield* pollWithTimeout(
+        calls.pipe(Effect.map((parts) => parts.find((part) => part.state.status === "completed"))),
+        "Write never completed",
+        "5 seconds",
+      )
+      gate.resolve()
+      const answer = yield* awaitWithTimeout(Fiber.join(fiber), "No final answer", "8 seconds")
+      expect(yield* Effect.promise(() => Bun.file(filePath).text())).toBe("one receipt")
+      expect(yield* calls).toHaveLength(1)
+      const hits = yield* server.llm.hits
+      expect(hits).toHaveLength(2)
+      const sent = hits[1].body.messages as Array<{ role: string; tool_call_id?: string }>
+      expect(sent.filter((msg) => msg.role === "tool")).toMatchObject([{ tool_call_id: "call_1" }])
+      expect(answer.parts).toContainEqual(expect.objectContaining({ type: "text", text: "File saved." }))
+    }),
+  20_000,
+)
+
+it.instance("repeated failed reads prompt a different approach and allow a corrected call", () =>
+  Effect.gen(function* () {
+    const server = yield* useServerConfig(providerCfg)
+    const current = yield* boot()
+    const sessionID = current.chat.id
+    const filePath = path.join(server.dir, "missing.txt")
+    const actual = path.join(server.dir, "present.txt")
+    yield* writeText(actual, "found it")
+    yield* server.llm.tool("read", { filePath, limit: 10 })
+    yield* server.llm.tool("read", { limit: 10, filePath })
+    yield* server.llm.toolMatch((hit) => JSON.stringify(hit.body.messages).includes("failed twice"), "read", {
+      filePath: actual,
+    })
+    yield* server.llm.textMatch((hit) => JSON.stringify(hit.body.messages).includes("found it"), "Recovered.")
+    yield* user(sessionID, "Find and read the file.")
+    const result = yield* current.prompt.loop({ sessionID })
+    expect(result.parts).toContainEqual(expect.objectContaining({ type: "text", text: "Recovered." }))
+    expect(yield* server.llm.calls).toBe(4)
+  }),
+)
+
+it.instance("persistent identical tool failures end in a tool-free explanation", () =>
+  Effect.gen(function* () {
+    const server = yield* useServerConfig(providerCfg)
+    const current = yield* boot()
+    const sessionID = current.chat.id
+    const filePath = path.join(server.dir, "missing.txt")
+    for (let i = 0; i < 3; i++) yield* server.llm.tool("read", { filePath })
+    yield* server.llm.text("File unavailable.")
+    yield* user(sessionID, "Read the file.")
+    yield* current.prompt.loop({ sessionID })
+    const hits = yield* server.llm.hits
+    expect(hits).toHaveLength(4)
+    expect(hits[3].body.tools ?? []).toHaveLength(0)
+    expect(JSON.stringify(hits[3].body.messages)).toContain("same failed call")
+  }),
+)
+
+it.instance("an empty response after three failed reads keeps tools paused until the next request", () =>
+  Effect.gen(function* () {
+    const server = yield* useServerConfig(providerCfg)
+    const current = yield* boot()
+    const sessionID = current.chat.id
+    const filePath = path.join(server.dir, "missing.txt")
+    for (let i = 0; i < 3; i++) yield* server.llm.tool("read", { filePath })
+    yield* server.llm.push(reply().stop())
+    yield* server.llm.text("File unavailable.")
+    yield* user(sessionID, "Read the file.")
+    yield* current.prompt.loop({ sessionID })
+
+    yield* writeText(filePath, "available now")
+    yield* server.llm.tool("read", { filePath })
+    yield* server.llm.textMatch((hit) => JSON.stringify(hit.body.messages).includes("available now"), "Found it.")
+    yield* user(sessionID, "The file exists now. Try again.")
+    const answer = yield* current.prompt.loop({ sessionID })
+    const hits = yield* server.llm.hits
+    expect(hits).toHaveLength(7)
+    expect(hits[3].body.tools ?? []).toHaveLength(0)
+    expect(hits[4].body.tools ?? []).toHaveLength(0)
+    expect(JSON.stringify(hits[4].body.messages)).toContain("same failed call")
+    expect(hits[5].body.tools).toBeDefined()
+    expect(answer.parts).toContainEqual(expect.objectContaining({ type: "text", text: "Found it." }))
+  }),
+)
+
+scriptedIt.instance(
+  "reordered parallel failures count as repeated across empty and truncated turns",
+  () =>
+    Effect.gen(function* () {
+      yield* script(
+        readTurn("a", "b"),
+        emptyTurn(),
+        readTurn("b", "a"),
+        readTurn("a", "b"),
+        [
+          ...spokenTurn("The files").slice(0, -2),
+          LLMEvent.stepFinish({ index: 0, reason: "length" }),
+          LLMEvent.finish({ reason: "length" }),
+        ],
+        spokenTurn("are missing."),
+      )
+      const current = yield* boot()
+      yield* user(current.chat.id, "Find both files.")
+      yield* current.prompt.loop({ sessionID: current.chat.id })
+      expect(scripted.calls).toBe(6)
+      expect(scripted.inputs[3].messages.at(-1)?.content).toContain("failed twice")
+      expect(scripted.inputs[3].tools).toContain("read")
+      expect(scripted.inputs[4].tools).toHaveLength(0)
+      expect(scripted.inputs[5].tools).toHaveLength(0)
+    }),
+  { config: cfg },
+)
+
+scriptedIt.instance(
+  "a provider that keeps calling tools after a pause cannot restart the failed loop",
+  () =>
+    Effect.gen(function* () {
+      yield* script(
+        readTurn("a"),
+        readTurn("a"),
+        readTurn("a"),
+        readTurn("b"),
+        readTurn("c"),
+        spokenTurn("These tools should stay disabled."),
+      )
+      const current = yield* boot()
+      yield* user(current.chat.id, "Read a file.")
+      const result = yield* current.prompt.loop({ sessionID: current.chat.id })
+      expect(scripted.inputs[3].tools).toHaveLength(0)
+      expect(scripted.inputs[4].tools).toHaveLength(0)
+      expect(scripted.calls).toBe(5)
+      expect(result.info).toMatchObject({
+        error: { data: { message: expect.stringContaining("tools were disabled") } },
+      })
+    }),
+  { config: cfg },
+)
+
+scriptedIt.instance(
+  "a changed batch or a successful parallel read breaks a failed streak",
+  () =>
+    Effect.gen(function* () {
+      yield* script(
+        readTurn("a", "b"),
+        readTurn("b", "a"),
+        readTurn("a", "a"),
+        readTurn("a", "a"),
+        readTurn("a", "present.txt"),
+        readTurn("a", "a"),
+        spokenTurn("Only one file was found."),
+      )
+      const current = yield* boot()
+      yield* user(current.chat.id, "Find the files.")
+      yield* current.prompt.loop({ sessionID: current.chat.id })
+      expect(scripted.calls).toBe(7)
+      expect(scripted.inputs.every((input) => input.tools.includes("read"))).toBe(true)
+      expect(scripted.inputs.map((input) => String(input.messages.at(-1)?.content).includes("failed twice"))).toEqual([
+        false,
+        false,
+        true,
+        false,
+        true,
+        false,
+        false,
+      ])
+    }),
+  { config: cfg },
+)
+
+it.instance("ignoring the final step cannot dispatch writes or keep requesting more actions", () =>
+  Effect.gen(function* () {
+    const server = yield* useServerConfig((url) => ({ ...providerCfg(url), agent: { build: { steps: 1 } } }))
+    const current = yield* boot()
+    const sessionID = current.chat.id
+    const filePath = path.join(server.dir, "never-write.txt")
+    yield* server.llm.tool("write", { filePath, content: "one" })
+    yield* server.llm.tool("write", { filePath, content: "two" })
+    yield* server.llm.text("Tool was ignored.")
+    yield* user(sessionID, "Explain what happened.")
+    const result = yield* current.prompt.loop({ sessionID })
+    expect(yield* Effect.promise(() => Bun.file(filePath).exists())).toBe(false)
+    expect(yield* server.llm.calls).toBe(2)
+    expect(result.info).toMatchObject({ error: { data: { message: expect.stringContaining("tools were disabled") } } })
+  }),
+)
+
+it.instance("the configured last step disables tools and leaves a user message last", () =>
+  Effect.gen(function* () {
+    const server = yield* useServerConfig((url) => ({ ...providerCfg(url), agent: { build: { steps: 2 } } }))
+    const current = yield* boot()
+    const sessionID = current.chat.id
+    yield* server.llm.tool("read", { filePath: path.join(server.dir, "trapgaint.json") })
+    yield* server.llm.text("Reached the step limit.")
+    yield* user(sessionID, "Check configuration.")
+    yield* current.prompt.loop({ sessionID })
+    const hits = yield* server.llm.hits
+    expect(hits).toHaveLength(2)
+    expect(hits[0].body.tools).toBeDefined()
+    expect(hits[1].body.tools ?? []).toHaveLength(0)
+    expect((hits[1].body.messages as Array<{ role: string }>).at(-1)?.role).toBe("user")
+  }),
 )
 
 it.instance("a misspelled tool suggests a correction and only the model's retry writes a file", () =>

@@ -2,19 +2,35 @@ import "./device-actions"
 import { useLocation, useNavigate, useSearchParams } from "@solidjs/router"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { createResizeObserver } from "@solid-primitives/resize-observer"
+import { compactSessionTitle } from "@trapgaint-ai/core/util/session-title"
 import { useDialog } from "@trapgaint-ai/ui/context/dialog"
 import { ResizeHandle } from "@trapgaint-ai/ui/resize-handle"
 import { useTheme } from "@trapgaint-ai/ui/theme/context"
-import { createEffect, createMemo, lazy, on, onCleanup, Show, Suspense, untrack, type ParentProps } from "solid-js"
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  lazy,
+  on,
+  onCleanup,
+  onMount,
+  Show,
+  Suspense,
+  untrack,
+  type ParentProps,
+} from "solid-js"
 import { createStore } from "solid-js/store"
 import { useDirectoryPicker } from "@/components/directory-picker"
 import { useSettingsDialog } from "@/components/settings-dialog"
+import { useBackgroundTasks } from "@/components/background-tasks-panel"
 import { WorkbenchIcon } from "@/components/workbench-icon"
 import { ShellLoading } from "@/components/shell-loading"
 import { applyPath, backPath, forwardPath, type TitlebarHistory } from "@/components/titlebar-history"
 import { readSessionTabsRemovedDetail, SESSION_TABS_REMOVED_EVENT } from "@/components/titlebar-session-events"
 import { WindowsAppMenu } from "@/components/windows-app-menu"
 import { CommandScope, useCommand } from "@/context/command"
+import { useChildSession } from "@/context/child-session"
 import { useGlobal } from "@/context/global"
 import { useLanguage } from "@/context/language"
 import { useLayout } from "@/context/layout"
@@ -27,6 +43,7 @@ import { ServerSDKProvider } from "@/context/server-sdk"
 import { ServerSyncProvider } from "@/context/server-sync"
 import { tabKey, useTabs } from "@/context/tabs"
 import { displayName } from "@/pages/layout/helpers"
+import { SessionDock } from "@/pages/session/session-window"
 import { androidProjectKey, pathKey } from "@/utils/path-key"
 import { Persist, persisted } from "@/utils/persist"
 import { sessionTitle } from "@/utils/session-title"
@@ -35,6 +52,7 @@ import { setV2Toast, ToastRegion } from "@/utils/toast"
 import { SYSTEM_WORKSPACE } from "@/utils/workspace"
 import { AgentsSidebar } from "./agents-sidebar"
 import { AgentPages, type AgentPage } from "./agent-pages"
+import { WorkbenchNotificationCenter } from "./notification-center"
 import { ChatActions } from "./chat-actions"
 import { AgentContextRail } from "./context-rail"
 import type { SideChatContext } from "./side-chat"
@@ -43,6 +61,7 @@ import "./workbench.css"
 import "./chat.css"
 
 const Onboarding = lazy(() => import("./onboarding"))
+const sidebarWidth = 260
 const SideChat = lazy(async () => {
   const { WorkbenchSideChat } = await import("./side-chat")
   return { default: WorkbenchSideChat }
@@ -50,11 +69,16 @@ const SideChat = lazy(async () => {
 
 type SplitDirection = "right" | "down"
 
-function ChatTab(props: { title: string }) {
+function ChatTab(props: { title: string; side?: boolean }) {
   return (
-    <span class="wb-chat-tab">
-      <span>{props.title}</span>
-      <WorkbenchIcon name="computer" />
+    <span class="wb-chat-tab" title={props.title}>
+      <Show when={props.side}>
+        <i class="codicon codicon-comment-discussion" aria-hidden="true" />
+      </Show>
+      <span>{compactSessionTitle(props.title)}</span>
+      <Show when={!props.side}>
+        <WorkbenchIcon name="computer" />
+      </Show>
     </span>
   )
 }
@@ -79,12 +103,13 @@ function Action(
 
 export default function DesktopWorkbench(props: ParentProps) {
   const preferences = useSettings()
+  const platform = usePlatform()
   const theme = useTheme()
   createEffect(() => {
     document.body.dataset.workbenchTheme = theme.mode()
     if (preferences.appearance.uiFont().trim()) document.body.style.setProperty("--wb-font", "var(--font-family-sans)")
     else document.body.style.removeProperty("--wb-font")
-    setV2Toast(true)
+    setV2Toast(platform.os === "android" ? true : "workbench")
   })
   onCleanup(() => {
     delete document.body.dataset.workbenchTheme
@@ -115,8 +140,11 @@ function AgentWorkspace(props: ParentProps) {
   const mobile = platform.os === "android"
   const server = useServer()
   const settings = useSettingsDialog()
+  const userSettings = useSettings()
   const tabs = useTabs()
   const theme = useTheme()
+  const bgTasks = useBackgroundTasks()
+  const childSession = useChildSession()
   const [search, setSearch] = useSearchParams<{ agentView?: string }>()
   const page = createMemo<AgentPage | undefined>(() => {
     const value = search.agentView
@@ -130,13 +158,14 @@ function AgentWorkspace(props: ParentProps) {
     Persist.window("agent-window"),
     createStore({
       sidebar: true,
-      width: 260,
+      width: sidebarWidth,
+      compactApps: false,
     }),
   )
   const [view, setView] = createStore({
     width: window.innerWidth,
+    detail: undefined as "split" | "expanded" | undefined,
     drawer: undefined as "agents" | "context" | undefined,
-    apps: undefined as boolean | undefined,
     file: undefined as { path: string } | undefined,
     split: undefined as { server: ServerConnection.Key; directory: string; model?: PromptModel } | undefined,
     direction: "right" as SplitDirection,
@@ -147,9 +176,9 @@ function AgentWorkspace(props: ParentProps) {
     panelHeight: 0,
   })
   makeEventListener(window, "resize", () => setView("width", window.innerWidth))
-  const maxWidth = () => Math.max(210, Math.min(440, Math.floor(view.width * 0.55)))
+  const maxWidth = () => Math.max(210, Math.min(400, Math.floor(view.width * 0.55)))
   const width = () => Math.max(210, Math.min(prefs.width, maxWidth()))
-  const sidebar = () => (mobile ? view.drawer === "agents" : prefs.sidebar)
+  const sidebar = () => (mobile ? view.drawer === "agents" : true)
   let drawerTrigger: HTMLElement | undefined
   const setDrawer = (next?: "agents" | "context", restoreFocus = false) => {
     if (next && !view.drawer && document.activeElement instanceof HTMLElement) drawerTrigger = document.activeElement
@@ -162,7 +191,6 @@ function AgentWorkspace(props: ParentProps) {
   }
   const toggleSidebar = () => {
     if (mobile) return setDrawer(sidebar() ? undefined : "agents", sidebar())
-    setPrefs("sidebar", (opened) => !opened)
   }
   const route = layout.route
   const connection = createMemo(() => {
@@ -219,24 +247,53 @@ function AgentWorkspace(props: ParentProps) {
     const path = side ? side.directory : directory()
     return path === SYSTEM_WORKSPACE ? undefined : path
   }
-  const apps = () =>
-    page() !== "automations" &&
-    (mobile ? view.drawer === "context" : (view.apps ?? (!view.split && isSession() && !page() && view.width >= 900)))
-  const fullContext = () => apps() && (mobile || view.width <= 860)
+  const dockView = layout.view("")
+  const activeSessionOpen = () => {
+    const side = selectedSide()
+    return side ? !!side.session : isSession()
+  }
+  const sessionWindowOpen = () =>
+    !mobile &&
+    !page() &&
+    activeSessionOpen() &&
+    ((userSettings.general.newLayoutDesigns() &&
+      (dockView.terminal.opened() || dockView.reviewPanel.opened() || dockView.preview.opened() || bgTasks.opened())) ||
+      childSession.opened())
+  const apps = () => (mobile ? page() !== "automations" && view.drawer === "context" : !page() && !sessionWindowOpen())
+  const workspaceWidth = () => view.width - width()
+  const splitRight = () => !!view.split && !page() && view.direction === "right"
+  const narrowApps = () => workspaceWidth() < 880 || splitRight()
+  const compactApps = () => !mobile && (narrowApps() || prefs.compactApps)
+  const dock = {
+    wide: () => !mobile && workspaceWidth() >= (splitRight() ? 1080 : 680),
+    expanded: () => view.detail === "expanded",
+    toggle: () => setView("detail", view.detail === "expanded" ? "split" : "expanded"),
+  }
+  const fullContext = () => apps() && (mobile || (!!view.detail && (!dock.wide() || dock.expanded())))
+  const closeSessionWindows = () => {
+    dockView.terminal.close()
+    dockView.reviewPanel.close()
+    dockView.preview.close()
+    bgTasks.setOpened(false)
+    childSession.close()
+  }
   const closeApps = () => {
-    setView({ apps: false, file: undefined })
+    setView("file", undefined)
     if (mobile) setDrawer(undefined, true)
   }
   const toggleApps = () => {
+    if (!mobile) return
     if (apps()) return closeApps()
-    if (mobile) return setDrawer("context")
-    setView("apps", true)
+    setDrawer("context")
   }
   const activeKey = () => {
     const current = route()
     return current.type === "session" ? current.sessionId : current.type === "draft" ? current.draftID : undefined
   }
-  createEffect(on(activeKey, () => setView({ apps: undefined, file: undefined, drawer: undefined })))
+  createEffect(on(activeKey, () => setView({ file: undefined, drawer: undefined })))
+  createEffect(() => {
+    if (sessionWindowOpen() && view.file) setView("file", undefined)
+  })
   let phoneHomeDraft: string | undefined
   createEffect(() => {
     const tab = currentTab()
@@ -318,6 +375,83 @@ function AgentWorkspace(props: ParentProps) {
   let primaryPane: HTMLElement | undefined
   let sidePane: HTMLElement | undefined
   let panels: HTMLDivElement | undefined
+  let titlebarEl: HTMLElement | undefined
+  let bodyEl: HTMLDivElement | undefined
+  const [titlebarSplitLines, setTitlebarSplitLines] = createSignal<number[]>([])
+  const splitLineTargets = () => {
+    if (!bodyEl) return []
+    const sessionWindow = bodyEl.querySelector<HTMLElement>(
+      '[data-component="session-panels"][data-mode="split"] > [data-component="session-window"]',
+    )
+    const contextColumn = bodyEl.querySelector<HTMLElement>(".wb-apps-column:has(.wb-context-rail[data-pane])")
+    return [sessionWindow, contextColumn].filter(
+      (target): target is HTMLElement => !!target && !target.closest('[data-split="down"] > [data-pane="secondary"]'),
+    )
+  }
+  const syncTitlebarSplitLines = () => {
+    if (mobile || !titlebarEl || !bodyEl || page() || fullContext()) {
+      setTitlebarSplitLines([])
+      return
+    }
+    const bar = titlebarEl.getBoundingClientRect()
+    if (bar.width <= 0) {
+      setTitlebarSplitLines([])
+      return
+    }
+    const rtl = language.direction() === "rtl"
+    const next = splitLineTargets()
+      .map((target) => {
+        const rect = target.getBoundingClientRect()
+        if (rect.width <= 0) return
+        const left = rtl ? rect.right - bar.left - 1 : rect.left - bar.left
+        if (left < 0 || left >= bar.width) return
+        return left
+      })
+      .filter((left): left is number => left !== undefined)
+    setTitlebarSplitLines((prev) =>
+      prev.length === next.length && prev.every((value, idx) => value === next[idx]) ? prev : next,
+    )
+  }
+  onMount(() => {
+    if (mobile || !bodyEl || !titlebarEl) return
+    const observed = new Set<HTMLElement>()
+    const refresh = () => {
+      const next = new Set(splitLineTargets())
+      for (const el of observed) {
+        if (next.has(el)) continue
+        resize.unobserve(el)
+        observed.delete(el)
+      }
+      for (const el of next) {
+        if (observed.has(el)) continue
+        resize.observe(el)
+        observed.add(el)
+      }
+      syncTitlebarSplitLines()
+    }
+    const resize = new ResizeObserver(refresh)
+    resize.observe(bodyEl)
+    resize.observe(titlebarEl)
+    const mutation = new MutationObserver(refresh)
+    mutation.observe(bodyEl, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["data-mode", "data-pane", "hidden", "style"],
+    })
+    refresh()
+    onCleanup(() => {
+      resize.disconnect()
+      mutation.disconnect()
+    })
+  })
+  createEffect(() => {
+    page()
+    fullContext()
+    view.split
+    language.direction()
+    queueMicrotask(syncTitlebarSplitLines)
+  })
   createResizeObserver(
     () => panels,
     ({ width, height }) => {
@@ -326,7 +460,6 @@ function AgentWorkspace(props: ParentProps) {
   )
   const splitLength = () => (view.direction === "right" ? view.panelWidth : view.panelHeight)
   const primarySize = () => (splitLength() * view.ratio) / 100
-  const splitRight = () => !!view.split && !page() && view.direction === "right"
   const openSplit = (direction: SplitDirection) => {
     if (mobile) return
     const target = connection()
@@ -338,7 +471,6 @@ function AgentWorkspace(props: ParentProps) {
       sideFocused: true,
       direction,
       ratio: 50,
-      apps: undefined,
     })
     if (page()) showPage()
     requestAnimationFrame(() => sidePane?.querySelector<HTMLElement>('[contenteditable="true"]')?.focus())
@@ -375,7 +507,8 @@ function AgentWorkspace(props: ParentProps) {
         directory={dir}
         onOpenFile={(path) => {
           if (page()) showPage()
-          setView({ apps: true, file: { path } })
+          if (!mobile) closeSessionWindows()
+          setView("file", { path })
           if (mobile) setDrawer("context")
         }}
         onSelectSession={(entry) => {
@@ -393,11 +526,19 @@ function AgentWorkspace(props: ParentProps) {
     ))
   }
   command.register("agent-window", () => [
-    { id: "sidebar.toggle", title: language.t("command.sidebar.toggle"), keybind: "mod+b", onSelect: toggleSidebar },
+    {
+      id: "sidebar.toggle",
+      title: language.t("command.sidebar.toggle"),
+      keybind: "mod+b",
+      disabled: !mobile,
+      when: () => mobile,
+      onSelect: toggleSidebar,
+    },
     {
       id: "workbench.apps",
       title: language.t("workbench.apps"),
-      disabled: page() === "automations",
+      disabled: !mobile || page() === "automations",
+      when: () => mobile,
       onSelect: toggleApps,
     },
     { id: "workbench.search", title: language.t("workbench.search"), keybind: "mod+p", onSelect: openSearch },
@@ -473,21 +614,21 @@ function AgentWorkspace(props: ParentProps) {
   const macPadding = () =>
     platform.os === "macos" && !platform.windowFullscreen?.() ? 86 / (platform.webviewZoom?.() || 1) : 8
 
-  const appsButton = () => (
-    <Action label={language.t(apps() ? "workbench.hideApps" : "workbench.apps")} pressed={apps()} click={toggleApps}>
-      <WorkbenchIcon name="sidebar" class="wb-icon-mirrored" />
-    </Action>
-  )
   const panelActions = (side: boolean) => (
-    <ChatActions
-      panel={!!view.split}
-      session={side ? view.sideContext?.session : session()}
-      server={side ? sideConnection() : connection()}
-      directory={side ? view.sideContext?.directory : directory()}
-      split={mobile ? undefined : openSplit}
-      close={view.split ? (side ? closeSplit : () => view.sideContext?.moveToPrimary(closeSplit)) : undefined}
-      openSession={side ? view.sideContext?.selectSession : undefined}
-    />
+    <>
+      <ChatActions
+        panel={!!view.split}
+        session={side ? view.sideContext?.session : session()}
+        server={side ? sideConnection() : connection()}
+        directory={side ? view.sideContext?.directory : directory()}
+        split={mobile ? undefined : openSplit}
+        close={view.split ? (side ? closeSplit : () => view.sideContext?.moveToPrimary(closeSplit)) : undefined}
+        openSession={side ? view.sideContext?.selectSession : undefined}
+      />
+      <Show when={side}>
+        <Action icon="close" label={language.t("workbench.chat.closePanel")} click={closeSplit} />
+      </Show>
+    </>
   )
 
   return (
@@ -497,6 +638,7 @@ function AgentWorkspace(props: ParentProps) {
       data-platform={platform.os}
       data-theme={theme.mode()}
       data-sidebar={sidebar()}
+      data-compact-apps={compactApps()}
       style={{ "--wb-agents-width": width() + "px" }}
     >
       <Show when={mobile && (isSession() || page())}>
@@ -530,14 +672,14 @@ function AgentWorkspace(props: ParentProps) {
         </header>
       </Show>
       <Show when={!mobile}>
-        <header class="wb-titlebar" data-tauri-drag-region>
+        <header ref={titlebarEl} class="wb-titlebar" data-tauri-drag-region>
+          <For each={titlebarSplitLines()}>
+            {(left) => <span class="wb-titlebar-split-line" style={{ left: `${left}px` }} aria-hidden="true" />}
+          </For>
           <div class="wb-nav" style={{ "padding-left": macPadding() + "px" }}>
             <Show when={platform.os === "windows"}>
               <WindowsAppMenu command={command} platform={platform} variant="v2" />
             </Show>
-            <Action label={language.t("command.sidebar.toggle")} pressed={prefs.sidebar} click={toggleSidebar}>
-              <WorkbenchIcon name="sidebar" />
-            </Action>
             <Action label={language.t("common.search.placeholder")} click={openSearch}>
               <WorkbenchIcon name="search" />
             </Action>
@@ -563,14 +705,16 @@ function AgentWorkspace(props: ParentProps) {
             </Show>
             <span class="wb-spacer" />
             <Show when={!page()}>{panelActions(false)}</Show>
-            <Show when={!splitRight() && page() !== "automations"}>{appsButton()}</Show>
+            <Show when={connection()}>{(target) => <WorkbenchNotificationCenter server={target()} />}</Show>
           </div>
           <Show when={splitRight()}>
             <div class="wb-main-bar wb-secondary-bar" onPointerDown={() => setView("sideFocused", true)}>
-              <ChatTab title={sessionTitle(view.sideContext?.session?.title) || language.t("workbench.newAgent")} />
+              <ChatTab
+                side
+                title={sessionTitle(view.sideContext?.session?.title) || language.t("workbench.rail.sideChat")}
+              />
               <span class="wb-spacer" />
               {panelActions(true)}
-              {appsButton()}
             </div>
           </Show>
           <Show when={platform.os === "windows"}>
@@ -594,7 +738,7 @@ function AgentWorkspace(props: ParentProps) {
           </Show>
         </header>
       </Show>
-      <div class="wb-body" data-context-full={fullContext()}>
+      <div ref={bodyEl} class="wb-body" data-context-full={fullContext()}>
         <Show when={view.drawer === "agents"}>
           <button
             type="button"
@@ -654,6 +798,7 @@ function AgentWorkspace(props: ParentProps) {
                 aria-valuemin={210}
                 aria-valuemax={maxWidth()}
                 onResize={(value) => setPrefs("width", value)}
+                onDblClick={() => setPrefs("width", sidebarWidth)}
                 onKeyDown={(event) => {
                   if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return
                   event.preventDefault()
@@ -733,7 +878,8 @@ function AgentWorkspace(props: ParentProps) {
                   <Show when={view.direction === "down"}>
                     <div class="wb-panel-header">
                       <ChatTab
-                        title={sessionTitle(view.sideContext?.session?.title) || language.t("workbench.newAgent")}
+                        side
+                        title={sessionTitle(view.sideContext?.session?.title) || language.t("workbench.rail.sideChat")}
                       />
                       <span class="wb-spacer" />
                       {panelActions(true)}
@@ -772,24 +918,32 @@ function AgentWorkspace(props: ParentProps) {
           >
             <ServerSDKProvider server={activeConnection}>
               <ServerSyncProvider server={activeConnection}>
-                <AgentContextRail
-                  directory={activeDirectory()}
-                  file={view.file}
-                  newAgent={() => openSplit("right")}
-                  automatic={!mobile && view.apps === undefined}
-                  close={closeApps}
-                  pane={
-                    selectedSide()
-                      ? { sessionID: selectedSide()?.session?.id, draftID: selectedSide()?.draftID }
-                      : undefined
-                  }
-                />
+                <SessionDock.Provider value={dock}>
+                  <AgentContextRail
+                    directory={activeDirectory()}
+                    file={view.file}
+                    compact={compactApps()}
+                    sideOpen={!!view.split}
+                    changes={selectedSide() || !session()?.summary?.files ? undefined : session()?.summary}
+                    toggleCompact={mobile || narrowApps() ? undefined : () => setPrefs("compactApps", (v) => !v)}
+                    onDetail={(open) => setView("detail", open ? "split" : undefined)}
+                    newAgent={() => openSplit(workspaceWidth() < 720 ? "down" : "right")}
+                    automatic={false}
+                    close={closeApps}
+                    clearFile={() => setView("file", undefined)}
+                    pane={
+                      selectedSide()
+                        ? { sessionID: selectedSide()?.session?.id, draftID: selectedSide()?.draftID }
+                        : undefined
+                    }
+                  />
+                </SessionDock.Provider>
               </ServerSyncProvider>
             </ServerSDKProvider>
           </aside>
         </Show>
       </div>
-      <ToastRegion v2 />
+      <ToastRegion v2={mobile ? true : "workbench"} />
       <UpdateNotice />
     </div>
   )

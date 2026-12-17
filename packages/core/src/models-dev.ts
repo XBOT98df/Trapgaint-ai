@@ -3,6 +3,7 @@ import { Context, Duration, Effect, Layer, Option, Schedule, Schema } from "effe
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/unstable/http"
 import { ModelsDev } from "@trapgaint-ai/schema/models-dev"
 import { Global } from "./global"
+import { Pulse } from "./pulse"
 import { Flag } from "./flag/flag"
 import { Flock } from "./util/flock"
 import { Hash } from "./util/hash"
@@ -157,10 +158,10 @@ const layer = Layer.effect(
       ),
     )
 
-    const source = Flag.TRAPGAINT_MODELS_URL || "https://models.trapgaint.studio"
+    const source = Flag.TRAPGAINT_MODELS_URL || "https://models.dev"
     const filepath = path.join(
       Global.Path.cache,
-      source === "https://models.trapgaint.studio" ? "models.json" : `models-${Hash.fast(source)}.json`,
+      source === "https://models.dev" ? "models.json" : `models-${Hash.fast(source)}.json`,
     )
     const ttl = Duration.minutes(5)
     const lockKey = `models-dev:${filepath}`
@@ -201,6 +202,9 @@ const layer = Layer.effect(
 
     const fetchAndWrite = Effect.fn("ModelsDev.fetchAndWrite")(function* () {
       const text = yield* fetchApi()
+      const parsed = yield* Schema.decodeUnknownEffect(Schema.UnknownFromJsonString)(text)
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+        return yield* Effect.fail(new Error("Invalid model catalog"))
       const tempfile = `${filepath}.${process.pid}.${Date.now()}.tmp`
       yield* fs.writeWithDirs(tempfile, text).pipe(
         Effect.andThen(fs.rename(tempfile, filepath)),
@@ -211,7 +215,7 @@ const layer = Layer.effect(
           }),
         ),
       )
-      return text
+      return parsed as Record<string, Provider>
     })
 
     const populate = Effect.gen(function* () {
@@ -221,14 +225,18 @@ const layer = Layer.effect(
       if (snapshot) return snapshot
       if (Flag.TRAPGAINT_DISABLE_MODELS_FETCH) return {}
       // Flock is cross-process: concurrent trapgaint CLIs can race on this cache file.
-      const text = yield* Effect.scoped(
+      return yield* Effect.scoped(
         Effect.gen(function* () {
           yield* Flock.effect(lockKey)
           return yield* fetchAndWrite()
         }),
       )
-      return JSON.parse(text) as Record<string, Provider>
-    }).pipe(Effect.withSpan("ModelsDev.populate"), Effect.orDie)
+    }).pipe(
+      Effect.withSpan("ModelsDev.populate"),
+      Effect.catch((error) => Effect.logWarning("Could not load model catalog", { error }).pipe(Effect.as({}))),
+      // Explicit catalogs are authoritative, including private and offline installations.
+      Effect.map((data) => (Flag.TRAPGAINT_MODELS_PATH || Flag.TRAPGAINT_MODELS_URL ? data : Pulse.catalog(data))),
+    )
 
     const [cachedGet, invalidate] = yield* Effect.cachedInvalidateWithTTL(populate, Duration.infinity)
 

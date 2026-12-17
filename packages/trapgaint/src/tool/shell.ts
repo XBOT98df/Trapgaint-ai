@@ -422,10 +422,7 @@ export const ShellTool = Tool.define(
         { cwd, sessionID: ctx.sessionID, callID: ctx.callID },
         { env: {} },
       )
-      return {
-        ...process.env,
-        ...extra.env,
-      }
+      return Shell.childEnv(extra.env, flags.client)
     })
 
     const run = Effect.fn("ShellTool.run")(function* (

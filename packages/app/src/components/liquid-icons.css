@@ -1,0 +1,821 @@
+/* The app supplies artwork. Keep the size, direction and animation of each
+   control and the original glyph for names outside this catalog. */
+:root,
+body[data-workbench-theme="dark"] {
+  --liquid-filter: brightness(1.12);
+  --liquid-inverse: brightness(0.18);
+}
+
+:root[data-color-scheme="light"],
+body[data-workbench-theme="light"] {
+  --liquid-filter: invert(1) brightness(0.8);
+  --liquid-inverse: brightness(1.6);
+}
+
+[data-action="prompt-submit"] {
+  --liquid-filter: var(--liquid-inverse);
+}
+
+.codicon::before {
+  display: inline-block;
+  pointer-events: none;
+  width: 1em;
+  height: 1em;
+  flex: none;
+}
+
+svg[data-ui-icon],
+svg[data-slot="basic-tool-v2-chevron"],
+svg[data-slot="menu-v2-item-chevron"],
+svg[data-slot="tool-error-card-chevron"],
+svg[data-slot="accordion-v2-chevron"],
+[data-slot="select-v2-chevron"] svg,
+[data-slot="web-tool-link"] > svg,
+svg[data-slot="line-comment-icon"],
+[data-slot="dialog-close-button"] > svg,
+[data-slot="tabs-v2-close-button"] > svg,
+[data-slot="toast-v2-close-button"] > svg,
+[data-slot="line-comment-v2-overflow"] > svg,
+[data-slot="session-review-v2-sidebar-filter"] [data-slot="text-input-v2-leading-icon"] > svg,
+svg[data-slot="tool-error-card-ban"],
+[data-slot="field-v2-label-info"] > svg,
+.codicon::before {
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  filter: var(--liquid-filter);
+}
+
+svg[data-ui-icon] > use {
+  display: var(--liquid-original, inline);
+}
+
+:is(
+    svg[data-slot="basic-tool-v2-chevron"],
+    svg[data-slot="menu-v2-item-chevron"],
+    svg[data-slot="tool-error-card-chevron"],
+    svg[data-slot="accordion-v2-chevron"],
+    [data-slot="select-v2-chevron"] svg,
+    [data-slot="web-tool-link"] > svg,
+    svg[data-slot="line-comment-icon"],
+    [data-slot="dialog-close-button"] > svg,
+    [data-slot="tabs-v2-close-button"] > svg,
+    [data-slot="toast-v2-close-button"] > svg,
+    [data-slot="line-comment-v2-overflow"] > svg,
+    [data-slot="session-review-v2-sidebar-filter"] [data-slot="text-input-v2-leading-icon"] > svg,
+    svg[data-slot="tool-error-card-ban"],
+    [data-slot="field-v2-label-info"] > svg
+  )
+  > * {
+  display: none;
+}
+
+.codicon.codicon-account::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/account.png");
+}
+
+[data-ui-icon="status"],
+[data-ui-icon="status-active"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/activity.png");
+}
+
+[data-ui-icon="plus"],
+[data-ui-icon="plus-small"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/add.png");
+}
+
+.codicon.codicon-add::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/add.png");
+}
+
+[data-ui-icon="new-session"],
+[data-ui-icon="new-session-active"],
+[data-ui-icon="workspace-new"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/add-file.png");
+}
+
+[data-ui-icon="subagent"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/agents.png");
+}
+
+.codicon.codicon-agent::before,
+.codicon.codicon-robot::before,
+.codicon.codicon-hubot::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/agents.png");
+}
+
+[data-ui-icon="custom"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/appearance.png");
+}
+
+.codicon.codicon-extensions::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/apps.png");
+}
+
+.codicon.wb-chat-wave::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/audio-wave.png");
+}
+
+[data-ui-icon="arrow-left"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/back.png");
+}
+
+.codicon.codicon-arrow-left::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/back.png");
+}
+
+[data-ui-icon="glasses"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/binoculars.png");
+}
+
+[data-ui-icon="archive"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/box.png");
+}
+
+.codicon.codicon-archive::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/box.png");
+}
+
+[data-ui-icon="brain"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/brain.png");
+}
+
+[data-slot="web-tool-link"] > svg {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/browser.png");
+}
+
+.codicon.codicon-browser::before,
+.codicon.codicon-globe::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/browser.png");
+}
+
+[data-ui-icon="circle-x"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/cancel.png");
+}
+
+.codicon.codicon-error::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/cancel.png");
+}
+
+[data-ui-icon="circle-ban-sign"],
+svg[data-slot="tool-error-card-ban"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/cancel-2.png");
+}
+
+[data-ui-icon="edit"],
+[data-ui-icon="edit-small-2"],
+[data-ui-icon="pencil-line"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/canvas.png");
+}
+
+.codicon.codicon-edit::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/canvas.png");
+}
+
+[data-ui-icon="review"],
+[data-ui-icon="review-active"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/changes.png");
+}
+
+.codicon.codicon-git-compare::before,
+.codicon.codicon-git-pull-request::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/changes.png");
+}
+
+[data-ui-icon="check"],
+[data-ui-icon="check-small"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/check.png");
+}
+
+.codicon.codicon-check::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/check.png");
+}
+
+.codicon.codicon-check-all::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/check-all.png");
+}
+
+[data-ui-icon="checklist"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/checklist.png");
+}
+
+.codicon.codicon-checklist::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/checklist.png");
+}
+
+[data-ui-icon="chevron-right"],
+svg[data-slot="basic-tool-v2-chevron"],
+svg[data-slot="menu-v2-item-chevron"],
+svg[data-slot="tool-error-card-chevron"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/chevron.png");
+}
+
+.codicon.codicon-chevron-right::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/chevron.png");
+}
+
+[data-ui-icon="chevron-down"],
+[data-ui-icon="outline-chevron-down"],
+svg[data-slot="accordion-v2-chevron"],
+[data-slot="select-v2-chevron"] svg {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/chevron-down.png");
+}
+
+.codicon.codicon-chevron-down::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/chevron-down.png");
+}
+
+[data-ui-icon="chevron-left"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/chevron-left.png");
+}
+
+.codicon.codicon-chevron-left::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/chevron-left.png");
+}
+
+[data-ui-icon="clock"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/clock.png");
+}
+
+[data-ui-icon="close"],
+[data-ui-icon="close-small"],
+[data-ui-icon="outline-xmark"],
+[data-ui-icon="xmark-small"],
+[data-slot="dialog-close-button"] > svg,
+[data-slot="tabs-v2-close-button"] > svg,
+[data-slot="toast-v2-close-button"] > svg {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/close.png");
+}
+
+.codicon.codicon-close::before,
+.codicon.codicon-chrome-close::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/close.png");
+}
+
+.codicon.codicon-layout-sidebar-right-off::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/close-pane.png");
+}
+
+.codicon.codicon-cloud::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/cloud.png");
+}
+
+[data-ui-icon="fork"],
+[data-ui-icon="branch"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/code-fork.png");
+}
+
+.codicon.codicon-git-branch::before,
+.codicon.codicon-repo-forked::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/code-fork.png");
+}
+
+[data-ui-icon="collapse"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/collapse.png");
+}
+
+.codicon.codicon-screen-normal::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/collapse.png");
+}
+
+.codicon.codicon-compass::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/compass.png");
+}
+
+[data-ui-icon="monitor"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/computer.png");
+}
+
+[data-ui-icon="copy"],
+[data-ui-icon="outline-copy"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/copy.png");
+}
+
+.codicon.codicon-copy::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/copy.png");
+}
+
+[data-ui-icon="window-cursor"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/cursor.png");
+}
+
+[data-ui-icon="discord"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/discord.png");
+}
+
+[data-ui-icon="disconnect"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/disconnected.png");
+}
+
+.codicon.codicon-book::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/docs.png");
+}
+
+[data-ui-icon="chevron-double-right"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/double-right.png");
+}
+
+[data-ui-icon="download"],
+[data-ui-icon="arrow-down-to-line"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/download.png");
+}
+
+[data-ui-icon="enter"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/enter-key.png");
+}
+
+[data-ui-icon="warning"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/error.png");
+}
+
+[data-ui-icon="expand"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/expand.png");
+}
+
+.codicon.codicon-screen-full::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/expand.png");
+}
+
+[data-ui-icon="square-arrow-top-right"],
+[data-ui-icon="outline-square-arrow"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/external-link.png");
+}
+
+.codicon.codicon-link-external::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/external-link.png");
+}
+
+.codicon.codicon-thumbsup::before,
+.codicon.codicon-thumbsup-filled::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/facebook-like.png");
+}
+
+.codicon.codicon-file::before,
+.codicon.codicon-files::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/files.png");
+}
+
+[data-ui-icon="open-file"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/folder.png");
+}
+
+.codicon.codicon-folder-opened::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/folder.png");
+}
+
+[data-ui-icon="folder"],
+[data-ui-icon="folder-add-left"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/folder-closed.png");
+}
+
+.codicon.codicon-folder::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/folder-closed.png");
+}
+
+[data-ui-icon="github"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/github.png");
+}
+
+[data-ui-icon="help"],
+[data-slot="field-v2-label-info"] > svg {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/help.png");
+}
+
+.codicon.codicon-history::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/history.png");
+}
+
+[data-ui-icon="home"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/home.png");
+}
+
+.codicon.codicon-zap::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/lightning-bolt.png");
+}
+
+[data-ui-icon="link"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/link.png");
+}
+
+.codicon.codicon-link::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/link.png");
+}
+
+[data-ui-icon="bullet-list"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/list.png");
+}
+
+.codicon.codicon-lock::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/lock.png");
+}
+
+[data-ui-icon="menu"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/menu.png");
+}
+
+[data-ui-icon="unified"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/merge.png");
+}
+
+.codicon.codicon-mic::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/microphone.png");
+}
+
+[data-ui-icon="dash"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/minus-math.png");
+}
+
+.codicon.codicon-chrome-minimize::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/minus-math.png");
+}
+
+[data-ui-icon="models"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/models.png");
+}
+
+[data-ui-icon="outline-dots"],
+[data-slot="line-comment-v2-overflow"] > svg {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/more.png");
+}
+
+.codicon.codicon-ellipsis::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/more.png");
+}
+
+[data-ui-icon="speech-bubble"],
+[data-ui-icon="bubble-5"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/new-chat.png");
+}
+
+.codicon.codicon-comment-discussion::before,
+.codicon.codicon-comment::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/new-chat.png");
+}
+
+.codicon.codicon-bell::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/notifications.png");
+}
+
+[data-ui-icon="circle-check"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/ok.png");
+}
+
+.codicon.codicon-pass::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/ok.png");
+}
+
+[data-ui-icon="sliders"],
+[data-ui-icon="outline-sliders"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/personalization.png");
+}
+
+[data-ui-icon="photo"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/picture.png");
+}
+
+.codicon.codicon-run-all::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/play.png");
+}
+
+[data-ui-icon="mcp"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/plug.png");
+}
+
+.codicon.codicon-plug::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/plug.png");
+}
+
+[data-ui-icon="providers"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/providers.png");
+}
+
+.codicon.codicon-key::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/providers.png");
+}
+
+[data-ui-icon="workspace-isolated"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/remote.png");
+}
+
+[data-ui-icon="reset"],
+[data-ui-icon="outline-reset"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/restart.png");
+}
+
+.codicon.codicon-refresh::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/restart.png");
+}
+
+[data-ui-icon="arrow-right"],
+[data-ui-icon="align-right"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/right.png");
+}
+
+.codicon.codicon-arrow-right::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/right.png");
+}
+
+.codicon.codicon-chrome-maximize::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/rounded-square.png");
+}
+
+[data-ui-icon="magnifying-glass"],
+[data-ui-icon="magnifying-glass-menu"],
+[data-slot="session-review-v2-sidebar-filter"] [data-slot="text-input-v2-leading-icon"] > svg {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/search.png");
+}
+
+.codicon.codicon-search::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/search.png");
+}
+
+[data-ui-icon="shield"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/security.png");
+}
+
+[data-ui-icon="sidebar-right"],
+[data-ui-icon="layout-right"],
+[data-ui-icon="layout-right-partial"],
+[data-ui-icon="layout-right-full"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/select-right-column.png");
+}
+
+.codicon.codicon-layout-sidebar-right::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/select-right-column.png");
+}
+
+[data-ui-icon="layout-bottom"],
+[data-ui-icon="layout-bottom-full"],
+[data-ui-icon="layout-bottom-partial"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/select-row.png");
+}
+
+[data-ui-icon="server"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/servers.png");
+}
+
+[data-ui-icon="settings"],
+[data-ui-icon="settings-gear"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/settings.png");
+}
+
+.codicon.codicon-settings-gear::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/settings.png");
+}
+
+[data-ui-icon="share"],
+[data-ui-icon="outline-share"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/share.png");
+}
+
+[data-ui-icon="keyboard"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/shortcuts.png");
+}
+
+[data-ui-icon="sidebar"],
+[data-ui-icon="sidebar-active"],
+[data-ui-icon="layout-left"],
+[data-ui-icon="layout-left-partial"],
+[data-ui-icon="layout-left-full"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/sidebar.png");
+}
+
+[data-ui-icon="selector"],
+[data-ui-icon="chevron-grabber-vertical"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/sort.png");
+}
+
+[data-ui-icon="code"],
+[data-ui-icon="code-lines"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/source-code.png");
+}
+
+.codicon.codicon-code::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/source-code.png");
+}
+
+[data-ui-icon="comment"],
+svg[data-slot="line-comment-icon"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/speech-bubble.png");
+}
+
+[data-ui-icon="gauge"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/speedometer.png");
+}
+
+[data-ui-icon="split"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/split-horizontal.png");
+}
+
+.codicon.codicon-split-horizontal::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/split-horizontal.png");
+}
+
+.codicon.codicon-split-vertical::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/split-vertical.png");
+}
+
+[data-ui-icon="stop"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/stop-squared.png");
+}
+
+.codicon.codicon-debug-stop::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/stop-squared.png");
+}
+
+[data-ui-icon="task"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/task.png");
+}
+
+[data-ui-icon="console"],
+[data-ui-icon="terminal"],
+[data-ui-icon="terminal-active"],
+[data-ui-icon="prompt"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/terminal.png");
+}
+
+.codicon.codicon-terminal::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/terminal.png");
+}
+
+[data-ui-icon="dot-grid"],
+[data-ui-icon="grid-plus"],
+[data-ui-icon="workspace"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/thumbnails.png");
+}
+
+.codicon.codicon-thumbsdown::before,
+.codicon.codicon-thumbsdown-filled::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/thumbs-down.png");
+}
+
+[data-ui-icon="trash"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/trash.png");
+}
+
+.codicon.codicon-trash::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/trash.png");
+}
+
+[data-ui-icon="file-tree"],
+[data-ui-icon="file-tree-active"],
+[data-ui-icon="filetree"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/tree-structure.png");
+}
+
+[data-ui-icon="arrow-undo-down"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/undo.png");
+}
+
+[data-ui-icon="arrow-up"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/up.png");
+}
+
+.codicon.codicon-arrow-up::before {
+  content: "";
+  background-image: url("../assets/workbench-icons/up.png");
+}
+
+[data-ui-icon="cloud-upload"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/upload-to-cloud.png");
+}
+
+[data-ui-icon="eye"] {
+  --liquid-original: none;
+  background-image: url("../assets/workbench-icons/visible.png");
+}

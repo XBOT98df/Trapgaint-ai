@@ -3,6 +3,7 @@ import { Context, Effect, Layer } from "effect"
 
 import { InstanceState } from "@/effect/instance-state"
 import { RuntimeFlags } from "@/effect/runtime-flags"
+import { androidEnvironment } from "@trapgaint-ai/core/system-context/android"
 
 import PROMPT_UNIFIED from "./prompt/unified.txt"
 import PROMPT_PREVIEW from "./prompt/preview.txt"
@@ -218,6 +219,7 @@ const layer = Layer.effect(
             ...(flags.client === "mobile"
               ? [
                   "  The workspace is the app’s private project directory. Use workspace tools for files and searches. The bash tool runs Android sh. Check for commands before relying on desktop programs. Other apps and shared storage require a supported device action or a user-selected file.",
+                  ...androidEnvironment(),
                 ]
               : []),
             `  Today's date: ${new Date().toDateString()}`,

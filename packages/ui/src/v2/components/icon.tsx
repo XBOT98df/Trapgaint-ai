@@ -283,6 +283,7 @@ export function Icon(props: IconProps) {
     <svg
       {...rest}
       data-slot="icon-svg"
+      data-ui-icon={iconName()}
       width={pixelSize}
       height={pixelSize}
       viewBox={icon().viewBox}

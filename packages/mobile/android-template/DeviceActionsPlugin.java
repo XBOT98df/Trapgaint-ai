@@ -8,7 +8,12 @@ import android.graphics.Typeface;
 import android.graphics.pdf.PdfDocument;
 import android.net.Uri;
 import android.os.Build;
+import android.os.ParcelFileDescriptor;
 import android.provider.AlarmClock;
+import android.system.ErrnoException;
+import android.system.Os;
+import android.system.OsConstants;
+import android.system.StructStat;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.StaticLayout;
@@ -22,19 +27,22 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Foreground actions requested from the chat UI. No scheduling or filesystem paths cross the bridge. */
+/** Foreground actions requested from the chat UI. Android owns all export destinations. */
 @CapacitorPlugin(name = "DeviceActions")
 public class DeviceActionsPlugin extends Plugin {
     private static final int WIDTH = 595, HEIGHT = 842, MARGIN = 48;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private StaticLayout layout;
     private List<Integer> pages;
+    private ParcelFileDescriptor download;
 
     @PluginMethod
     public void openAlarm(PluginCall call) {
@@ -66,9 +74,85 @@ public class DeviceActionsPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void saveDownload(PluginCall call) {
+        io.execute(() -> {
+            if (layout != null || download != null) {
+                call.reject("DOWNLOAD_BUSY", "DOWNLOAD_BUSY");
+                return;
+            }
+            try {
+                File source = DeviceActions.download(getContext().getFilesDir(), call.getString("filepath"), call.getInt("bytes"));
+                // Keep the approved file open while the picker is visible. Never reopen a replaced path.
+                download = ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY);
+                checkDownload(call);
+                Intent picker = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType(DeviceActions.downloadMime(call.getString("mime")))
+                    .putExtra(Intent.EXTRA_TITLE, source.getName());
+                getActivity().runOnUiThread(() -> {
+                    try {
+                        if (!bridge.getApp().isActive()) throw new IllegalStateException();
+                        startActivityForResult(call, picker, "downloadDestination");
+                    } catch (RuntimeException unavailable) {
+                        io.execute(this::clearDownload);
+                        call.reject("DOWNLOAD_UNAVAILABLE", "DOWNLOAD_UNAVAILABLE");
+                    }
+                });
+            } catch (IOException | ErrnoException | RuntimeException error) {
+                clearDownload();
+                call.reject("INVALID_DOWNLOAD", "INVALID_DOWNLOAD");
+            }
+        });
+    }
+
+    private void checkDownload(PluginCall call) throws IOException, ErrnoException {
+        if (download == null) throw new IOException();
+        StructStat file = Os.fstat(download.getFileDescriptor());
+        if (!OsConstants.S_ISREG(file.st_mode) || file.st_nlink != 1 || file.st_size != call.getInt("bytes")
+                || !Os.readlink("/proc/self/fd/" + download.getFd()).equals(call.getString("filepath"))) throw new IOException();
+    }
+
+    @ActivityCallback
+    private void downloadDestination(PluginCall call, ActivityResult result) {
+        io.execute(() -> {
+            try {
+                if (call == null) return;
+                if (result.getResultCode() == Activity.RESULT_CANCELED) {
+                    call.resolve(new JSObject().put("saved", false));
+                    return;
+                }
+                Uri uri = result.getData() == null ? null : result.getData().getData();
+                if (result.getResultCode() != Activity.RESULT_OK || uri == null
+                        || !"content".equals(uri.getScheme())) throw new IOException();
+                checkDownload(call);
+                try (InputStream input = new ParcelFileDescriptor.AutoCloseInputStream(download);
+                     OutputStream output = getContext().getContentResolver().openOutputStream(uri, "wt")) {
+                    if (output == null) throw new IOException();
+                    DeviceActions.copyDownload(input, output, call.getInt("bytes"));
+                }
+                call.resolve(new JSObject().put("saved", true));
+            } catch (IOException | ErrnoException | RuntimeException error) {
+                if (call != null) call.reject("DOWNLOAD_FAILED", "DOWNLOAD_FAILED");
+            } finally {
+                clearDownload();
+            }
+        });
+    }
+
+    private void clearDownload() {
+        if (download == null) return;
+        try {
+            download.close();
+        } catch (IOException ignored) {
+        } finally {
+            download = null;
+        }
+    }
+
+    @PluginMethod
     public void savePdf(PluginCall call) {
         io.execute(() -> {
-            if (layout != null) {
+            if (layout != null || download != null) {
                 call.reject("PDF_BUSY", "PDF_BUSY");
                 return;
             }
@@ -187,6 +271,7 @@ public class DeviceActionsPlugin extends Plugin {
     @Override
     protected void handleOnDestroy() {
         io.execute(this::clear);
+        io.execute(this::clearDownload);
         io.shutdown();
     }
 }

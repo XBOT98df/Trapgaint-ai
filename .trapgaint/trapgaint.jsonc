@@ -7,7 +7,7 @@
       "npm": "@ai-sdk/openai-compatible",
       "api": "https://api.tokenrouter.com/v1",
       "options": {
-        "apiKey": "sk-vk4ziYEdBetjAjfn4e6duNPD0XCeF9ntpSNJlSunWiyVIjc9",
+        "apiKey": "",
         "baseURL": "https://api.tokenrouter.com/v1"
       },
       "models": {
@@ -59,7 +59,7 @@
       "npm": "@ai-sdk/anthropic",
       "api": "https://api.justwoker.icu/v1",
       "options": {
-        "apiKey": "sk-AoF5O0jQBjekuNOdxZ7m7gGKlnO4WqJBZhYuCt2FFFPld3gl",
+        "apiKey": "",
         "baseURL": "https://api.justwoker.icu/v1",
         "headers": {
           "anthropic-beta": "interleaved-thinking-2025-05-14,fine-grained-tool-streaming-2025-05-14"
@@ -96,7 +96,7 @@
       }
     },
     "openai": {
-      "apiKey": "sk-hoEwMXB80tOXBmx52skXPgG8EcCNU5FaS3ho8e6AuigWMt0h"
+      "apiKey": ""
     }
   },
   "permission": {},

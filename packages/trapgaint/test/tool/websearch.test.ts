@@ -98,6 +98,33 @@ describe("websearch MCP response parser", () => {
     }),
   )
 
+  it.effect("preserves links from later search results after a progress notification", () =>
+    Effect.gen(function* () {
+      const progress = JSON.stringify({ jsonrpc: "2.0", method: "notifications/progress", params: { progress: 1 } })
+      const results = JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        result: {
+          content: [
+            { type: "text", text: "Release notes" },
+            { type: "image", mimeType: "image/png", data: "" },
+            { type: "text", text: "https://example.test/release-notes" },
+          ],
+        },
+      })
+      const result = yield* parseResponse(`data: ${progress}\r\n\r\ndata:${results}\r\n\r\n`)
+      expect(result).toBe("Release notes\n\nhttps://example.test/release-notes")
+    }),
+  )
+
+  it.effect("surfaces an MCP tool failure without presenting the error text as search results", () =>
+    Effect.gen(function* () {
+      const result = { isError: true, content: [{ type: "text", text: "internal details" }] }
+      const failure = yield* Effect.flip(parseResponse(JSON.stringify({ jsonrpc: "2.0", id: 1, result })))
+      expect(failure.message).toBe("Search provider failed")
+    }),
+  )
+
   it.effect("parses SSE JSON-RPC responses", () =>
     Effect.gen(function* () {
       const result = yield* parseResponse(`event: message\ndata: ${payload}\n\n`)

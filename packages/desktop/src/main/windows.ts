@@ -4,6 +4,7 @@ import type { DesktopTheme } from "@trapgaint-ai/ui/theme/types"
 import oc2ThemeJson from "../../../ui/src/theme/themes/oc-2.json"
 import { randomUUID } from "node:crypto"
 import { rmSync } from "node:fs"
+import { release } from "node:os"
 import { app, BrowserWindow, dialog, net, nativeImage, nativeTheme, protocol, shell } from "electron"
 import { dirname, isAbsolute, join, relative, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
@@ -64,6 +65,9 @@ const registry = createWindowRegistry<BrowserWindow>({
 const titlebarHeight = 40
 const maxZoomLevel = 10
 const minZoomLevel = 0.2
+const androidPreview = !app.isPackaged && process.env.TRAPGAINT_DESKTOP_ANDROID === "1"
+const vibrancy = !androidPreview && process.platform === "darwin"
+const mica = !androidPreview && process.platform === "win32" && Number(release().split(".")[2]) >= 22621
 
 export function setRelaunchHandler(handler: () => void) {
   relaunchHandler = handler
@@ -76,7 +80,7 @@ export function setAppQuitting(quitting = true) {
 export function setBackgroundColor(color: string) {
   backgroundColor = color
   BrowserWindow.getAllWindows().forEach((win) => {
-    win.setBackgroundColor(color)
+    win.setBackgroundColor(windowIDs.has(win) ? windowBackground(titlebarThemes.get(win)?.mode) : color)
     if (process.platform === "darwin") win.invalidateShadow()
   })
 }
@@ -98,8 +102,11 @@ function tone() {
   return nativeTheme.shouldUseDarkColors ? "dark" : "light"
 }
 
-function defaultBackgroundColor() {
-  return oc2Background[tone()]
+function windowBackground(mode: TitlebarTheme["mode"] = tone()) {
+  // Electron uses AARRGGBB. Leave the native material visible behind the dark workbench.
+  if (mode === "dark" && vibrancy) return "#40000000"
+  if (mode === "dark" && mica) return "#00000000"
+  return backgroundColor ?? oc2Background[mode]
 }
 
 function overlay(theme: Partial<TitlebarTheme> = {}, zoom = 1) {
@@ -120,6 +127,7 @@ export function setTitlebar(win: BrowserWindow, theme: Partial<TitlebarTheme> = 
   // "system" (not the resolved mode) or prefers-color-scheme stops tracking
   // OS appearance changes in the renderer.
   nativeTheme.themeSource = theme.scheme ?? theme.mode ?? "dark"
+  if (vibrancy || mica) win.setBackgroundColor(windowBackground(theme.mode))
   updateTitlebar(win)
 }
 
@@ -166,7 +174,6 @@ export function setDockIcon() {
 }
 
 export function createMainWindow(id: string = randomUUID()) {
-  const androidPreview = !app.isPackaged && process.env.TRAPGAINT_DESKTOP_ANDROID === "1"
   const state = androidPreview
     ? undefined
     : windowState({
@@ -175,7 +182,6 @@ export function createMainWindow(id: string = randomUUID()) {
         defaultHeight: 800,
       })
 
-  const mode = tone()
   const win = new BrowserWindow({
     x: state?.x,
     y: state?.y,
@@ -185,9 +191,12 @@ export function createMainWindow(id: string = randomUUID()) {
     autoHideMenuBar: true,
     title: "TrapGaint",
     icon: iconPath(),
-    backgroundColor: backgroundColor ?? defaultBackgroundColor(),
-    ...(process.platform === "darwin" && !androidPreview
+    backgroundColor: windowBackground(),
+    backgroundMaterial: mica ? "mica" : undefined,
+    ...(vibrancy
       ? {
+          vibrancy: "sidebar" as const,
+          visualEffectState: "active" as const,
           titleBarStyle: "hidden" as const,
           trafficLightPosition: { x: 14, y: 14 },
         }
@@ -200,6 +209,7 @@ export function createMainWindow(id: string = randomUUID()) {
       : {}),
     webPreferences: {
       preload: join(root, "../preload/index.js"),
+      additionalArguments: vibrancy || mica ? ["--workbench-material"] : [],
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,

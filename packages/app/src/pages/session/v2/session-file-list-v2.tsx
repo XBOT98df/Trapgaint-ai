@@ -1,4 +1,5 @@
 import { FileIcon } from "@trapgaint-ai/ui/file-icon"
+import { DiffChanges } from "@trapgaint-ai/ui/v2/diff-changes-v2"
 import "@trapgaint-ai/ui/v2/file-tree-v2.css"
 import { getDirectory, getFilename } from "@trapgaint-ai/core/util/path"
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js"
@@ -43,6 +44,7 @@ export function SessionFileListV2(props: {
   active?: string
   highlighted?: string
   kinds?: ReadonlyMap<string, Kind>
+  changes?: ReadonlyMap<string, { additions: number; deletions: number }>
   id?: string
   role?: "listbox"
   optionID?: (path: string) => string
@@ -51,6 +53,7 @@ export function SessionFileListV2(props: {
 }) {
   const active = () => normalizePath(props.active ?? "")
   const highlighted = () => normalizePath(props.highlighted ?? "")
+  const changes = (path: string) => props.changes?.get(normalizePath(path))
   const normalized = createMemo(() => props.files.map(normalizePath))
   const [root, setRoot] = createSignal<HTMLDivElement>()
   const [focused, setFocused] = createSignal<string>()
@@ -153,6 +156,9 @@ export function SessionFileListV2(props: {
                           {kindLabel(value())}
                         </span>
                       )}
+                    </Show>
+                    <Show when={changes(path)}>
+                      {(value) => <DiffChanges class="session-review-v2-change-stats" changes={value()} />}
                     </Show>
                   </button>
                 </div>

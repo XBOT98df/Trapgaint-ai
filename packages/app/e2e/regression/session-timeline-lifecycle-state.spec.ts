@@ -49,6 +49,19 @@ test("shows and expands a running shell command without shimmering it", async ({
   await expect(tool.locator('[data-slot="bash-pre"]')).toContainText("still running")
 })
 
+test("replaces the thinking row with a short final reply at the same position", async ({ page }) => {
+  const assistant = assistantMessage([], { completed: false })
+  const timeline = await setupTimeline(page, { messages: [userMessage(), assistant] })
+  const progress = page.locator('[data-timeline-row="Thinking"]')
+  await expect(progress).toBeVisible()
+  await timeline.send(partUpdated(textPart("prt_short_reply", "The task is complete.")))
+  await timeline.send(messageUpdated(completedAssistantInfo(assistant.info)))
+  await timeline.send(status("idle"))
+
+  await expect(page.getByText("The task is complete.", { exact: true })).toBeVisible()
+  await expect(progress).toHaveCount(0)
+})
+
 test("transitions thinking and hidden reasoning through busy to idle", async ({ page }) => {
   const reasoningID = "prt_reasoning_hidden"
   const assistant = assistantMessage(

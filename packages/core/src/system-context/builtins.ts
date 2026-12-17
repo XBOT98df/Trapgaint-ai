@@ -8,6 +8,7 @@ import { InstructionContext } from "../instruction-context"
 import { SystemContextRegistry } from "./registry"
 import { FSUtil } from "../fs-util"
 import { Global } from "../global"
+import { androidEnvironment } from "./android"
 
 const builtIns = Layer.effectDiscard(
   Effect.gen(function* () {
@@ -19,6 +20,7 @@ const builtIns = Layer.effectDiscard(
       `  Workspace root folder: ${location.project.directory}`,
       `  Is directory a git repo: ${location.vcs?.type === "git" ? "yes" : "no"}`,
       `  Platform: ${process.platform}`,
+      ...androidEnvironment(),
       "</env>",
     ].join("\n")
     const context = SystemContext.combine([

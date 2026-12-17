@@ -1,8 +1,11 @@
 export * from "./gen/types.gen.js"
 
 import { createClient } from "./gen/client/client.gen.js"
+import { mergeHeaders } from "./gen/client/utils.gen.js"
+import { createSseClient } from "./server-sent-events.js"
 import { type Config } from "./gen/client/types.gen.js"
 import { TrapgaintClient } from "./gen/sdk.gen.js"
+import { checkResponse, defaultBaseUrl, fetchRequest, locationHeaders } from "./client-options.js"
 import { wrapClientError } from "./error-interceptor.js"
 export { type Config as TrapgaintClientConfig, TrapgaintClient }
 
@@ -31,27 +34,37 @@ function rewrite(request: Request, directory?: string) {
 }
 
 export function createTrapgaintClient(config?: Config & { directory?: string }) {
-  if (!config?.fetch) {
-    const customFetch: any = (req: any) => {
-      // @ts-ignore
-      req.timeout = false
-      return fetch(req)
-    }
-    config = {
-      ...config,
-      fetch: customFetch,
-    }
+  const options = {
+    ...config,
+    baseUrl: config?.baseUrl ?? defaultBaseUrl,
+    headers: locationHeaders(config),
+    fetch: config?.fetch ?? fetchRequest,
   }
-
-  if (config?.directory) {
-    config.headers = {
-      ...config.headers,
-      "x-trapgaint-directory": encodeURIComponent(config.directory),
-    }
-  }
-
-  const client = createClient(config)
-  client.interceptors.request.use((request) => rewrite(request, config?.directory))
+  const client = createClient(options)
+  client.interceptors.request.use((request) => rewrite(request, options.directory))
+  client.interceptors.response.use(checkResponse)
   client.interceptors.error.use(wrapClientError)
+  // The frozen v1 generator bypasses fetch and request interceptors for subscriptions.
+  client.get.sse = async (request) => {
+    const config = client.getConfig()
+    const opts = {
+      ...config,
+      ...request,
+      method: "GET" as const,
+      headers: mergeHeaders(config.headers, request.headers),
+    }
+    await opts.requestValidator?.(opts)
+    return createSseClient({
+      ...opts,
+      body: undefined,
+      url: client.buildUrl({
+        url: opts.url,
+        baseUrl: opts.baseUrl,
+        query: opts.query,
+        querySerializer: opts.querySerializer,
+      }),
+      onRequest: async (url, init) => rewrite(new Request(url, init), options.directory),
+    })
+  }
   return new TrapgaintClient({ client })
 }

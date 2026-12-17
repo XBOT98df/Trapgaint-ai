@@ -43,7 +43,7 @@ export const resolve = Effect.fn("SessionTools.resolve")(function* (input: {
   agent: Agent.Info
   model: Provider.Model
   session: Session.Info
-  processor: Pick<SessionProcessor.Handle, "message" | "updateToolCall" | "completeToolCall">
+  processor: Pick<SessionProcessor.Handle, "message" | "startToolCall" | "updateToolCall" | "completeToolCall">
   bypassAgentCheck: boolean
   messages: SessionV1.WithParts[]
   promptOps: TaskPromptOps
@@ -62,47 +62,50 @@ export const resolve = Effect.fn("SessionTools.resolve")(function* (input: {
   const enabled = MessageV2.latest(input.messages).user?.tools
   const remote = Permission.visibleTools(yield* mcp.tools(), ruleset)
 
-  const context = (args: Record<string, unknown>, options: ToolExecutionOptions): Tool.Context => ({
-    sessionID: input.session.id,
-    abort: options.abortSignal!,
-    messageID: input.processor.message.id,
-    callID: options.toolCallId,
-    extra: { model: input.model, bypassAgentCheck: input.bypassAgentCheck, promptOps: input.promptOps },
-    agent: input.agent.name,
-    messages: input.messages,
-    metadata: (val) =>
-      input.processor.updateToolCall(options.toolCallId, (match) => {
-        if (!["running", "pending"].includes(match.state.status)) return match
-        return {
-          ...match,
-          state: {
-            // A progress update carries only the fields the tool is changing, so
-            // keep what an earlier update streamed instead of clearing it: shell
-            // reports its title once and its output many times.
-            title: val.title ?? (match.state.status === "running" ? match.state.title : undefined),
-            metadata: val.metadata ?? (match.state.status === "running" ? match.state.metadata : undefined),
-            status: "running",
-            input: args,
-            // This rebuilds the whole state, and it used to stamp `time.start` with
-            // `Date.now()` every time — so a tool that reports progress more than once
-            // (shell streaming output, task) had its start pushed forward on each update
-            // and the duration the user finally sees was measured from the last one.
-            // `pending` carries no `time`, so first transition still starts the clock.
-            // Same rule the running-tool branch in processor.ts applies.
-            time: { start: "time" in match.state ? match.state.time.start : Date.now() },
-          },
-        }
-      }),
-    ask: (req) =>
-      permission
-        .ask({
-          ...req,
-          sessionID: input.session.id,
-          tool: { messageID: input.processor.message.id, callID: options.toolCallId },
-          ruleset,
-        })
-        .pipe(Effect.orDie),
-  })
+  const context = (args: Record<string, unknown>, options: ToolExecutionOptions): Tool.Context => {
+    input.processor.startToolCall(options.toolCallId)
+    return {
+      sessionID: input.session.id,
+      abort: options.abortSignal!,
+      messageID: input.processor.message.id,
+      callID: options.toolCallId,
+      extra: { model: input.model, bypassAgentCheck: input.bypassAgentCheck, promptOps: input.promptOps },
+      agent: input.agent.name,
+      messages: input.messages,
+      metadata: (val) =>
+        input.processor.updateToolCall(options.toolCallId, (match) => {
+          if (!["running", "pending"].includes(match.state.status)) return match
+          return {
+            ...match,
+            state: {
+              // A progress update carries only the fields the tool is changing, so
+              // keep what an earlier update streamed instead of clearing it: shell
+              // reports its title once and its output many times.
+              title: val.title ?? (match.state.status === "running" ? match.state.title : undefined),
+              metadata: val.metadata ?? (match.state.status === "running" ? match.state.metadata : undefined),
+              status: "running",
+              input: args,
+              // This rebuilds the whole state, and it used to stamp `time.start` with
+              // `Date.now()` every time — so a tool that reports progress more than once
+              // (shell streaming output, task) had its start pushed forward on each update
+              // and the duration the user finally sees was measured from the last one.
+              // `pending` carries no `time`, so first transition still starts the clock.
+              // Same rule the running-tool branch in processor.ts applies.
+              time: { start: "time" in match.state ? match.state.time.start : Date.now() },
+            },
+          }
+        }),
+      ask: (req) =>
+        permission
+          .ask({
+            ...req,
+            sessionID: input.session.id,
+            tool: { messageID: input.processor.message.id, callID: options.toolCallId },
+            ruleset,
+          })
+          .pipe(Effect.orDie),
+    }
+  }
 
   const definitions = yield* registry.tools({
     modelID: ModelV2.ID.make(input.model.api.id),

@@ -1,0 +1,48 @@
+# TrapGaint
+
+> TrapGaint is an AI coding harness for desktop and Android. It brings model-provider settings, Build and Plan agents, workspace tools, and workflow customization into a coding workbench.
+
+Canonical website: https://trapgaint.bond
+Latest downloads: https://trapgaint.bond/download
+Release history: https://trapgaint.bond/changelog
+
+## Available apps
+
+- Windows x64 desktop installer: https://trapgaint.bond/download/latest/trapgaint-desktop-win-x64.exe
+- macOS Apple silicon desktop installer: https://trapgaint.bond/download/latest/trapgaint-desktop-mac-arm64.dmg
+- Android arm64 APK: https://trapgaint.bond/download/latest/trapgaint-android-arm64.apk
+
+## Product
+
+- [Overview](https://trapgaint.bond/): product summary and entry points.
+- [Desktop](https://trapgaint.bond/desktop): desktop workbench and verified keyboard shortcuts.
+- [Plugins and customization](https://trapgaint.bond/plugins): built-in ways to extend a project.
+- [Automations](https://trapgaint.bond/automations): scheduled local agent tasks and their runtime requirements.
+- [Community](https://trapgaint.bond/community): Discord and project feedback.
+- [Release notes feed](https://trapgaint.bond/changelog.json): machine-readable release history.
+- [RSS feed](https://trapgaint.bond/feed.xml): subscribe to new releases.
+- [Configuration schema](https://trapgaint.bond/config.json): TrapGaint configuration schema.
+- [Terminal configuration schema](https://trapgaint.bond/tui.json): terminal UI settings and keybindings.
+
+## Documentation
+
+- [Docs index](https://trapgaint.bond/docs): installation and first-run guide.
+- [Sessions](https://trapgaint.bond/docs/sessions): sessions, prompts, and delivery behavior.
+- [Android](https://trapgaint.bond/docs/android): install and use the Android app.
+- [Configuration](https://trapgaint.bond/docs/config): project settings and editor validation.
+- [Agents](https://trapgaint.bond/docs/agents): Build, Plan, subagents, and workspace permissions.
+- [Provider setup](https://trapgaint.bond/docs/providers): provider configuration and models.
+- [Runtime](https://trapgaint.bond/docs/runtime): the local session and execution model.
+- [MCP servers](https://trapgaint.bond/docs/mcp-servers): connect MCP tools.
+- [Plugins](https://trapgaint.bond/docs/plugins): extend the app.
+- [Skills](https://trapgaint.bond/docs/skills): reusable SKILL.md workflows.
+- [Rules](https://trapgaint.bond/docs/rules): workspace instructions.
+- [Commands](https://trapgaint.bond/docs/commands): custom slash commands.
+- [Themes](https://trapgaint.bond/docs/themes): appearance preferences.
+- [TypeScript SDK](https://trapgaint.bond/docs/sdk): programmatic access.
+
+## Product notes
+
+- Configure the model provider and credentials you want to use. Provider availability and terms are managed by each provider.
+- The desktop and Android apps include local workspace/session features. TrapGaint does not provide a hosted model gateway in the current public release.
+- The app's docs describe the currently available features and their setup.

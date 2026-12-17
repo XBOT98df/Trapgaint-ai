@@ -138,9 +138,9 @@ export default function Download() {
                 </code>
                 <CopyStatus />
               </button>
-              <button data-component="cli-row" onClick={handleCopyClick("brew install anomalyco/tap/trapgaint")}>
+              <button data-component="cli-row" onClick={handleCopyClick("brew install trapgaint")}>
                 <code>
-                  brew install <strong>anomalyco/tap/trapgaint</strong>
+                  brew install <strong>trapgaint</strong>
                 </code>
                 <CopyStatus />
               </button>

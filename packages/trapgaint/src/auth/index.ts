@@ -4,6 +4,8 @@ import { Effect, Layer, Record, Result, Schema, Context } from "effect"
 import { NonNegativeInt } from "@trapgaint-ai/core/schema"
 import { Global } from "@trapgaint-ai/core/global"
 import { FSUtil } from "@trapgaint-ai/core/fs-util"
+import { Pulse } from "@trapgaint-ai/core/pulse"
+import { PulseAccount } from "@trapgaint-ai/core/pulse-account"
 
 export const OAUTH_DUMMY_KEY = "trapgaint-oauth-dummy-key"
 
@@ -73,19 +75,24 @@ const layer = Layer.effect(
     const set = Effect.fn("Auth.set")(function* (key: string, info: Info) {
       const norm = key.replace(/\/+$/, "")
       const data = yield* all()
+      const previous = data[norm]
       if (norm !== key) delete data[key]
       delete data[norm + "/"]
       yield* fsys
         .writeJson(file, { ...data, [norm]: info }, 0o600)
         .pipe(Effect.mapError(fail("Failed to write auth data")))
+      if (norm === Pulse.id && previous?.type === "api" && (info.type !== "api" || previous.key !== info.key))
+        yield* Effect.promise(() => PulseAccount.logout(previous.key))
     })
 
     const remove = Effect.fn("Auth.remove")(function* (key: string) {
       const norm = key.replace(/\/+$/, "")
       const data = yield* all()
+      const previous = data[norm]
       delete data[key]
       delete data[norm]
       yield* fsys.writeJson(file, data, 0o600).pipe(Effect.mapError(fail("Failed to write auth data")))
+      if (norm === Pulse.id && previous?.type === "api") yield* Effect.promise(() => PulseAccount.logout(previous.key))
     })
 
     return Service.of({ get, all, set, remove })

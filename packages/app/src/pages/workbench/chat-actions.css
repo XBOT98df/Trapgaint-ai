@@ -49,10 +49,6 @@ body[data-workbench-theme] .wb-chat-actions {
 .wb-chat-actions [data-slot="menu-v2-item-shortcut"] {
   color: var(--wb-subtle);
 }
-.wb-chat-actions [role="separator"] {
-  margin: 3px 1px;
-  background: var(--wb-line);
-}
 .wb-chat-actions-empty {
   padding: 6px;
   color: var(--wb-muted);

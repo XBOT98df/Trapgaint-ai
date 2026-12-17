@@ -60,3 +60,17 @@ export function filterReviewFiles(files: string[], query: string) {
   if (!value) return files
   return files.filter((file) => file.toLowerCase().includes(value))
 }
+
+export function preferredReviewDiff(diffs: (SnapshotFileDiff | VcsFileDiff | FileDiffInfo)[]) {
+  const files = diffs.filter(filterRenderableDiff)
+  return (
+    files.find((diff) => diff.patch && /^@@ /m.test(diff.patch))?.file ??
+    files.find(
+      (diff) =>
+        diff.additions + diff.deletions > 0 &&
+        !/\.ds_store$/i.test(diff.file) &&
+        !/^(?:binary files? |git binary patch)/im.test(diff.patch ?? ""),
+    )?.file ??
+    files[0]?.file
+  )
+}

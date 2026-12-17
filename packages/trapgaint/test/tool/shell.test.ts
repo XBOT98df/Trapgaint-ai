@@ -8,6 +8,7 @@ import path from "path"
 import { Config } from "@/config/config"
 import { Shell } from "@trapgaint-ai/core/shell"
 import { ShellTool } from "../../src/tool/shell"
+import { UnifiedExecTool } from "../../src/tool/unified-exec"
 import { Filesystem } from "@/util/filesystem"
 import { provideInstance, testInstanceStoreLayer, tmpdirScoped } from "../fixture/fixture"
 import type { Permission } from "../../src/permission"
@@ -181,6 +182,63 @@ const mustTruncate = (result: {
 }
 
 describe("tool.shell", () => {
+  if (process.platform !== "win32" && Bun.which("npm") && Bun.which("node")) {
+    it.live("mobile shell and unified exec keep server variables out of npm scripts", () =>
+      Effect.gen(function* () {
+        const keys = ["TRAPGAINT_SERVER_PASSWORD", "TRAPGAINT_SERVER_USERNAME", "TRAPGAINT_READY_FILE"]
+        for (const key of keys) {
+          const previous = process.env[key]
+          yield* Effect.addFinalizer(() =>
+            Effect.sync(() => {
+              if (previous === undefined) delete process.env[key]
+              else process.env[key] = previous
+            }),
+          )
+          process.env[key] = "test-only"
+        }
+        const dir = yield* tmpdirScoped()
+        const fs = yield* FSUtil.Service
+        yield* fs.writeJson(path.join(dir, "package.json"), { scripts: { check: "node check.cjs" } })
+        yield* fs.writeFileString(
+          path.join(dir, "check.cjs"),
+          "if (" +
+            JSON.stringify(keys) +
+            ".some(key => Object.hasOwn(process.env, key))) process.exit(42)\nconsole.log('checked')",
+        )
+        yield* runIn(
+          dir,
+          Effect.gen(function* () {
+            const command = "npm --offline --silent run check"
+            const info = yield* UnifiedExecTool
+            const unified = yield* info.init()
+            const once = yield* run({ command })
+            const persistent = yield* unified.execute({ command }, ctx)
+            for (const result of [once, persistent]) {
+              expect(result.metadata.exit).toBe(0)
+              expect(result.output).toContain("checked")
+            }
+            for (const key of keys) expect(process.env[key]).toBe("test-only")
+          }).pipe(Effect.provide(RuntimeFlags.layer({ client: "mobile" }))),
+        )
+      }),
+    )
+  }
+
+  if (process.platform !== "win32" && Bun.which("node")) {
+    it.live("runs node through PATH in a subdirectory when the configured shell is unusable", () =>
+      Effect.gen(function* () {
+        const shell = path.join(yield* tmpdirScoped(), "bash")
+        yield* Effect.promise(() => Bun.write(shell, "not executable", { mode: 0o600 }))
+        const tmp = yield* tmpdirScoped({ config: { shell } })
+        const fs = yield* FSUtil.Service
+        yield* fs.ensureDir(path.join(tmp, "study notes"))
+        const result = yield* runIn(tmp, run({ command: "node -p 'process.cwd()'", workdir: "study notes" }))
+        expect(result.metadata.exit).toBe(0)
+        expect(result.output.trim()).toBe(path.join(tmp, "study notes"))
+      }),
+    )
+  }
+
   each("basic", () =>
     runIn(
       projectRoot,

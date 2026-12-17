@@ -1,20 +1,68 @@
 import { describe, expect, test } from "bun:test"
 import { SessionV1 } from "@trapgaint-ai/core/v1/session"
+import { CrossSpawnSpawner } from "@trapgaint-ai/core/cross-spawn-spawner"
+import { SessionProjector } from "@trapgaint-ai/core/session/projector"
 import { Ripgrep } from "@trapgaint-ai/core/ripgrep"
 import { Effect } from "effect"
 import { AppNodeBuilder } from "@trapgaint-ai/core/effect/app-node-builder"
 import { LayerNode } from "@trapgaint-ai/core/effect/layer-node"
 import { Session } from "@/session/session"
 import { SessionPrompt } from "../../src/session/prompt"
-import { MessageV2 } from "../../src/session/message-v2"
+import { bootstrapReplacement, provideTmpdirServer } from "../fixture/fixture"
 import { testEffect } from "../lib/effect"
+import { TestLLMServer } from "../lib/llm-server"
+import { testProviderConfig } from "../lib/test-provider"
 
 // Skip tests if no API key is available
 const hasApiKey = !!process.env.ANTHROPIC_API_KEY
-const it = testEffect(AppNodeBuilder.build(LayerNode.group([SessionPrompt.node, Session.node, Ripgrep.node])))
+const it = testEffect(
+  AppNodeBuilder.build(
+    LayerNode.group([
+      SessionPrompt.node,
+      Session.node,
+      SessionProjector.node,
+      Ripgrep.node,
+      CrossSpawnSpawner.node,
+      LayerNode.make({ service: TestLLMServer, layer: TestLLMServer.layer, deps: [] }),
+    ]),
+    [bootstrapReplacement],
+  ),
+)
 const live = hasApiKey ? it.instance : it.instance.skip
 
 describe("StructuredOutput Integration", () => {
+  it.live("uses the structured output tool even on a tool-limited final step", () =>
+    provideTmpdirServer(
+      Effect.fnUntraced(function* ({ llm }) {
+        const prompt = yield* SessionPrompt.Service
+        const sessions = yield* Session.Service
+        const session = yield* sessions.create({ title: "Structured answer" })
+        yield* llm.tool("StructuredOutput", { answer: 4 })
+        const result = yield* prompt.prompt({
+          sessionID: session.id,
+          agent: "build",
+          parts: [{ type: "text", text: "What is 2 + 2?" }],
+          format: new SessionV1.OutputFormatJsonSchema({
+            type: "json_schema",
+            schema: { type: "object", properties: { answer: { type: "number" } }, required: ["answer"] },
+            retryCount: 0,
+          }),
+        })
+        expect(result.info).toMatchObject({ role: "assistant", structured: { answer: 4 } })
+        const hits = yield* llm.hits
+        expect(hits[0]?.body.tools).toMatchObject([{ function: { name: "StructuredOutput" } }])
+        expect(hits[0]?.body.tool_choice).toBe("required")
+      }),
+      {
+        config: (url) => ({
+          ...testProviderConfig(url),
+          model: "test/test-model",
+          agent: { build: { steps: 1 } },
+        }),
+      },
+    ),
+  )
+
   live(
     "produces structured output with simple schema",
     () =>
@@ -31,7 +79,7 @@ describe("StructuredOutput Integration", () => {
               text: "What is 2 + 2? Provide a simple answer.",
             },
           ],
-          format: {
+          format: new SessionV1.OutputFormatJsonSchema({
             type: "json_schema",
             schema: {
               type: "object",
@@ -42,7 +90,7 @@ describe("StructuredOutput Integration", () => {
               required: ["answer"],
             },
             retryCount: 0,
-          },
+          }),
         })
 
         // Verify structured output was captured (only on assistant messages)
@@ -81,7 +129,7 @@ describe("StructuredOutput Integration", () => {
               text: "Tell me about Anthropic company in a structured format.",
             },
           ],
-          format: {
+          format: new SessionV1.OutputFormatJsonSchema({
             type: "json_schema",
             schema: {
               type: "object",
@@ -102,7 +150,7 @@ describe("StructuredOutput Integration", () => {
               required: ["company"],
             },
             retryCount: 0,
-          },
+          }),
         })
 
         // Verify structured output was captured (only on assistant messages)
@@ -146,9 +194,9 @@ describe("StructuredOutput Integration", () => {
               text: "Say hello.",
             },
           ],
-          format: {
+          format: new SessionV1.OutputFormatText({
             type: "text",
-          },
+          }),
         })
 
         // Verify no structured output (text mode) and no error
@@ -184,7 +232,7 @@ describe("StructuredOutput Integration", () => {
               text: "What is 1 + 1?",
             },
           ],
-          format: {
+          format: new SessionV1.OutputFormatJsonSchema({
             type: "json_schema",
             schema: {
               type: "object",
@@ -194,7 +242,7 @@ describe("StructuredOutput Integration", () => {
               required: ["result"],
             },
             retryCount: 3,
-          },
+          }),
         })
 
         // Get all messages from session

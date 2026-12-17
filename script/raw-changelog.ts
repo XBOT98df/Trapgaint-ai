@@ -22,7 +22,7 @@ type Diff = {
   message: string
 }
 
-const repo = process.env.GH_REPO ?? "anomalyco/trapgaint"
+const repo = process.env.GH_REPO ?? "XBOT98df/Trapgaint-ai"
 const bot = ["actions-user", "github-actions[bot]", "trapgaint", "trapgaint-agent[bot]"]
 const team = [
   ...(await Bun.file(new URL("../.github/TEAM_MEMBERS", import.meta.url))

@@ -5,7 +5,7 @@ export default {
   console: stage === "production" ? "https://trapgaint.studio/auth" : `https://${stage}.trapgaint.studio/auth`,
   email: "help@anoma.ly",
   socialCard: "https://social-cards.sst.dev",
-  github: "https://github.com/anomalyco/trapgaint",
+  github: "https://github.com/XBOT98df/Trapgaint-ai",
   discord: "https://trapgaint.studio/discord",
   headerLinks: [
     { name: "app.header.home", url: "/" },

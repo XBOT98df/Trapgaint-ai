@@ -22,10 +22,10 @@ import { useComments } from "@/context/comments"
 import { useCommand } from "@/context/command"
 import { useLanguage } from "@/context/language"
 import { useLayout } from "@/context/layout"
-import { showWorkbenchAgentPicker } from "@/context/local-agent"
+import { planModeTarget, showWorkbenchAgentPicker } from "@/context/local-agent"
 import { usePermission } from "@/context/permission"
 import { type ImageAttachmentPart, usePrompt } from "@/context/prompt"
-import { isAgentWorkbench, usePlatform } from "@/context/platform"
+import { isAgentWorkbench, isDesktopWorkbench, usePlatform } from "@/context/platform"
 import { useSettings } from "@/context/settings"
 import { useSDK } from "@/context/sdk"
 import { useSync } from "@/context/sync"
@@ -173,7 +173,7 @@ export function PromptInputV2Composer(props: PromptInputV2ComposerProps) {
         }
       />
       <Show when={workbench && !mobile && props.borderUnderlay}>
-        <WorkbenchChatTargets />
+        <WorkbenchChatTargets input={props.controller} />
       </Show>
     </div>
   )
@@ -273,6 +273,7 @@ export function usePromptInputV2Controller(props: PromptInputV2ControllerProps):
   const platform = usePlatform()
   const settings = useSettings()
   const workbench = isAgentWorkbench(platform)
+  const desktop = isDesktopWorkbench(platform)
   const prompt = props.state ?? usePrompt()
   let editor: HTMLDivElement | undefined
   const phone: ReturnType<typeof createPhonePrompt> | undefined =
@@ -549,6 +550,16 @@ export function usePromptInputV2Controller(props: PromptInputV2ControllerProps):
     })),
   )
   const variants = createMemo(() => ["default", ...props.controls.model.selection.variant.list()])
+  const previous = new WeakMap<ReturnType<typeof prompt.capture>, string>()
+  const selectAgent = (value: string) => {
+    const agents = props.controls.agents
+    if (value === agents.current || !agents.options.includes(value)) return
+    if (desktop && value === "plan") previous.set(prompt.capture(), agents.current)
+    if (workbench && !agents.visible && value !== "build" && value !== "plan") {
+      settings.general.setShowCustomAgents(true)
+    }
+    agents.select(value)
+  }
   const controller = createPromptInputV2Controller({
     store: () => prompt.capture().store,
     state: interaction,
@@ -614,6 +625,16 @@ export function usePromptInputV2Controller(props: PromptInputV2ControllerProps):
     },
     view: {
       placeholder: designPlaceholder,
+      onKeyDown(event) {
+        if (!desktop || mode() !== "normal" || interaction[0].popover.type !== "closed") return
+        if (event.defaultPrevented || event.isComposing || event.key !== "Tab" || !event.shiftKey) return
+        if (event.ctrlKey || event.metaKey || event.altKey) return
+        const agents = props.controls.agents
+        const target = planModeTarget(agents.options, agents.current, previous.get(prompt.capture()))
+        if (!target) return
+        event.preventDefault()
+        if (!event.repeat) selectAgent(target)
+      },
       get agent() {
         const visible = workbench
           ? showWorkbenchAgentPicker(settings.general.showAgentPicker(), props.controls.agents.current)
@@ -633,12 +654,7 @@ export function usePromptInputV2Controller(props: PromptInputV2ControllerProps):
                         : name,
                 })),
               current: () => props.controls.agents.current,
-              onSelect: (value: string) => {
-                if (workbench && !props.controls.agents.visible && value !== "build") {
-                  settings.general.setShowCustomAgents(true)
-                }
-                props.controls.agents.select(value)
-              },
+              onSelect: selectAgent,
               keybind: () => command.keybindParts("agent.cycle"),
             }
           : undefined
@@ -663,6 +679,21 @@ export function usePromptInputV2Controller(props: PromptInputV2ControllerProps):
   })
 
   command.register("prompt-input", () => [
+    ...(desktop
+      ? [
+          {
+            id: "prompt.mode.plan",
+            title: language.t("workbench.chat.enterPlan"),
+            category: language.t("command.category.agent"),
+            slash: sync().data.command.some((item) => item.name === "plan") ? undefined : "plan",
+            disabled: mode() !== "normal" || !props.controls.agents.options.includes("plan"),
+            onSelect: () => {
+              selectAgent("plan")
+              controller.restoreFocus()
+            },
+          },
+        ]
+      : []),
     {
       id: "file.attach",
       title: language.t("prompt.action.attachFile"),
@@ -745,17 +776,11 @@ function PromptInputV2ModelControl(props: {
         )}
       </Show>
       <span class="truncate leading-4">{props.modelName}</span>
+      <Show when={props.workbench && props.model.variant.current()}>
+        {(effort) => <span class="model-selector-effort">{effort()}</span>}
+      </Show>
       <span class="-ml-0.5 -mr-1 flex shrink-0">
-        <Show when={props.workbench} fallback={<Icon name="chevron-down" />}>
-          <span
-            class="codicon"
-            classList={{
-              "codicon-lock": !props.paid && !props.model.list().length,
-              "codicon-chevron-down": props.paid || !!props.model.list().length,
-            }}
-            aria-hidden="true"
-          />
-        </Show>
+        <Icon name="chevron-down" />
       </span>
     </>
   )
@@ -773,7 +798,7 @@ function PromptInputV2ModelControl(props: {
         }
       >
         <Show
-          when={props.paid || props.model.list().length > 0}
+          when={props.workbench || props.paid || props.model.list().length > 0}
           fallback={
             <ButtonV2
               data-action="prompt-model"

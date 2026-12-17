@@ -11,6 +11,7 @@ import { ModelV2 } from "@trapgaint-ai/core/model"
 import { Policy } from "@trapgaint-ai/core/policy"
 import { ProviderV2 } from "@trapgaint-ai/core/provider"
 import { AbsolutePath } from "@trapgaint-ai/core/schema"
+import { ConfigProviderOptionsV1 } from "@trapgaint-ai/core/v1/config/provider-options"
 import { location } from "./fixture/location"
 import { testEffect } from "./lib/effect"
 
@@ -100,6 +101,58 @@ describe("CatalogV2", () => {
       expect((yield* catalog.provider.available()).map((provider) => provider.id)).toEqual([providerID])
     }).pipe(Effect.provide(localCatalogLayer))
   })
+
+  it.effect("lists models with configured authentication headers even when their integration is disconnected", () =>
+    Effect.gen(function* () {
+      const catalog = yield* Catalog.Service
+      const integrations = yield* Integration.Service
+      const integrationID = Integration.ID.make("gateway")
+      yield* integrations.transform((editor) => editor.update(integrationID, () => {}))
+      const providers = ["anthropic", "azure", "google", "openai", "openai-compatible"].map((id) =>
+        ProviderV2.ID.make(id),
+      )
+      yield* catalog.transform((editor) => {
+        providers.forEach((providerID) => {
+          const pkg = "@ai-sdk/" + providerID
+          const options = ConfigProviderOptionsV1.get(pkg).provider({ apiKey: "fixture" })
+          editor.provider.update(providerID, (provider) => {
+            provider.integrationID = integrationID
+            provider.api = { type: "aisdk", package: pkg, settings: options.settings }
+            Object.assign(provider.request.headers, options.headers)
+          })
+          editor.model.update(providerID, ModelV2.ID.make("test"), () => {})
+        })
+      })
+
+      expect((yield* catalog.model.available()).map((model) => model.providerID).sort()).toEqual(providers)
+    }),
+  )
+
+  it.effect("ignores blank authentication headers, unrelated headers and disabled providers", () =>
+    Effect.gen(function* () {
+      const catalog = yield* Catalog.Service
+      yield* catalog.transform((editor) => {
+        const headers = {
+          configured: { aUtHoRiZaTiOn: "Bearer fixture" },
+          disabled: { "x-api-key": "fixture" },
+          project: { "OpenAI-Project": "fixture" },
+          blank: { "X-Api-Key": "  " },
+          missing: { Authorization: "Bearer   " },
+        }
+        Object.entries(headers).forEach(([id, values]) => {
+          editor.provider.update(ProviderV2.ID.make(id), (provider) => {
+            provider.integrationID = Integration.ID.make("gateway")
+            provider.disabled = id === "disabled"
+            Object.assign(provider.request.headers, values)
+          })
+        })
+      })
+
+      expect((yield* catalog.provider.available()).map((provider) => provider.id)).toEqual([
+        ProviderV2.ID.make("configured"),
+      ])
+    }),
+  )
 
   it.effect("projects environment connections without a catalog plugin", () =>
     Effect.acquireUseRelease(

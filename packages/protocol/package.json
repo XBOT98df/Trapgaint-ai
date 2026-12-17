@@ -3,7 +3,7 @@
   "name": "@trapgaint-ai/protocol",
   "private": true,
   "type": "module",
-  "license": "PROPRIETARY",
+  "license": "MIT",
   "exports": {
     "./*": "./src/*.ts"
   },

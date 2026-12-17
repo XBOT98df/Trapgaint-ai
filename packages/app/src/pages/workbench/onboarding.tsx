@@ -7,6 +7,7 @@ import { useServerProtocol } from "@/context/server-sdk"
 import { useServerSync } from "@/context/server-sync"
 import { useSettings } from "@/context/settings"
 import { popularProviders } from "@/hooks/use-providers"
+import { pulseID } from "@/hooks/provider-catalog"
 import { ToastRegion } from "@/utils/toast"
 import { OnboardingSteps } from "./onboarding-steps"
 import "./onboarding.css"
@@ -36,6 +37,7 @@ export default function Onboarding() {
   return (
     <>
       <OnboardingSteps
+        signIn={server.isLocal() && providers().some((provider) => provider.id === pulseID && !provider.connected)}
         providers={providers()}
         connect={(id, onConnected) => {
           void dialog.show(() => {

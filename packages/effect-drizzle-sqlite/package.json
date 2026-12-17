@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "name": "@trapgaint-ai/effect-drizzle-sqlite",
   "type": "module",
-  "license": "PROPRIETARY",
+  "license": "MIT",
   "private": true,
   "scripts": {
     "test": "bun test --timeout 30000 --only-failures",

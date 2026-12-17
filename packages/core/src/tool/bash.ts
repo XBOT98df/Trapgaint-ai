@@ -11,6 +11,7 @@ import { LocationMutation } from "../location-mutation"
 import { AppProcess } from "../process"
 import { PermissionV2 } from "../permission"
 import { PositiveInt } from "../schema"
+import { Shell } from "../shell"
 import { ToolRegistry } from "./registry"
 import { Tool } from "./tool"
 import { Tools } from "./tools"
@@ -49,8 +50,9 @@ const Output = Schema.Struct({
 
 type Output = typeof Output.Type
 
-function defaultShell() {
-  if (process.platform === "android") return "/system/bin/sh"
+function commandShell(configured?: string) {
+  if (process.platform === "android") return Shell.androidShell(configured)
+  if (configured) return configured
   if (process.platform === "win32") return process.env.COMSPEC ?? "cmd.exe"
   return "/bin/sh"
 }
@@ -158,13 +160,11 @@ const layer = Layer.effectDiscard(
               if ((yield* fs.stat(target.canonical)).type !== "Directory")
                 return yield* Effect.fail(new Error(`Working directory is not a directory: ${target.canonical}`))
 
-              const entries = yield* config.entries()
-              const shell =
-                Object.assign({}, ...entries.flatMap((entry) => (entry.type === "document" ? [entry.info] : [])))
-                  .shell ?? defaultShell()
+              const shell = commandShell(Config.latest(yield* config.entries(), "shell"))
               const command = ChildProcess.make(input.command, [], {
                 cwd: target.canonical,
                 shell,
+                env: Shell.childEnv(),
                 stdin: "ignore",
                 detached: process.platform !== "win32",
                 forceKillAfter: Duration.seconds(3),

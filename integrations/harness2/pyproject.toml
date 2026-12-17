@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "trapgaint-harness2"
+version = "0.1.0"
+description = "Harness² improvement adapter for Trapgaint"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+  "harness2 @ git+https://github.com/google-research/harness2.git@6868817518876de8fd170c6a8354daca273b6191",
+]
+
+[project.scripts]
+trapgaint-harness2 = "trapgaint_harness2.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -135,6 +135,7 @@ const resolve = Effect.fnUntraced(function* (
     ],
     processor: {
       message: assistant,
+      startToolCall: () => {},
       updateToolCall: () => Effect.succeed(undefined),
       completeToolCall: () => Effect.void,
     },

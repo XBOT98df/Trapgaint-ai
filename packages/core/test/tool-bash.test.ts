@@ -101,6 +101,7 @@ const withTool = <A, E, R>(
   directory: string,
   body: (registry: ToolRegistry.Interface) => Effect.Effect<A, E, R>,
   processLayer: Layer.Layer<AppProcess.Service> = appProcess,
+  configLayer = config,
 ) => {
   const activeLocation = Layer.succeed(
     Location.Service,
@@ -116,7 +117,7 @@ const withTool = <A, E, R>(
           [Location.node, activeLocation],
           [PermissionV2.node, permission],
           [AppProcess.node, processLayer],
-          [Config.node, config],
+          [Config.node, configLayer],
           [ToolOutputStore.node, ToolOutputStore.nodeWithoutConfig],
         ],
       ),
@@ -228,6 +229,48 @@ describe("BashTool", () => {
   )
 
   if (process.platform !== "win32") {
+    if (Bun.which("node")) {
+      it.live("mobile keeps sh and PATH in a relative workdir while excluding server variables", () =>
+        Effect.gen(function* () {
+          reset()
+          const tmp = yield* Effect.acquireRelease(
+            Effect.promise(() => tmpdir()),
+            (dir) => Effect.promise(() => dir[Symbol.asyncDispose]()),
+          )
+          const workdir = "study notes"
+          yield* Effect.promise(() => fs.mkdir(path.join(tmp.path, workdir)))
+          const shell = process.platform === "android" ? "/system/bin/sh" : "/bin/sh"
+          const keys = ["TRAPGAINT_SERVER_PASSWORD", "TRAPGAINT_SERVER_USERNAME", "TRAPGAINT_READY_FILE"]
+          for (const key of [...keys, "TRAPGAINT_CLIENT"]) {
+            const previous = process.env[key]
+            yield* Effect.addFinalizer(() =>
+              Effect.sync(() => {
+                if (previous === undefined) delete process.env[key]
+                else process.env[key] = previous
+              }),
+            )
+            process.env[key] = key === "TRAPGAINT_CLIENT" ? "mobile" : "test-only"
+          }
+          const command =
+            "node -p '" +
+            JSON.stringify(keys) +
+            ".some(key => Object.hasOwn(process.env, key)) ? process.exit(42) : process.cwd()'"
+          const entries = [
+            new Config.Document({ type: "document", info: new Config.Info({ shell }) }),
+            new Config.Document({ type: "document", info: new Config.Info({}) }),
+          ]
+          const settled = yield* withTool(
+            tmp.path,
+            (registry) => settleTool(registry, call({ command, workdir })),
+            LayerNode.compile(AppProcess.node),
+            Layer.succeed(Config.Service, Config.Service.of({ entries: () => Effect.succeed(entries) })),
+          )
+          expect(settled.output?.structured).toMatchObject({ exit: 0 })
+          expect(settled.output?.content[0]).toEqual({ type: "text", text: path.join(tmp.path, workdir) + "\n" })
+        }),
+      )
+    }
+
     it.live("executes a real shell command through AppProcess", () =>
       Effect.acquireUseRelease(
         Effect.promise(() => tmpdir()),

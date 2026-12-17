@@ -1,5 +1,5 @@
 .wb-onboarding {
-  --wb-editor: #191919;
+  --wb-editor: #151517;
   --wb-text: #f5f5f5;
   --wb-muted: color-mix(in srgb, var(--wb-text) 74%, transparent);
   --wb-subtle: color-mix(in srgb, var(--wb-text) 62%, transparent);

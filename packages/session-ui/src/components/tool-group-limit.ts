@@ -11,7 +11,7 @@ export const HIDDEN_TOOLS = new Set(["todowrite"])
 
 /** Addressed to the reader instead of reporting to them. Folding a question into
  *  a summary row is how it goes unanswered. */
-const UNGROUPED_TOOLS = new Set(["question", "create_pdf", "set_alarm"])
+const UNGROUPED_TOOLS = new Set(["question", "create_pdf", "set_alarm", "download"])
 
 /** Kept on its own row for what opening it shows — a subagent's whole transcript.
  *  A call that failed has none of that to show, only its error, so it rejoins the

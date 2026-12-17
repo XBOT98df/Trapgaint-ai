@@ -226,6 +226,7 @@ export function Icon(props: IconProps) {
     >
       <svg
         data-slot="icon-svg"
+        data-ui-icon={local.name}
         classList={{
           ...local.classList,
           [local.class ?? ""]: !!local.class,

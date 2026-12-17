@@ -4,10 +4,11 @@ import { useParams } from "@solidjs/router"
 import { batch, createEffect, createMemo, startTransition } from "solid-js"
 import { createStore } from "solid-js/store"
 import { useModels } from "@/context/models"
+import { isAgentWorkbench, usePlatform } from "@/context/platform"
 import { useSettings } from "@/context/settings"
 import { useProviders } from "@/hooks/use-providers"
 import { Persist, persisted } from "@/utils/persist"
-import { hasCustomAgent, resolveAgent } from "./local-agent"
+import { approvedPlanExit, hasCustomAgent, resolveAgent } from "./local-agent"
 import { cycleModelVariant, getConfiguredAgentVariant, resolveModelVariant } from "./model-variant"
 import { useSDK } from "./sdk"
 import { useSync } from "./sync"
@@ -18,6 +19,7 @@ export type ModelKey = { providerID: string; modelID: string; variant?: string }
 
 type State = {
   agent?: string
+  agentSelectedAt?: number
   model?: ModelKey
   variant?: string | null
 }
@@ -65,6 +67,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
     const providers = useProviders(() => sdk().directory)
     const models = useModels()
     const settings = useSettings()
+    const workbench = isAgentWorkbench(usePlatform())
 
     const id = createMemo(() => params.id || undefined)
     const list = createMemo(() => sync().data.agent.filter((item) => item.mode !== "subagent" && !item.hidden))
@@ -148,6 +151,23 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
       setStore("promoting", undefined)
     })
 
+    if (workbench) {
+      createEffect(() => {
+        const sessionID = id()
+        if (!sessionID || !savedReady()) return
+        const selection = saved.session[sessionID]
+        if (selection?.agent !== "plan") return
+        const target = sync()
+        const session = target.session.get(sessionID)
+        if (!session || session.revert || session.parentID) return
+        // The synthetic user message can arrive before its approval metadata.
+        if (
+          approvedPlanExit({ sessionID, selection, messages: target.data.message[sessionID], parts: target.data.part })
+        )
+          setSaved("session", sessionID, "agent", "build")
+      })
+    }
+
     const configuredModel = () => {
       const configured = sync().data.config.model
       if (!configured) return
@@ -178,13 +198,15 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
       }
     }
 
-    const fallback = createMemo<ModelKey | undefined>(() => configuredModel() ?? recentModel() ?? defaultModel())
+    const fallback = createMemo<ModelKey | undefined>(() => configuredModel() ?? providers.preferred() ?? recentModel() ?? defaultModel())
 
     const agent = {
       list,
       visible: agentsVisible,
       current() {
-        return pickAgent(agentsVisible() ? (scope()?.agent ?? store.current) : "build")
+        const selected = scope()?.agent
+        if (workbench && selected === "plan") return pickAgent(selected)
+        return pickAgent(agentsVisible() ? (selected ?? store.current) : "build")
       },
       set(name: string | undefined) {
         const item = pickAgent(name)
@@ -209,7 +231,11 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
           } satisfies State
           const session = id()
           if (session) {
-            setSaved("session", session, next)
+            // Replaying a previous approval must not override a later manual choice.
+            const agentSelectedAt = workbench
+              ? Math.max(Date.now(), sync().data.message[session]?.at(-1)?.time.created ?? 0)
+              : undefined
+            setSaved("session", session, { ...next, agentSelectedAt })
             return
           }
           setStore("draft", next)

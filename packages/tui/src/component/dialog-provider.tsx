@@ -17,6 +17,7 @@ import { useBindings } from "../keymap"
 import { useClipboard } from "../context/clipboard"
 
 const PROVIDER_PRIORITY: Record<string, number> = {
+  "trapgaint-pulse": -1,
   openai: 0,
   "github-copilot": 1,
   anthropic: 2,

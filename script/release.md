@@ -1,11 +1,11 @@
 # Release TrapGaint for macOS, Windows and Android
 
-One stable GitHub release serves all three apps. The source stays in the private `XBOT98df/Trapgaint-ai` repository. The public `XBOT98df/Trapgaint-updates` repository contains only the pinned README commit, version tags, installers and update metadata. The release workflow builds Apple silicon macOS and Windows x64 packages. Android uses a locally signed arm64 APK so the signing key stays off GitHub.
+The source is published in `XBOT98df/Trapgaint-ai`. The separate public `XBOT98df/Trapgaint-updates` repository contains only a pinned README commit, version tags, installers and update metadata. The release workflow builds Apple silicon macOS and Windows x64 packages. Android uses a locally signed arm64 APK so the signing key stays off GitHub.
 
 ## Prepare the version
 
 1. Set the same new `X.Y.Z` in `packages/desktop/package.json` and `packages/mobile/package.json`. Increase `androidVersionCode` beyond the previous signed release. The first public release for all three platforms is 1.1.2, code 11. Older public releases through 1.1.0 have desktop assets only.
-2. Refresh the lockfile with `bun install --lockfile-only`. Commit the source, assets, release tooling and lockfile to the private repository. Build from the corresponding clean `dev` commit. Keep the APK under the ignored `outputs/` directory.
+2. Refresh the lockfile with `bun install --lockfile-only`. Commit the source, assets, release tooling and lockfile to the public repository. Build from the corresponding clean `dev` commit. Keep the APK under the ignored `outputs/` directory.
 3. Use the existing Android production key. The validator pins the public certificate fingerprint from the 1.0.7 APK. A replacement key will prevent updates to existing installs.
 
 ## Build Android locally
@@ -39,10 +39,12 @@ Set `ANDROID_RELEASE_KEYSTORE` to the production keystore path before signing. E
 
 ## Verify and publish
 
-Use a signed-in GitHub CLI with access to the private repository and its Actions workflows. The private repository's `TRAPGAINT_UPDATES_TOKEN` Actions secret needs Contents write access to the public updates repository.
+Use a signed-in GitHub CLI with access to the public source repository and its Actions workflows. The `TRAPGAINT_UPDATES_TOKEN` Actions secret needs Contents write access to the public updates repository.
+
+The CLI package publisher updates a Homebrew tap only when `TRAPGAINT_HOMEBREW_TAP` is set to its `owner/repo`. Provide `GITHUB_TOKEN` with write access to that repository; without the setting, the tap update is skipped.
 
 - `script/release --check` checks the APK, both versions and the GitHub repositories. It performs read-only GitHub requests and makes no uploads. Supply a different APK path as the last argument if needed.
-- **`script/release` publishes a real release.** Run it only when ready to ship and after pushing the release commit to the private `dev` branch. It compares local HEAD with remote `dev`, stages just the signed APK as a private prerelease named `android-v<version>-<commit>` and verifies GitHub's SHA-256 digest. The private prerelease stays out of Latest. Repeating the command reuses a matching staged file.
+- **`script/release` publishes a real release.** Run it only when ready to ship and after pushing the release commit to the public `dev` branch. It compares local HEAD with remote `dev`, stages just the signed APK as a prerelease named `android-v<version>-<commit>` and verifies GitHub's SHA-256 digest. The prerelease stays out of Latest. Repeating the command reuses a matching staged file.
 - Actions verifies the staged production APK, compares its version code with the previous installer, builds both desktop packages and checks all nine assets. The public draft becomes Latest only after all upload digests match. The Android asset name must remain `trapgaint-android-arm64.apk`. Keep `latest.yml`, `latest-mac.yml` and the desktop artifact names unchanged.
 - If a public draft already exists, inspect it before retrying. The workflow refuses to overwrite a release. To fix a published version, ship a higher version and Android version code.
 

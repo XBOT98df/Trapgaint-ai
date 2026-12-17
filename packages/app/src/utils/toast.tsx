@@ -8,13 +8,14 @@ import {
 } from "@trapgaint-ai/ui/toast"
 import { ToastV2, showToastV2, toasterV2 } from "@trapgaint-ai/ui/v2/toast-v2"
 
-let v2 = false
+let v2: boolean | "workbench" = false
 
-export function setV2Toast(value: boolean) {
+export function setV2Toast(value: boolean | "workbench") {
   v2 = value
 }
 
-export function ToastRegion(props: { v2: boolean }) {
+export function ToastRegion(props: { v2: boolean | "workbench" }) {
+  if (props.v2 === "workbench") return <ToastV2.Region class="wb-toasts" offset={16} gap={8} />
   if (props.v2) return <ToastV2.Region />
   return <Toast.Region />
 }
@@ -41,6 +42,10 @@ export function dismissToast(toastId: number) {
 }
 
 function resolveIcon(icon: IconProps["name"] | undefined, variant: ToastVariant | undefined) {
+  if (v2 === "workbench" && !icon) {
+    if (variant === "error") return <span class="codicon codicon-error" aria-hidden="true" />
+    if (variant === "success") return <span class="codicon codicon-pass" aria-hidden="true" />
+  }
   const name = icon ?? (variant === "success" ? "check" : undefined)
   if (!name) return
   return <Icon name={name} />

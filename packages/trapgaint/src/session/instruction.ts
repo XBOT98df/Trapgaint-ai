@@ -9,6 +9,7 @@ import { InstanceState } from "@/effect/instance-state"
 import { RuntimeFlags } from "@/effect/runtime-flags"
 import { Flag } from "@trapgaint-ai/core/flag/flag"
 import { FSUtil } from "@trapgaint-ai/core/fs-util"
+import { Harness2 } from "@trapgaint-ai/core/harness2"
 import { withTransientReadRetry } from "@/util/effect-http-client"
 import { Global } from "@trapgaint-ai/core/global"
 import type { MessageV2 } from "./message-v2"
@@ -157,7 +158,13 @@ const layer: Layer.Layer<
 
     const system = Effect.fn("Instruction.system")(function* () {
       const config = yield* cfg.get()
+      const ctx = yield* InstanceState.context
       const paths = yield* systemPaths()
+      const learned = yield* Harness2.load({
+        fs,
+        projectDirectory: ctx.project.worktree,
+        directory: ctx.directory,
+      })
       const urls = (config.instructions ?? []).filter(
         (item) => item.startsWith("https://") || item.startsWith("http://"),
       )
@@ -168,6 +175,9 @@ const layer: Layer.Layer<
       return [
         ...Array.from(paths).flatMap((item, i) => (files[i] ? [`Instructions from: ${item}\n${files[i]}`] : [])),
         ...urls.flatMap((item, i) => (remote[i] ? [`Instructions from: ${item}\n${remote[i]}`] : [])),
+        ...(learned
+          ? [`Instructions from: ${learned.path}\n${Harness2.format(learned.content)}`]
+          : []),
       ]
     })
 

@@ -1,5 +1,5 @@
 [data-component="session-preview"] {
-  --preview-target: 26px;
+  --preview-target: 24px;
   container: session-preview / inline-size;
   display: flex;
   flex-direction: column;
@@ -17,7 +17,7 @@
   flex: none;
   align-items: center;
   gap: 2px;
-  padding: 6px 8px;
+  padding: 7px 8px;
   color: var(--v2-text-text-muted);
   border-bottom: 1px solid var(--v2-border-border-base);
 
@@ -48,16 +48,19 @@
     min-width: 0;
     display: flex;
     align-items: center;
-    margin-inline: 4px;
+    margin-inline: 5px;
     padding-inline-start: 10px;
-    background: var(--v2-background-bg-layer-01);
+    background: color-mix(in srgb, var(--v2-text-text-base) 5%, var(--v2-background-bg-base));
     border: 1px solid var(--v2-border-border-muted);
-    border-radius: 8px;
+    border-radius: 7px;
+    &:focus-within {
+      background: var(--v2-background-bg-base);
+    }
   }
   input {
     flex: 1;
     padding-inline-end: 6px;
-    height: var(--preview-target);
+    height: max(26px, var(--preview-target));
     min-width: 0;
     color: inherit;
     background: transparent;
@@ -124,13 +127,13 @@
   overflow-wrap: anywhere;
 
   .codicon {
-    font-size: 26px;
-    margin-bottom: 8px;
+    font-size: 32px;
+    margin-bottom: 10px;
     color: var(--v2-text-text-faint);
   }
   strong {
     color: var(--v2-text-text-base);
-    font: 500 14px/20px var(--wb-font, var(--v2-font-family-sans));
+    font: 500 13px/18px var(--wb-font, var(--v2-font-family-sans));
   }
   p {
     max-width: 260px;

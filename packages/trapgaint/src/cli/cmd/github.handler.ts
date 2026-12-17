@@ -347,8 +347,6 @@ on:
 jobs:
   trapgaint:
     if: |
-      contains(github.event.comment.body, ' /oc') ||
-      startsWith(github.event.comment.body, '/oc') ||
       contains(github.event.comment.body, ' /trapgaint') ||
       startsWith(github.event.comment.body, '/trapgaint')
     runs-on: ubuntu-latest
@@ -364,7 +362,7 @@ jobs:
           persist-credentials: false
 
       - name: Run trapgaint
-        uses: anomalyco/trapgaint/github@latest${envStr}
+        uses: XBOT98df/Trapgaint-ai/github@latest${envStr}
         with:
           model: ${provider}/${model}`,
         )

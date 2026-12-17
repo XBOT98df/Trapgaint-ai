@@ -1,3 +1,4 @@
+import { WorkbenchIcon } from "@/components/workbench-icon"
 import type { Todo } from "@trapgaint-ai/sdk/v2"
 import { AnimatedNumber } from "@trapgaint-ai/ui/animated-number"
 import { Checkbox } from "@trapgaint-ai/ui/checkbox"
@@ -27,24 +28,7 @@ function dot(status: Todo["status"]) {
       />
     )
   }
-  if (status === "completed") {
-    return (
-      <svg
-        viewBox="0 0 24 24"
-        width="11"
-        height="11"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="3.5"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        class="block"
-        style={{ transform: "translateY(0.5px)" }}
-      >
-        <polyline points="20 6 9 17 4 12" />
-      </svg>
-    )
-  }
+  if (status === "completed") return <WorkbenchIcon name="check" size={11} />
   return undefined
 }
 

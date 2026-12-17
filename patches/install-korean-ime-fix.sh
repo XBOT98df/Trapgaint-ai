@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # trapgaint Korean IME Fix Installer
-# https://github.com/anomalyco/trapgaint/issues/14371
+# https://github.com/XBOT98df/Trapgaint-ai/issues/14371
 #
 # Patches trapgaint to prevent Korean (and other CJK) IME last character
 # truncation when pressing Enter in Kitty and other terminals.

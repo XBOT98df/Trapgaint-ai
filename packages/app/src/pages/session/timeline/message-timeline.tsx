@@ -1,3 +1,4 @@
+import { WorkbenchIcon } from "@/components/workbench-icon"
 import {
   createEffect,
   createMemo,
@@ -67,7 +68,7 @@ import { useDialog } from "@trapgaint-ai/ui/context/dialog"
 import { useLanguage } from "@/context/language"
 import { useSessionKey } from "@/pages/session/session-layout"
 import { useServerSDK } from "@/context/server-sdk"
-import { isAgentWorkbench, usePlatform } from "@/context/platform"
+import { isAgentWorkbench, isDesktopWorkbench, usePlatform } from "@/context/platform"
 import { useSettings } from "@/context/settings"
 import { useTabs } from "@/context/tabs"
 import { legacySessionHref, requireServerKey, sessionHref } from "@/utils/session-route"
@@ -83,7 +84,7 @@ import { createTimelineProjection } from "./projection"
 import { MessageComment, SummaryDiff, TimelineRow, TimelineRowMap } from "./rows"
 import { installScrollDebug, scrollDebugEnabled } from "./scroll-debug"
 import type { ThinkingActivity } from "./timeline-row"
-import { filterVirtualIndexes } from "./virtual-items"
+import { createVirtualItemKey, filterVirtualIndexes } from "./virtual-items"
 
 const emptyMessages: MessageType[] = []
 const emptyParts: PartType[] = []
@@ -279,6 +280,8 @@ export function MessageTimeline(props: {
   const coldBottomMount = !initialMeasurements?.length && props.shouldAnchorBottom()
   const platform = usePlatform()
   const workbench = isAgentWorkbench(platform)
+  // Keep the first and last desktop rows clear of the scroll view's 24px fade.
+  const edgePadding = isDesktopWorkbench(platform) ? 24 : 64
 
   const [listRoot, setListRoot] = createSignal<HTMLDivElement>()
   const sessionID = createMemo(() => params.id)
@@ -601,23 +604,7 @@ export function MessageTimeline(props: {
   let resizePinnedIndexes: number[] = []
   let resizePinFrame: number | undefined
   let virtualContent: HTMLDivElement | undefined
-  /* Deliberately one stable function, not a fresh closure per row change. `getItemKey` is a
-     dependency of the virtualiser's measurement memo and is compared by reference, so a new
-     identity invalidates it — and that invalidation also clears `pendingMin`, the hint that
-     lets a rebuild start at the first row which actually moved. The rebuild then walks the
-     whole transcript, calling this for every row and re-deriving every start offset. Options
-     are re-read whenever any reactive one changes, so that was O(all rows) per streaming
-     token, and again on every scroll that flips `followOnAppend`. Reading the rows at call
-     time keeps the identity fixed: only a changed count or a freshly measured row rebuilds,
-     and a resize rebuilds from the row it touched. A row swapped in at an existing index
-     keeps the previous size for one frame and is corrected by its own ResizeObserver, the
-     same way every newly mounted row starts from `estimateSize`. */
-  const itemKey = (index: number) => {
-    // ResizeObserver can report a removed element after its row has left the projection.
-    const row = untrack(timelineRows)[index]
-    if (!row) return `removed:${index}`
-    return TimelineRow.key(row)
-  }
+  const itemKey = createVirtualItemKey(timelineRows)
   /* What an unmeasured row is worth. A flat guess is fine while the transcript is short —
      nothing is unmeasured — and gets worse as it grows: a turn gap and an expanded diff are
      orders of magnitude apart, so thousands of rows all held at 60px put the total height and
@@ -677,7 +664,9 @@ export function MessageTimeline(props: {
       if (virtualContent) virtualContent.style.height = `${instance.getTotalSize()}px`
       elementScroll(offset, options, instance)
     },
-    getItemKey: itemKey,
+    get getItemKey() {
+      return itemKey()
+    },
     /* Core gates its whole preserve-the-reader's-place path on `anchorTo === "end"`, and that
        path is what compensates `scrollOffset` when rows are prepended. Deriving this from "is the
        app following the bottom" turned it off in the one case it exists for — history paged in
@@ -718,8 +707,8 @@ export function MessageTimeline(props: {
       return showHeader() ? 64 : 0
     },
     overscan: 50,
-    paddingEnd: 64,
-    paddingStart: platform.os === "android" ? 16 : 64,
+    paddingEnd: edgePadding,
+    paddingStart: platform.os === "android" ? 16 : edgePadding,
     rangeExtractor: (range) => {
       const id = activeMessageID()
       const active = id ? (messageLastRowIndex().get(id) ?? -1) : -1
@@ -1530,7 +1519,7 @@ export function MessageTimeline(props: {
     const gap = () => {
       const row = input.row()
       if (row._tag !== "AssistantPart") return
-      if (!row.previousAssistantPart) return row.kind === "tool" ? "4px" : "12px"
+      if (!row.previousAssistantPart) return row.kind === "tool" ? "4px" : "var(--timeline-turn-gap, 12px)"
       if (row.previousKind === "tool") return row.kind === "tool" ? "0px" : "6px"
       return row.kind === "tool" ? "2px" : "12px"
     }
@@ -1542,9 +1531,6 @@ export function MessageTimeline(props: {
         data-timeline-row={input.row()._tag}
         classList={{
           "min-w-0 w-full max-w-full": true,
-          // One reading column for the whole transcript, at Claude Code's width:
-          // 768px keeps a line of prose at a length the eye can track instead of
-          // letting it run the width of a 1600px window.
           "md:max-w-3xl": props.centered,
           "md:mx-auto": props.centered,
         }}
@@ -1560,7 +1546,9 @@ export function MessageTimeline(props: {
   const renderTimelineRow = (row: Accessor<TimelineRow.TimelineRow>, onSizeChange?: () => void) => {
     switch (row()._tag) {
       case "TurnGap":
-        return <div data-timeline-row="TurnGap" aria-hidden="true" class="h-6" />
+        return (
+          <div data-timeline-row="TurnGap" aria-hidden="true" style={{ height: "var(--timeline-turn-gap, 24px)" }} />
+        )
       case "CommentStrip": {
         const commentStripRow = row as Accessor<TimelineRowByTag<"CommentStrip">>
         const comments = createMemo(() =>
@@ -1838,13 +1826,7 @@ export function MessageTimeline(props: {
             }}
             onClick={props.onResumeScroll}
           >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path
-                d="M12.3333 8.66665L8 13L3.66667 8.66665M8 12.6667V2.83332"
-                stroke="currentColor"
-                stroke-linecap="square"
-              />
-            </svg>
+            <WorkbenchIcon name="down" size={16} />
           </button>
         </Show>
       </div>
@@ -2334,8 +2316,8 @@ export function MessageTimeline(props: {
             <div
               data-timeline-row="bottom-spacer"
               aria-hidden="true"
-              class="h-16 absolute top-0 left-0 w-full"
-              style={{ transform: `translateY(${virtualizer.getTotalSize() - 64}px)` }}
+              class="absolute bottom-0 left-0 w-full"
+              style={{ height: `${edgePadding}px` }}
             />
           </Show>
         </div>

@@ -3,6 +3,7 @@ import path from "path"
 import { Shell } from "@trapgaint-ai/core/shell"
 import { FSUtil } from "@trapgaint-ai/core/fs-util"
 import { which } from "@trapgaint-ai/core/util/which"
+import { tmpdir } from "./fixture/tmpdir"
 
 const withShell = async (shell: string | undefined, fn: () => void | Promise<void>) => {
   const prev = process.env.SHELL
@@ -21,6 +22,31 @@ const withShell = async (shell: string | undefined, fn: () => void | Promise<voi
 }
 
 describe("shell", () => {
+  test("mobile filters server variables after plugin overrides and keeps runtime settings", () => {
+    const settings = {
+      PATH: "/system/bin:/private/.runtime-bin",
+      LD_LIBRARY_PATH: "/private/lib",
+      HOME: "/private",
+      TMPDIR: "/private/cache",
+      TRAPGAINT_STATE_HOME: "/private",
+      npm_config_script_shell: "/system/bin/sh",
+      PLUGIN_SETTING: "configured",
+    }
+    const extra = {
+      ...settings,
+      TRAPGAINT_SERVER_USERNAME: "test-user",
+      TRAPGAINT_SERVER_PASSWORD: "test-only",
+      TRAPGAINT_READY_FILE: "/private/fixture.json",
+    }
+    const mobile = Shell.childEnv(extra, "mobile")
+    const desktop = Shell.childEnv(extra, "desktop")
+    for (const [key, value] of Object.entries(settings)) expect(mobile[key]).toBe(value)
+    for (const key of ["TRAPGAINT_SERVER_USERNAME", "TRAPGAINT_SERVER_PASSWORD", "TRAPGAINT_READY_FILE"]) {
+      expect(Object.hasOwn(mobile, key)).toBe(false)
+      expect(Object.hasOwn(desktop, key)).toBe(true)
+    }
+  })
+
   test("normalizes shell names", () => {
     expect(Shell.name("/bin/bash")).toBe("bash")
     if (process.platform === "win32") {
@@ -52,6 +78,27 @@ describe("shell", () => {
   test("falls back for terminal-only acceptable shells", () => {
     expect(Shell.name(Shell.acceptable("fish"))).not.toBe("fish")
     expect(Shell.name(Shell.acceptable("nu"))).not.toBe("nu")
+  })
+
+  test("Android selects system sh when the configured desktop shell is unavailable", () => {
+    expect(Shell.androidShell()).toBe("/system/bin/sh")
+    expect(Shell.androidShell("trapgaint-missing-shell")).toBe("/system/bin/sh")
+    expect(Shell.androidShell("fish")).toBe("/system/bin/sh")
+    expect(Shell.androidShell("nu")).toBe("/system/bin/sh")
+    expect(Shell.args("/system/bin/sh", "node -v", "/project")).toEqual(["-c", "node -v"])
+  })
+
+  test.skipIf(process.platform === "win32")("checks shell executability before launching a command", async () => {
+    await using tmp = await tmpdir()
+    const file = path.join(tmp.path, "bash")
+    await Bun.write(file, "not executable", { mode: 0o600 })
+    for (const candidate of [file, path.join(file, "sh")]) {
+      expect(Shell.acceptable(candidate)).not.toBe(candidate)
+      expect(Shell.preferred(candidate)).not.toBe(candidate)
+      expect(Shell.androidShell(candidate)).toBe("/system/bin/sh")
+    }
+    const executable = process.platform === "android" ? "/system/bin/sh" : "/bin/sh"
+    expect(Shell.androidShell(executable)).toBe(executable)
   })
 
   test("builds command args per shell family", () => {

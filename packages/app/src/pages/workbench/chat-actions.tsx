@@ -311,31 +311,26 @@ export function ChatActions(props: {
             each={groups()}
             fallback={<div class="wb-chat-actions-empty">{language.t("workbench.chat.noActions")}</div>}
           >
-            {(group, index) => (
-              <>
-                <Show when={index() > 0}>
-                  <MenuV2.Separator />
-                </Show>
-                <For each={group}>
-                  {(action) => (
-                    <Show when={action.children} fallback={item(action)}>
-                      {(children) => (
-                        <MenuV2.Sub>
-                          <MenuV2.SubTrigger>
-                            <span class={`codicon codicon-${action.icon}`} aria-hidden="true" />
-                            {action.label}
-                          </MenuV2.SubTrigger>
-                          <MenuV2.Portal>
-                            <MenuV2.SubContent class="wb-chat-actions wb-chat-actions-sub">
-                              <For each={children()}>{item}</For>
-                            </MenuV2.SubContent>
-                          </MenuV2.Portal>
-                        </MenuV2.Sub>
-                      )}
-                    </Show>
-                  )}
-                </For>
-              </>
+            {(group) => (
+              <For each={group}>
+                {(action) => (
+                  <Show when={action.children} fallback={item(action)}>
+                    {(children) => (
+                      <MenuV2.Sub>
+                        <MenuV2.SubTrigger>
+                          <span class={`codicon codicon-${action.icon}`} aria-hidden="true" />
+                          {action.label}
+                        </MenuV2.SubTrigger>
+                        <MenuV2.Portal>
+                          <MenuV2.SubContent class="wb-chat-actions wb-chat-actions-sub">
+                            <For each={children()}>{item}</For>
+                          </MenuV2.SubContent>
+                        </MenuV2.Portal>
+                      </MenuV2.Sub>
+                    )}
+                  </Show>
+                )}
+              </For>
             )}
           </For>
         </MenuV2.Content>

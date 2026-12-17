@@ -4,6 +4,10 @@ import { Effect, Stream } from "effect"
 import { EventV2 } from "../event"
 import { ModelsDev } from "../models-dev"
 import { ProviderV2 } from "../provider"
+import { Pulse } from "../pulse"
+import { PulseAccount } from "../pulse-account"
+import { Credential } from "../credential"
+import { Integration } from "../integration"
 
 function released(date: string) {
   const time = Date.parse(date)
@@ -125,6 +129,35 @@ export const ModelsDevPlugin = define({
       Effect.fn(function* (integrations) {
         const data = yield* modelsDev.get()
         for (const item of Object.values(data)) {
+          if (item.id === Pulse.id) {
+            const methodID = Integration.MethodID.make("device")
+            integrations.update(Pulse.id, (integration) => (integration.name = Pulse.provider.name))
+            integrations.method.update({
+              integrationID: Pulse.id,
+              method: { id: methodID, type: "oauth", label: "Sign in to TrapGaint" },
+              authorize: (inputs) =>
+                Effect.gen(function* () {
+                  const attempt = yield* Effect.tryPromise((signal) => PulseAccount.start(inputs.flow === "signup", signal))
+                  return {
+                    mode: "auto" as const,
+                    url: attempt.url,
+                    instructions: attempt.instructions,
+                    callback: Effect.tryPromise((signal) => attempt.poll(signal)).pipe(
+                      Effect.map((token) =>
+                        Credential.OAuth.make({
+                          type: "oauth",
+                          methodID,
+                          access: token.access_token,
+                          refresh: "",
+                          expires: Date.now() + token.expires_in * 1000,
+                        }),
+                      ),
+                    ),
+                  }
+                }),
+            })
+            continue
+          }
           if (item.env.length === 0) continue
           const integrationID = item.id
           integrations.update(integrationID, (integration) => (integration.name = item.name))
@@ -142,6 +175,10 @@ export const ModelsDevPlugin = define({
     yield* ctx.catalog.transform(
       Effect.fn(function* (catalog) {
         const data = yield* modelsDev.get()
+        // Configured defaults are applied later. Catalog.default checks availability before selection.
+        if (data[Pulse.id]?.models[Pulse.modelID] && !catalog.model.default.get()) {
+          catalog.model.default.set(Pulse.id, Pulse.modelID)
+        }
         for (const item of Object.values(data)) {
           const providerID = ProviderV2.ID.make(item.id)
           catalog.provider.update(providerID, (provider) => {

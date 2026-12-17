@@ -4,14 +4,14 @@
   "name": "@trapgaint-ai/http-recorder",
   "description": "Record and replay Effect HTTP client traffic with deterministic cassettes",
   "type": "module",
-  "license": "PROPRIETARY",
+  "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/anomalyco/trapgaint.git",
+    "url": "git+https://github.com/XBOT98df/Trapgaint-ai.git",
     "directory": "packages/http-recorder"
   },
-  "homepage": "https://github.com/anomalyco/trapgaint/tree/dev/packages/http-recorder",
-  "bugs": "https://github.com/anomalyco/trapgaint/issues",
+  "homepage": "https://github.com/XBOT98df/Trapgaint-ai/tree/dev/packages/http-recorder",
+  "bugs": "https://github.com/XBOT98df/Trapgaint-ai/issues",
   "keywords": [
     "effect",
     "http",

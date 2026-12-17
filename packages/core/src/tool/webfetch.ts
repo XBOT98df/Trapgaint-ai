@@ -8,6 +8,7 @@ import TurndownService from "turndown"
 import { makeLocationNode } from "../effect/app-node"
 import { LayerNodePlatform } from "../effect/app-node-platform"
 import { PermissionV2 } from "../permission"
+import { verifiedGet } from "../verified-get"
 import { collectBoundedResponseBody } from "./http-body"
 import { ToolRegistry } from "./registry"
 import { Tool } from "./tool"
@@ -20,7 +21,7 @@ export const MAX_TIMEOUT_SECONDS = 120
 
 export const description = `Fetch content from an HTTP or HTTPS URL and return it as text, markdown, or HTML. Markdown is the default.
 
-Use a more targeted tool when one is available. This tool is read-only. Large text results may be replaced with a preview while the complete output is retained in managed storage.`
+This tool is read-only. Use download when available to save a file such as a PDF. Large text results may be replaced with a preview while the complete output is retained in managed storage.`
 
 const Timeout = Schema.Number.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(MAX_TIMEOUT_SECONDS))
 
@@ -87,7 +88,9 @@ const assertHttpUrl = (url: URL) => {
 }
 
 const execute = (http: HttpClient.HttpClient, url: string, format: Format, userAgent = browserUserAgent) =>
-  http.execute(request(url, format, userAgent)).pipe(Effect.flatMap(HttpClientResponse.filterStatusOk))
+  verifiedGet(http, request(url, format, userAgent), MAX_RESPONSE_BYTES).pipe(
+    Effect.flatMap(HttpClientResponse.filterStatusOk),
+  )
 
 const collectBody = (response: HttpClientResponse.HttpClientResponse) =>
   collectBoundedResponseBody(
@@ -108,11 +111,44 @@ const isTextualMime = (mime: string) =>
   mime.endsWith("+xml") ||
   mime === "application/javascript" ||
   mime === "application/x-javascript"
-const convert = (content: string, contentType: string, format: Format) => {
-  if (!contentType.includes("text/html")) return content
+
+export const convert = (content: string, contentType: string, format: Format) => {
+  if (mimeFrom(contentType) !== "text/html") return content
   if (format === "markdown") return convertHTMLToMarkdown(content)
   if (format === "text") return extractTextFromHTML(content)
   return content
+}
+
+class BinaryContent extends Error {
+  constructor() {
+    super("This URL returns a binary file. Use download if available to save it, then read the saved file.")
+  }
+}
+
+/** Fetch an already authorized URL. Both agent versions share the same transport and response limits. */
+export function fetchContent(http: HttpClient.HttpClient, input: typeof Input.Type, options?: { images: boolean }) {
+  return Effect.gen(function* () {
+    const response = yield* execute(http, input.url, input.format).pipe(
+      Effect.catchIf(isCloudflareChallenge, () => execute(http, input.url, input.format, "trapgaint")),
+    )
+    const contentType = response.headers["content-type"] || ""
+    const mime = mimeFrom(contentType)
+    const image = isImageAttachment(mime)
+    if (image && !options?.images) return yield* Effect.fail(new Error("Unsupported image response"))
+    if (!image && !isTextualMime(mime)) return yield* Effect.fail(new BinaryContent())
+    const body = yield* collectBody(response)
+    // Some file servers mark PDFs as text/plain or omit the content type.
+    const prefix = body.subarray(0, 1024)
+    if (/^\s*%PDF-/.test(prefix.toString("utf8")) || (!image && prefix.includes(0)))
+      return yield* Effect.fail(new BinaryContent())
+    return { body, contentType, mime, image }
+  }).pipe(
+    Effect.scoped,
+    Effect.timeoutOrElse({
+      duration: Duration.seconds(Math.min(input.timeout ?? DEFAULT_TIMEOUT_SECONDS, MAX_TIMEOUT_SECONDS)),
+      orElse: () => Effect.fail(new Error("Request timed out")),
+    }),
+  )
 }
 
 const layer = Layer.effectDiscard(
@@ -145,35 +181,26 @@ const layer = Layer.effectDiscard(
                 source: { type: "tool", messageID: context.assistantMessageID, callID: context.toolCallID },
               })
 
-              const { body, contentType } = yield* Effect.gen(function* () {
-                const response = yield* execute(http, input.url, input.format).pipe(
-                  Effect.catchIf(isCloudflareChallenge, () => execute(http, input.url, input.format, "trapgaint")),
-                )
-                const contentType = response.headers["content-type"] || ""
-                const mime = mimeFrom(contentType)
-                if (isImageAttachment(mime))
-                  return yield* Effect.fail(new Error(`Unsupported fetched image content type: ${mime}`))
-                if (!isTextualMime(mime))
-                  return yield* Effect.fail(new Error(`Unsupported fetched file content type: ${mime}`))
-                return { body: yield* collectBody(response), contentType }
-              }).pipe(
-                Effect.timeoutOrElse({
-                  duration: Duration.seconds(input.timeout ?? DEFAULT_TIMEOUT_SECONDS),
-                  orElse: () => Effect.fail(new Error("Request timed out")),
-                }),
-              )
-              const content = new TextDecoder().decode(body)
+              const response = yield* fetchContent(http, input)
+              const content = new TextDecoder().decode(response.body)
               const output = yield* Effect.try({
-                try: () => convert(content, contentType, input.format),
+                try: () => convert(content, response.contentType, input.format),
                 catch: (error) => error,
               })
               return {
                 url: input.url,
-                contentType,
+                contentType: response.contentType,
                 format: input.format,
                 output,
               }
-            }).pipe(Effect.mapError(() => new ToolFailure({ message: `Unable to fetch ${input.url}` }))),
+            }).pipe(
+              Effect.mapError(
+                (error) =>
+                  new ToolFailure({
+                    message: error instanceof BinaryContent ? error.message : `Unable to fetch ${input.url}`,
+                  }),
+              ),
+            ),
         }),
       })
       .pipe(Effect.orDie)

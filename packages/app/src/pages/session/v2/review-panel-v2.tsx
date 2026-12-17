@@ -24,6 +24,7 @@ import { useSDK } from "@/context/sdk"
 import {
   filterRenderableDiff,
   filterReviewFiles,
+  normalizePath,
   reviewDiffKinds,
   reviewDiffNeedsLoad,
   type RenderDiff,
@@ -56,6 +57,7 @@ export type ReviewPanelV2Props = {
 
 export function ReviewPanelV2(props: ReviewPanelV2Props) {
   const sdk = useSDK()
+  const language = useLanguage()
 
   const diffs = createMemo(() => props.diffs().filter(filterRenderableDiff))
   const filteredFiles = createMemo(() =>
@@ -66,6 +68,15 @@ export function ReviewPanelV2(props: ReviewPanelV2Props) {
   )
   const searching = createMemo(() => props.state.filter().trim().length > 0)
   const kinds = createMemo(() => reviewDiffKinds(diffs()))
+  const changeCounts = createMemo(
+    () =>
+      new Map(
+        diffs().map(
+          (diff) => [normalizePath(diff.file), { additions: diff.additions, deletions: diff.deletions }] as const,
+        ),
+      ),
+  )
+  const fileCount = createMemo(() => language.t("session.review.filesChanged", { count: diffs().length }))
   // Changes-only trees omit "M" — every row is already a change; A/D stay visible.
   const treeKinds = createMemo(() => new Map([...kinds()].filter(([, kind]) => kind !== "mix")))
   const activeDiff = createMemo(() => {
@@ -128,6 +139,8 @@ export function ReviewPanelV2(props: ReviewPanelV2Props) {
           searching={searching}
           kinds={treeKinds}
           activeDiff={activeDiff}
+          changeCounts={changeCounts}
+          fileCount={fileCount}
         />
       }
       activeFile={activeDiff()}
@@ -178,6 +191,8 @@ function ReviewPanelV2Sidebar(props: {
   searching: () => boolean
   kinds: () => ReturnType<typeof reviewDiffKinds>
   activeDiff: () => string | undefined
+  changeCounts: () => ReadonlyMap<string, { additions: number; deletions: number }>
+  fileCount: () => string
 }) {
   const language = useLanguage()
   const [explicitHighlight, setExplicitHighlight] = createSignal<string | undefined>()
@@ -202,8 +217,7 @@ function ReviewPanelV2Sidebar(props: {
     <SessionReviewV2Sidebar
       open={props.state.sidebarOpened()}
       transition={props.state.sidebarTransition()}
-      title={props.title}
-      stats={props.title ? <DiffChanges changes={props.diffs()} /> : undefined}
+      title={<span data-slot="session-review-v2-sidebar-file-count">{props.fileCount()}</span>}
       filter={props.state.filter()}
       onFilterChange={props.state.setFilter}
       onFilterKeyDown={onFilterKeyDown}
@@ -227,6 +241,7 @@ function ReviewPanelV2Sidebar(props: {
             <FileTreeV2
               allowed={props.filteredFiles()}
               kinds={props.kinds()}
+              changes={props.changeCounts()}
               draggable={false}
               active={props.activeDiff()}
               onFileClick={(node) => props.onSelectFile(node.path)}
@@ -240,6 +255,7 @@ function ReviewPanelV2Sidebar(props: {
             <SessionFileListV2
               files={props.filteredFiles()}
               kinds={props.kinds()}
+              changes={props.changeCounts()}
               active={props.activeDiff()}
               highlighted={highlightedPath()}
               onFileClick={(path) => {

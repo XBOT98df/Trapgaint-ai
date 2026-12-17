@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "include": [
+    "/api/*",
+    "/google5f279ac28f220307.html",
+    "/changelog.json",
+    "/feed.xml",
+    "/download/*"
+  ],
+  "exclude": []
+}

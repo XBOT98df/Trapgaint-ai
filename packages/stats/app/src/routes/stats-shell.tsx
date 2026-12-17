@@ -8,8 +8,8 @@ import { route, type Locale } from "../lib/language"
 export type HeaderLink = { href: string; label: string }
 
 export const githubLink = {
-  href: "https://github.com/anomalyco/trapgaint",
-  apiHref: "https://api.github.com/repos/anomalyco/trapgaint",
+  href: "https://github.com/XBOT98df/Trapgaint-ai",
+  apiHref: "https://api.github.com/repos/XBOT98df/Trapgaint-ai",
   fallbackStars: "195K",
 }
 export const themePreferences = ["dark", "light", "system"] as const
@@ -239,7 +239,7 @@ export function Footer(props: {
   const connect = [
     { href: "mailto:hello@trapgaint.studio", label: i18n.t("footer.contact") },
     { href: "https://trapgaint.studio/discord", label: i18n.t("footer.community") },
-    { href: "https://x.com/opencode", label: "X" },
+    { href: "https://x.com/trapgaint", label: "X" },
     { href: githubLink.href, label: i18n.t("header.github") },
     { href: "https://www.youtube.com/@anomaly-co", label: i18n.t("footer.youtube") },
   ]

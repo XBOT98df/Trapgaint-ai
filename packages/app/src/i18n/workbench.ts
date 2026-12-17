@@ -1,5 +1,6 @@
 import { agentCopy } from "../pages/workbench/agent-copy"
 import { chatCopy } from "../pages/workbench/chat-copy"
+import { marketplaceCopy } from "../pages/workbench/marketplace/copy"
 import { onboardingCopy } from "../pages/workbench/onboarding-copy"
 import { readerCopy } from "../pages/workbench/reader-copy"
 import { railCopy } from "../pages/workbench/rail-copy"
@@ -15,6 +16,7 @@ export const workbenchEnglish = {
   "settings.updates.action.download": DESKTOP_NATIVE_ENGLISH["settings.updates.action.download"],
   ...agentCopy,
   ...chatCopy,
+  ...marketplaceCopy,
   ...onboardingCopy,
   ...readerCopy,
   ...railCopy,

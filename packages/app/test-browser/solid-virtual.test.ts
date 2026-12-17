@@ -1,7 +1,50 @@
 import { expect, test } from "bun:test"
 import { createVirtualizer, defaultRangeExtractor, Virtualizer } from "@tanstack/solid-virtual"
 import { createRoot, createSignal } from "solid-js"
-import { filterVirtualIndexes } from "@/pages/session/timeline/virtual-items"
+import { TimelineRow } from "@/pages/session/timeline/timeline-row"
+import { createVirtualItemKey, filterVirtualIndexes } from "@/pages/session/timeline/virtual-items"
+
+test("a measured thinking row gives way to the reply even when the row count stays the same", () => {
+  createRoot((dispose) => {
+    const userMessageID = "msg_continue"
+    const user = new TimelineRow.UserMessage({ userMessageID, anchor: true })
+    const [rows, setRows] = createSignal<TimelineRow.TimelineRow[]>([
+      user,
+      new TimelineRow.Thinking({ userMessageID, activity: "thinking" }),
+    ])
+    const itemKey = createVirtualItemKey(rows)
+    const virtualizer = createVirtualizer<HTMLDivElement, HTMLDivElement>({
+      get count() {
+        return rows().length
+      },
+      get getItemKey() {
+        return itemKey()
+      },
+      getScrollElement: () => null,
+      estimateSize: () => 60,
+      initialRect: { width: 800, height: 600 },
+    })
+    const initial = itemKey()
+    virtualizer.resizeItem(1, 28)
+    expect(virtualizer.getVirtualItems()[1]?.key).toBe("thinking:msg_continue")
+    setRows([user, new TimelineRow.Thinking({ userMessageID, activity: "makingEdits" })])
+    expect(itemKey()).toBe(initial)
+
+    const reply = new TimelineRow.AssistantPart({
+      userMessageID,
+      group: { type: "part", key: "answer", ref: { messageID: "msg_reply", partID: "prt_text" } },
+      previousAssistantPart: false,
+      kind: "text",
+    })
+    setRows([user, reply])
+    expect(virtualizer.getVirtualItems()[1]?.key).toBe(TimelineRow.key(reply))
+    expect(virtualizer.getVirtualItems()[1]?.size).toBe(60)
+    setRows([user])
+    expect(virtualizer.getVirtualItems()).toHaveLength(1)
+    expect(itemKey()(1)).toBe("removed:1")
+    dispose()
+  })
+})
 
 test("end anchoring survives consecutive resizes when the first scroll write is clamped", () => {
   const writes: { offset: number; adjustments?: number }[] = []

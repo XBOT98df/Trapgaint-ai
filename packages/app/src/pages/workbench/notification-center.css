@@ -1,0 +1,260 @@
+.wb-notifications-trigger {
+  position: relative;
+  --wb-icon-size: 17px;
+}
+
+.wb-notifications-trigger[data-unread="true"]::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--v2-icon-icon-accent);
+  box-shadow: 0 0 0 1.5px var(--wb-editor);
+  pointer-events: none;
+}
+
+.wb-notifications-popover[data-component="popover-content"] {
+  display: flex;
+  flex-direction: column;
+  width: min(320px, 100vw - 16px);
+  min-width: 0;
+  max-width: var(--kb-popper-content-available-width, 100vw);
+  max-height: min(400px, var(--kb-popper-content-available-height, 100dvh - 56px));
+  overflow: hidden;
+  font: 400 12px/16px var(--wb-font);
+  -webkit-font-smoothing: antialiased;
+}
+
+.wb-notifications-header,
+.wb-notifications-header h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.wb-notifications-header {
+  justify-content: space-between;
+  flex: none;
+  padding: 9px 8px 4px 13px;
+}
+
+.wb-notifications-count {
+  min-width: 18px;
+  padding-inline: 5px;
+  border-radius: var(--radius-xl);
+  background: var(--wb-hover);
+  color: var(--wb-muted);
+  font-size: 11px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.wb-notifications-popover button {
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.wb-notifications-popover button:focus-visible {
+  outline: 1px solid var(--wb-focus);
+  outline-offset: -1px;
+}
+
+.wb-notifications-clear,
+.wb-notification-dismiss {
+  display: grid;
+  place-items: center;
+  min-height: 24px;
+  padding-inline: 7px;
+  color: var(--wb-muted);
+  font-weight: 400;
+}
+
+.wb-notifications-clear:hover,
+.wb-notification-dismiss:hover {
+  background: var(--wb-hover);
+  color: var(--wb-text);
+}
+
+.wb-notifications-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 4px;
+}
+
+.wb-notifications-empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 20px 12px 26px;
+  color: var(--wb-muted);
+}
+
+.wb-notifications-empty .codicon {
+  font-size: 24px;
+}
+
+.wb-notifications-group h3 {
+  overflow: hidden;
+  padding: 5px 8px 3px;
+  color: var(--wb-subtle);
+  font-size: 11px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-notifications-group + .wb-notifications-group {
+  margin-top: 6px;
+}
+
+.wb-notification-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  border-radius: var(--radius-sm);
+}
+
+.wb-notification-row:hover,
+.wb-notification-row:focus-within {
+  background: var(--wb-hover);
+}
+
+.wb-notification-open {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: baseline;
+  flex: 1;
+  gap: 2px 7px;
+  min-width: 0;
+  padding: 7px 9px;
+  text-align: start;
+}
+
+.wb-notification-row .codicon {
+  align-self: start;
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--wb-muted);
+}
+
+.wb-notification-open .codicon-error {
+  color: var(--v2-state-fg-danger);
+}
+
+.wb-notification-subject {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+
+.wb-notification-row[data-unread="true"] .wb-notification-subject::after {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--v2-icon-icon-accent);
+}
+
+.wb-notification-title,
+.wb-notification-description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--wb-muted);
+}
+
+.wb-notification-title {
+  font: 400 13px/18px var(--wb-font);
+}
+
+.wb-notification-row[data-unread="true"] .wb-notification-title {
+  color: var(--wb-text);
+  font-weight: 500;
+}
+
+.wb-notification-open time {
+  min-width: 24px;
+  text-align: end;
+  color: var(--wb-subtle);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wb-notification-description {
+  grid-column: 2 / -1;
+}
+
+.wb-notification-dismiss {
+  flex: none;
+  width: 24px;
+  margin-block-start: 4px;
+  margin-inline-end: 4px;
+  padding: 0;
+}
+
+.wb-notification-dismiss .codicon {
+  align-self: center;
+  color: inherit;
+}
+
+@media (hover: hover) {
+  .wb-notification-dismiss {
+    position: absolute;
+    inset-inline-end: 0;
+  }
+
+  .wb-notification-row:not(:hover, :focus-within) .wb-notification-dismiss {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .wb-notification-row:is(:hover, :focus-within) time {
+    opacity: 0;
+  }
+}
+
+.wb-toasts .toast-v2 {
+  --v2-elevation-floating: var(--wb-popover-shadow);
+  gap: 8px;
+  background: var(--wb-floating, var(--wb-popover));
+  backdrop-filter: var(--wb-blur, none);
+  border: 1px solid var(--wb-popover-border);
+  font-family: var(--wb-font);
+  -webkit-font-smoothing: antialiased;
+
+  > [data-content] {
+    gap: 2px;
+  }
+
+  [data-title] {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-weight: 500;
+    line-height: 18px;
+  }
+
+  [data-description] {
+    font: 400 12px/17px var(--wb-font);
+  }
+
+  > [data-icon] .codicon {
+    font-size: 14px;
+  }
+
+  &.toast-v2--error > [data-icon] {
+    color: var(--v2-state-fg-danger);
+  }
+
+  &.toast-v2--success > [data-icon] {
+    color: var(--v2-state-fg-success);
+  }
+}

@@ -3,8 +3,10 @@ import { useLanguage } from "@/context/language"
 import "@vscode/codicons/dist/codicon.css"
 import "./session-window.css"
 
-const icons = {
-  preview: "browser",
+export const windowIcons = {
+  files: "files",
+  canvas: "edit",
+  preview: "globe",
   terminal: "terminal",
   review: "git-compare",
   tasks: "checklist",
@@ -18,7 +20,7 @@ export const SessionDock = createContext<{
 }>()
 
 export type SessionWindowProps = {
-  name: keyof typeof icons
+  name: keyof typeof windowIcons
   id?: string
   label: string
   title?: JSX.Element
@@ -39,7 +41,7 @@ export function SessionWindow(props: SessionWindowProps) {
       aria-label={props.label}
     >
       <div data-slot="session-window-head">
-        <i class={"codicon codicon-" + icons[props.name]} aria-hidden="true" />
+        <i class={"codicon codicon-" + windowIcons[props.name]} aria-hidden="true" />
         <div data-slot="session-window-title">{props.title ?? props.label}</div>
         <div data-slot="session-window-actions">
           <Show when={dock?.wide()}>

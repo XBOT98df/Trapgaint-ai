@@ -2,6 +2,7 @@
 @import "@trapgaint-ai/session-ui/styles";
 @import "@trapgaint-ai/ui/v2/styles/tailwind.css";
 @import "tw-animate-css";
+@import "./components/liquid-icons.css";
 
 @font-face {
   font-family: "JetBrainsMonoLight";
@@ -545,7 +546,6 @@
 a.subagent-link,
 a[data-slot="basic-tool-tool-subtitle"],
 [data-slot="basic-tool-tool-subtitle"] a,
-[data-slot="exa-tool-link"],
 [data-component="markdown"] a {
   color: #ff6600 !important;
   text-decoration: none !important;
@@ -554,7 +554,6 @@ a[data-slot="basic-tool-tool-subtitle"],
 a.subagent-link:hover,
 a[data-slot="basic-tool-tool-subtitle"]:hover,
 [data-slot="basic-tool-tool-subtitle"] a:hover,
-[data-slot="exa-tool-link"]:hover,
 [data-component="markdown"] a:hover {
   color: #ff8533 !important;
   text-decoration: none !important;

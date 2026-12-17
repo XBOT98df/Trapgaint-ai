@@ -95,13 +95,14 @@ const configLayer = (
   options: {
     auth?: Layer.Layer<Auth.Service>
     account?: Layer.Layer<Account.Service>
+    npm?: Layer.Layer<Npm.Service>
     client?: HttpClient.HttpClient
   } = {},
 ) =>
   LayerNode.compile(LayerNode.group([Config.node, FSUtil.node, Env.node, CrossSpawnSpawner.node]), [
     [Auth.node, options.auth ?? AuthTest.empty],
     [Account.node, options.account ?? AccountTest.empty],
-    [Npm.node, NpmTest.noop],
+    [Npm.node, options.npm ?? NpmTest.noop],
     [httpClient, Layer.succeed(HttpClient.HttpClient, options.client ?? unexpectedHttp)],
   ])
 
@@ -908,6 +909,30 @@ it.instance("gets config directories", () =>
     expect(dirs.length).toBeGreaterThanOrEqual(1)
   }),
 )
+
+test("config reads skip npm and overlapping plugin and tool loads share one install per directory", () => {
+  const calls: string[] = []
+  const npm = Layer.mock(Npm.Service)({
+    install: (dir, input) => {
+      calls.push(dir)
+      expect(input?.add).toContainEqual(expect.objectContaining({ name: "@trapgaint-ai/plugin" }))
+      return Effect.void
+    },
+  })
+  return Effect.runPromise(
+    provideTmpdirInstance(() =>
+      Effect.gen(function* () {
+        const config = yield* Config.Service
+        yield* config.get()
+        const dirs = yield* config.directories()
+        expect(calls).toEqual([])
+        yield* Effect.all([config.waitForDependencies(), config.waitForDependencies()], { concurrency: 2 })
+        yield* config.waitForDependencies()
+        expect(calls.toSorted()).toEqual(dirs.toSorted())
+      }),
+    ).pipe(Effect.scoped, Effect.provide(configLayer({ npm }))),
+  )
+})
 
 it.effect("does not try to install dependencies in read-only TRAPGAINT_CONFIG_DIR", () =>
   Effect.gen(function* () {

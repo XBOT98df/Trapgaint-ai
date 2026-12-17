@@ -1,15 +1,9 @@
 import { describe, expect, test } from "bun:test"
 import type { ToolPart } from "@trapgaint-ai/sdk/v2"
-import type { UiI18n } from "@trapgaint-ai/ui/context/i18n"
-import { dict as en } from "@trapgaint-ai/ui/i18n/en"
+import { useI18n } from "@trapgaint-ai/ui/context/i18n"
 import { completedToolEditChanges, toolGroupSummary } from "./tool-group-summary"
 
-const i18n = {
-  t: (key: string, params?: Record<string, unknown>) => {
-    const value = (en as Record<string, string>)[key] ?? key
-    return value.replace(/{{(\w+)}}/g, (_, name) => String(params?.[name] ?? ""))
-  },
-} as unknown as UiI18n
+const i18n = useI18n()
 
 const part = (tool: string, state: Record<string, unknown> = {}) =>
   ({
@@ -54,40 +48,55 @@ const heading = (parts: ToolPart[], active = false) => {
 }
 
 describe("toolGroupSummary", () => {
-  test("a run that only looked around is an exploration, with nothing after the verb", () => {
-    expect(heading([part("read", { input: { filePath: "src/app.ts" } }), part("grep")])).toBe("Explored")
-    expect(heading([part("list"), part("glob"), part("read", { input: { filePath: "a.ts" } })])).toBe("Explored")
+  test("mixed actions stay in order and count distinct files", () => {
+    const read = part("read", { input: { filePath: "src/app.ts" } })
+    expect(heading([read, part("grep"), read])).toBe("Read a file, searched code")
+    expect(heading([read, part("read", { input: { filePath: "test/app.ts" } }), part("grep")])).toBe(
+      "Read 2 files, searched code",
+    )
+    expect(heading([part("list"), part("glob"), read])).toBe("Listed a directory, searched for files, read a file")
   })
 
-  test("an exploration still in flight reads as present tense", () => {
-    expect(heading([part("read", { input: { filePath: "a.ts" } }), part("grep")], true)).toBe("Exploring")
+  test("an in-flight group names the running step ahead of queued steps", () => {
+    const read = part("read", { status: "pending", input: { filePath: "src/app.ts" } })
+    const search = part("grep", { status: "running", input: { pattern: "checkout" } })
+    expect(heading([part("list"), search, read], true)).toBe("Searching checkout")
+    expect(heading([part("list"), read], true)).toBe("Reading app.ts")
+    expect(heading([part("list"), part("grep")], true)).toBe("Listed a directory, searched code")
   })
 
-  test("an exploration keeps no file and no diff stats on the heading", () => {
-    const summary = toolGroupSummary([part("read", { input: { filePath: "src/app.ts" } }), part("grep")], i18n)
-    expect(summary.target).toBe("")
+  test("a failed step is visible and contributes no changes", () => {
+    const failure = part("edit", { status: "error", metadata: { filediff: { additions: 6 } } })
+    expect(heading([failure, failure])).toBe("2 failed")
+    const summary = toolGroupSummary([part("read"), failure], i18n)
+    expect(summary.verb).toBe("Read a file (1 failed)")
     expect(summary.changes).toEqual([])
   })
 
-  test("a change leads the run, and the reads and commands around it drop out", () => {
-    const parts = [part("bash"), part("read", { input: { filePath: "among_us.py" } }), edited("among_us.py", 21, 7)]
-    expect(heading(parts)).toBe("Edited among_us.py")
+  test("one file read and edited is named once, and a mixed run keeps all changes", () => {
+    const parts = [part("read", { input: { filePath: "checkout.ts" } }), edited("checkout.ts", 21, 7)]
+    expect(heading(parts)).toBe("Read and edited checkout.ts")
+    expect(heading([part("bash"), ...parts])).toBe("Ran a command, read a file, edited a file")
     expect(toolGroupSummary(parts, i18n).changes).toEqual([{ additions: 21, deletions: 7 }])
   })
 
   test("an edit's absolute diff and relative input name one file", () => {
-    expect(heading([part("edit", {
-      input: { filePath: "note.txt" },
-      metadata: { filediff: { file: "/workspace/note.txt", additions: 1, deletions: 1 } },
-    })])).toBe("Edited note.txt")
+    expect(
+      heading([
+        part("edit", {
+          input: { filePath: "note.txt" },
+          metadata: { filediff: { file: "/workspace/note.txt", additions: 1, deletions: 1 } },
+        }),
+      ]),
+    ).toBe("Edited note.txt")
   })
 
-  test("several changed files are counted, and edits and writes count together", () => {
+  test("edits and new files have separate counts and combined changes", () => {
     const parts = [
       edited("src/a.ts", 3, 1),
       part("write", { input: { filePath: "src/b.ts" }, metadata: { filediff: { file: "src/b.ts", additions: 9 } } }),
     ]
-    expect(heading(parts)).toBe("Edited 2 files")
+    expect(heading(parts)).toBe("Edited a file, created a file")
     expect(toolGroupSummary(parts, i18n).changes).toEqual([
       { additions: 3, deletions: 1 },
       { additions: 9, deletions: 0 },
@@ -97,16 +106,21 @@ describe("toolGroupSummary", () => {
   test("a run of writes says so on its own", () => {
     expect(
       heading([part("write", { input: { filePath: "a.ts" } }), part("write", { input: { filePath: "b.ts" } })]),
-    ).toBe("Wrote 2 files")
+    ).toBe("Created 2 files")
   })
 
-  test("commands lead over the reads they are mixed with, and count only themselves", () => {
-    expect(heading([part("bash"), part("bash"), part("read", { input: { filePath: "a.ts" } })])).toBe("Ran 2 commands")
+  test("writes over existing files count as edits", () => {
+    const update = part("write", { input: { filePath: "a.ts" }, metadata: { exists: true } })
+    expect(heading([update, edited("b.ts", 1, 1)])).toBe("Edited 2 files")
   })
 
-  test("a lone command is named on the heading, the way codex heads a single command", () => {
-    const parts = [part("bash", { input: { command: "bun test" } }), part("read", { input: { filePath: "a.ts" } })]
-    expect(heading(parts)).toBe("Ran bun test")
+  test("a command is named when alone and counted in mixed groups", () => {
+    const command = part("bash", { input: { command: "bun test" } })
+    expect(heading([command])).toBe("Ran bun test")
+    expect(heading([command, command, part("read")])).toBe("Ran 2 commands, read a file")
+    expect(heading([part("bash", { input: { command: "TOKEN=abcdefgh1234 bun test" } })])).toBe(
+      "Ran TOKEN=[REDACTED] bun test",
+    )
   })
 
   test("a heading takes one line of a command, however the model wrote it", () => {
@@ -148,26 +162,29 @@ describe("toolGroupSummary", () => {
   test("a lone call that named nothing still names the kind of thing, like Claude Code", () => {
     // A command still streaming its text, and a whitespace-only command, name the
     // object rather than standing as a bare "Ran".
-    expect(heading([part("bash"), part("read", { input: { filePath: "a.ts" } })])).toBe("Ran a command")
+    expect(heading([part("bash")])).toBe("Ran a command")
     expect(heading([part("bash", { input: { command: "   " } })])).toBe("Ran a command")
     // The generic object is per verb.
-    expect(heading([part("grep")])).toBe("Searched a pattern")
+    expect(heading([part("grep")])).toBe("Searched code")
     expect(heading([part("webfetch")])).toBe("Fetched a page")
     // A verb that already names its object keeps none.
     expect(heading([part("websearch")])).toBe("Searched the web")
+    expect(heading([part("websearch"), part("websearch")])).toBe("Searched the web 2 times")
   })
 
   test("a run of one kind keeps counting in its own words", () => {
-    expect(heading([part("grep"), part("glob")])).toBe("Searched 2 patterns")
+    expect(heading([part("grep"), part("glob")])).toBe("Searched code, searched for files")
     expect(
       heading([part("read", { input: { filePath: "a.ts" } }), part("read", { input: { filePath: "b.ts" } })]),
     ).toBe("Read 2 files")
-    expect(heading([part("task"), part("task")])).toBe("Delegated 2 tools")
+    expect(heading([part("task"), part("task")])).toBe("Delegated 2 tasks")
     expect(heading([part("webfetch"), part("webfetch")])).toBe("Fetched 2 pages")
   })
 
-  test("unknown tools never speak for a run that did something nameable", () => {
-    expect(heading([part("some_mcp_tool"), part("read", { input: { filePath: "a.ts" } })])).toBe("Read a.ts")
+  test("plugin calls follow known actions", () => {
+    expect(heading([part("some_mcp_tool"), part("read", { input: { filePath: "a.ts" } })])).toBe(
+      "Read a file, used a tool",
+    )
     expect(heading([part("some_mcp_tool"), part("other_mcp_tool")])).toBe("Used 2 tools")
   })
 

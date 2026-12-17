@@ -9,10 +9,11 @@ const artwork = import.meta.glob<string>("../assets/workbench-icons/*.png", {
   query: "?url",
 })
 
-export function WorkbenchIcon(props: { name: WorkbenchIconName; class?: string }) {
+export function WorkbenchIcon(props: { name: WorkbenchIconName; class?: string; size?: number }) {
   return (
     <img
       class={`wb-icon${props.class ? ` ${props.class}` : ""}`}
+      style={props.size ? { "--wb-icon-size": `${props.size}px` } : undefined}
       data-icon={props.name}
       data-pack="liquid-glass"
       src={artwork[`../assets/workbench-icons/${props.name}.png`]}

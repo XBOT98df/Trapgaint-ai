@@ -1,4 +1,5 @@
 import { createStore } from "solid-js/store"
+import { Pulse } from "@trapgaint-ai/core/pulse"
 import { createSimpleContext } from "./helper"
 import { batch, createEffect, createMemo } from "solid-js"
 import { useSync } from "./sync"
@@ -215,6 +216,8 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
           }
         }
 
+        const pulse = { providerID: Pulse.id, modelID: Pulse.modelID }
+        if (isModelValid(pulse)) return pulse
         for (const item of modelStore.recent) {
           if (isModelValid(item)) {
             return item

@@ -90,6 +90,24 @@
   min-width: 0;
 }
 
+[data-slot="session-review-v2-sidebar-title"] [data-slot="session-review-v2-sidebar-file-count"] {
+  white-space: nowrap;
+}
+
+[data-slot="file-tree-v2-row"] [data-component="diff-changes"].session-review-v2-change-stats {
+  flex: none;
+  gap: 3px;
+  margin-inline-start: auto;
+  opacity: 0.78;
+
+  [data-slot="diff-changes-additions"],
+  [data-slot="diff-changes-deletions"] {
+    font-size: 11px;
+    font-weight: 440;
+    line-height: 16px;
+  }
+}
+
 [data-component="session-review-v2-sidebar-root"] [data-slot="session-review-v2-sidebar-filter"] {
   padding: 0 8px 4px;
   flex-shrink: 0;

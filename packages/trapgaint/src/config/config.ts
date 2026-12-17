@@ -18,7 +18,7 @@ import { isRecord } from "@/util/record"
 import type { ConsoleState } from "@trapgaint-ai/core/v1/config/console-state"
 import { FSUtil } from "@trapgaint-ai/core/fs-util"
 import { InstanceState } from "@/effect/instance-state"
-import { Context, Duration, Effect, Exit, Fiber, Layer, Option, Schema } from "effect"
+import { Context, Duration, Effect, Fiber, Layer, Option, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/unstable/http"
 import { EffectFlock } from "@trapgaint-ai/core/util/effect-flock"
 import { containsPath, type InstanceContext } from "../project/instance-context"
@@ -122,7 +122,7 @@ type Info = ConfigV1.Info & {
 type State = {
   config: Info
   directories: string[]
-  deps: Fiber.Fiber<void>[]
+  deps: Effect.Effect<Fiber.Fiber<void>>
   consoleState: ConsoleState
 }
 
@@ -424,8 +424,6 @@ const layer = Layer.effect(
           yield* Effect.logDebug("loading config from TRAPGAINT_CONFIG_DIR", { path: Flag.TRAPGAINT_CONFIG_DIR })
         }
 
-        const deps: Fiber.Fiber<void>[] = []
-
         for (const dir of directories) {
           if (dir.endsWith(".trapgaint") || dir === Flag.TRAPGAINT_CONFIG_DIR) {
             for (const file of ["trapgaint.json", "trapgaint.jsonc"]) {
@@ -439,27 +437,6 @@ const layer = Layer.effect(
           }
 
           yield* ensureGitignore(dir).pipe(Effect.orDie)
-
-          const dep = yield* npmSvc
-            .install(dir, {
-              add: [
-                {
-                  name: "@trapgaint-ai/plugin",
-                  version: InstallationLocal ? undefined : InstallationVersion,
-                },
-              ],
-            })
-            .pipe(
-              Effect.exit,
-              Effect.tap((exit) =>
-                Exit.isFailure(exit)
-                  ? Effect.logWarning("background dependency install failed", { dir, error: String(exit.cause) })
-                  : Effect.void,
-              ),
-              Effect.asVoid,
-              Effect.forkDetach,
-            )
-          deps.push(dep)
 
           result.command = mergeDeep(result.command ?? {}, yield* Effect.promise(() => ConfigCommand.load(dir)))
           result.agent = mergeDeep(result.agent ?? {}, yield* Effect.promise(() => ConfigAgent.load(dir)))
@@ -588,6 +565,23 @@ const layer = Layer.effect(
           result.compaction = { ...result.compaction, prune: false }
         }
 
+        // Only external plugins and custom tools request dependencies. Start once on
+        // demand and let other consumers join even if the first waiter is cancelled.
+        const deps = yield* Effect.forEach(
+          directories,
+          (dir) =>
+            npmSvc
+              .install(dir, {
+                add: [{ name: "@trapgaint-ai/plugin", version: InstallationLocal ? undefined : InstallationVersion }],
+              })
+              .pipe(
+                Effect.catchCause((cause) =>
+                  Effect.logWarning("background dependency install failed", { dir, error: String(cause) }),
+                ),
+              ),
+          { concurrency: "unbounded", discard: true },
+        ).pipe(Effect.forkDetach, Effect.cached)
+
         return {
           config: result,
           directories,
@@ -621,9 +615,7 @@ const layer = Layer.effect(
     })
 
     const waitForDependencies = Effect.fn("Config.waitForDependencies")(function* () {
-      yield* InstanceState.useEffect(state, (s) =>
-        Effect.forEach(s.deps, Fiber.join, { concurrency: "unbounded" }).pipe(Effect.asVoid),
-      )
+      yield* InstanceState.useEffect(state, (s) => s.deps.pipe(Effect.flatMap(Fiber.join)))
     })
 
     const update = Effect.fn("Config.update")(function* (config: Info) {

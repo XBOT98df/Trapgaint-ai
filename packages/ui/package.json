@@ -2,10 +2,10 @@
   "name": "@trapgaint-ai/ui",
   "version": "1.0.0",
   "type": "module",
-  "license": "PROPRIETARY",
+  "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/anomalyco/trapgaint.git",
+    "url": "git+https://github.com/XBOT98df/Trapgaint-ai.git",
     "directory": "packages/ui"
   },
   "publishConfig": {

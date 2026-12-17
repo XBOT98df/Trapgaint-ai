@@ -5620,3 +5620,56 @@ describe("ProviderTransform.options - kimi family adaptive thinking", () => {
     expect(result.thinking).toBeUndefined()
   })
 })
+
+describe("ProviderTransform gpt-6 Responses support", () => {
+  const createGpt6Model = (overrides: Record<string, any> = {}) =>
+    ({
+      id: "omniai/gpt-6.3-astra",
+      providerID: "omniai",
+      api: {
+        id: "gpt-6.3-astra",
+        url: "https://sub.omniai.cc/v1",
+        npm: "@ai-sdk/openai",
+      },
+      name: "GPT-6.3 Astra",
+      capabilities: {
+        temperature: false,
+        reasoning: true,
+        attachment: true,
+        toolcall: true,
+        input: { text: true, audio: false, image: true, video: false, pdf: false },
+        output: { text: true, audio: false, image: false, video: false, pdf: false },
+        interleaved: false,
+      },
+      cost: { input: 0, output: 0, cache: { read: 0, write: 0 } },
+      limit: { context: 200000, output: 32768 },
+      status: "active",
+      options: {},
+      headers: {},
+      release_date: "",
+      ...overrides,
+    }) as any
+
+  test("sets OpenAI Responses reasoning defaults for gpt-6 models", () => {
+    const result = ProviderTransform.options({
+      model: createGpt6Model(),
+      sessionID: "ses_123",
+      providerOptions: {},
+    })
+    expect(result.store).toBe(false)
+    expect(result.reasoningEffort).toBe("medium")
+    expect(result.reasoningSummary).toBe("auto")
+    expect(result.include).toEqual(["reasoning.encrypted_content"])
+    expect(result.textVerbosity).toBeUndefined()
+  })
+
+  test("exposes none..xhigh variants for gpt-6 models even without release_date", () => {
+    const variants = ProviderTransform.variants(createGpt6Model())
+    expect(Object.keys(variants)).toEqual(["none", "low", "medium", "high", "xhigh"])
+    expect(variants.xhigh).toEqual({
+      reasoningEffort: "xhigh",
+      reasoningSummary: "auto",
+      include: ["reasoning.encrypted_content"],
+    })
+  })
+})

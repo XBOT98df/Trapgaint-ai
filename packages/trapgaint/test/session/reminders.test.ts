@@ -89,5 +89,33 @@ it.instance("the plan agent still gets its own prompt", () =>
     const texts = yield* apply([message("user")], "plan")
     expect(texts).toHaveLength(1)
     expect(switched(texts)).toBe(false)
+    expect(texts[0]).not.toContain("plan_exit")
+  }),
+)
+
+it.instance("desktop offers Plan approval only when enabled and otherwise explains the manual mode switch", () =>
+  Effect.gen(function* () {
+    const flags = yield* RuntimeFlags.Service
+    const reminder = Effect.fnUntraced(function* (disabled?: "turn" | "session") {
+      const user = message("user", "plan")
+      if (disabled === "turn" && user.info.role === "user") user.info.tools = { plan_exit: false }
+      yield* SessionReminders.apply({
+        messages: [user],
+        agent: agent("plan"),
+        session: {
+          id: sessionID,
+          permission: disabled === "session" ? Permission.fromConfig({ plan_exit: "deny" }) : [],
+        } as Session.Info,
+      }).pipe(Effect.provideService(RuntimeFlags.Service, { ...flags, client: "desktop" }))
+      return user.parts[0]?.type === "text" ? user.parts[0].text : ""
+    })
+
+    const enabled = yield* reminder()
+    expect(enabled).toContain("call plan_exit once")
+    expect(enabled).toContain("READ-ONLY")
+    for (const disabled of [yield* reminder("turn"), yield* reminder("session")]) {
+      expect(disabled).not.toContain("plan_exit")
+      expect(disabled).toContain("select Agent in the mode picker")
+    }
   }),
 )

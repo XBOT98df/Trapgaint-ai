@@ -9,6 +9,7 @@ import { useServerSync } from "@/context/server-sync"
 import { showToast } from "@/utils/toast"
 import { SettingsListV2 } from "./parts/list"
 import { SettingsRowV2 } from "./parts/row"
+import { PulseAccount } from "./pulse-account"
 
 export function SettingsAccountV2(props: { directory?: string; onProviders: () => void }) {
   const language = useLanguage()
@@ -59,6 +60,7 @@ export function SettingsAccountV2(props: { directory?: string; onProviders: () =
         <h2 class="settings-v2-tab-title">{language.t("settings.account.title")}</h2>
       </div>
       <div class="settings-v2-tab-body">
+        <PulseAccount directory={props.directory} />
         <Show when={sdk().protocolKind() === "v1"}>
           <section class="settings-v2-section">
             <h3 class="settings-v2-section-title">{language.t("settings.account.organizations")}</h3>

@@ -16,6 +16,15 @@ describe("assertAttachmentBudget", () => {
     ).not.toThrow()
   })
 
+  test("allows image selections of any size", () => {
+    expect(() =>
+      assertAttachmentBudget([
+        { name: "large-a.png", size: MAX_ATTACHMENT_BYTES * 5 },
+        { name: "large-b.jpg", size: MAX_ATTACHMENT_BYTES * 5 },
+      ]),
+    ).not.toThrow()
+  })
+
   test("rejects the selection before files are read when its total exceeds the limit", () => {
     expect(() => assertAttachmentBudget([{ size: MAX_ATTACHMENT_BYTES }, { size: 1 }])).toThrow("20 MB limit")
   })
@@ -38,6 +47,18 @@ describe("assertAttachmentBudget", () => {
       await writeFile(file, "")
       await truncate(file, MAX_ATTACHMENT_BYTES + 1)
       await expect(readAttachment(file)).rejects.toThrow("20 MB limit")
+    } finally {
+      await rm(directory, { recursive: true, force: true })
+    }
+  })
+
+  test("reads images larger than the non-image limit", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "trapgaint-attachment-"))
+    const file = join(directory, "oversized.png")
+    try {
+      await writeFile(file, "")
+      await truncate(file, MAX_ATTACHMENT_BYTES + 1)
+      expect((await readAttachment(file)).byteLength).toBe(MAX_ATTACHMENT_BYTES + 1)
     } finally {
       await rm(directory, { recursive: true, force: true })
     }
@@ -83,5 +104,18 @@ describe("picked file authorizations", () => {
 
     await authorizations.read(1, token, "a.txt")
     await expect(authorizations.read(1, token, "b.txt")).rejects.toThrow("budget exceeded")
+  })
+
+  test("does not charge image reads against the non-image selection budget", async () => {
+    const seen: number[] = []
+    const authorizations = createPickedFileAuthorizations(async (_path, maxBytes) => {
+      seen.push(maxBytes)
+      return new ArrayBuffer(8)
+    }, 10)
+    const token = authorizations.add(1, ["photo.png", "notes.txt"])
+
+    await authorizations.read(1, token, "photo.png")
+    await authorizations.read(1, token, "notes.txt")
+    expect(seen).toEqual([Number.POSITIVE_INFINITY, 10])
   })
 })

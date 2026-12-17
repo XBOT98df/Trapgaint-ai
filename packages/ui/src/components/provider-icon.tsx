@@ -1,5 +1,6 @@
 import type { Component, JSX } from "solid-js"
-import { createMemo, splitProps } from "solid-js"
+import { createMemo, Show, splitProps } from "solid-js"
+import { Mark } from "./logo"
 import sprite from "./provider-icons/sprite.svg"
 import { iconNames, type IconName } from "./provider-icons/types"
 
@@ -19,7 +20,9 @@ export const ProviderIcon: Component<ProviderIconProps> = (props) => {
         [local.class ?? ""]: !!local.class,
       }}
     >
-      <use href={`${sprite}#${resolved()}`} />
+      <Show when={local.id === "trapgaint-pulse"} fallback={<use href={`${sprite}#${resolved()}`} />}>
+        <Mark fill="currentColor" />
+      </Show>
     </svg>
   )
 }
@@ -63,7 +66,7 @@ export function inferProviderIcon(
     modelNames?: string[]
   },
 ): string {
-  if (iconNames.includes(providerID as IconName)) return providerID
+  if (providerID === "trapgaint-pulse" || iconNames.includes(providerID as IconName)) return providerID
 
   if (hints?.providerName) {
     const fromName = matchIcon(hints.providerName)

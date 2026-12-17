@@ -1,7 +1,7 @@
 import { LayerNode } from "@trapgaint-ai/core/effect/layer-node"
 import { httpClient } from "@trapgaint-ai/core/effect/app-node-platform"
 import { Ripgrep } from "@trapgaint-ai/core/ripgrep"
-import { PlanEnterTool, PlanExitTool } from "./plan"
+import { canExitPlan, PlanEnterTool, PlanExitTool } from "./plan"
 import { Session } from "@/session/session"
 import { CreatePdfTool, SetAlarmTool } from "./device-actions"
 import { QuestionTool } from "./question"
@@ -15,6 +15,7 @@ import { TaskTool } from "./task"
 import { Database } from "@trapgaint-ai/core/database/database"
 import { TodoWriteTool } from "./todo"
 import { WebFetchTool } from "./webfetch"
+import { DownloadTool } from "./download"
 import { WriteTool } from "./write"
 import { InvalidTool } from "./invalid"
 import { SkillTool } from "./skill"
@@ -162,6 +163,7 @@ const layer = Layer.effect(
     const lsptool = yield* LspTool
     const plan = yield* PlanExitTool
     const webfetch = yield* WebFetchTool
+    const download = yield* DownloadTool
     const websearch = yield* WebSearchTool
     const shell = yield* ShellTool
     const globtool = yield* GlobTool
@@ -330,6 +332,7 @@ const layer = Layer.effect(
           write: Tool.init(writetool),
           task: Tool.init(task),
           fetch: Tool.init(webfetch),
+          download: Tool.init(download),
           todo: Tool.init(todo),
           search: Tool.init(websearch),
           skill: Tool.init(skilltool),
@@ -397,6 +400,7 @@ const layer = Layer.effect(
             tool.write,
             tool.task,
             tool.fetch,
+            tool.download,
             tool.todo,
             tool.search,
             tool.skill,
@@ -416,6 +420,7 @@ const layer = Layer.effect(
             ...(flags.experimentalUnifiedExec ? [tool.unified_exec] : []),
             ...(flags.experimentalLspTool ? [tool.lsp] : []),
             ...(flags.experimentalPlanMode && flags.client === "cli" ? [tool.plan, tool.plan_enter] : []),
+            ...(!flags.experimentalPlanMode && ["desktop", "mobile"].includes(flags.client) ? [tool.plan] : []),
             ...(flags.experimentalMcpAuth ? [tool.mcp_auth] : []),
             ...(flags.experimentalRequestPermissions ? [tool.request_permissions] : []),
             ...(flags.experimentalBackgroundSubagents ? [tool.task_stop] : []),
@@ -473,6 +478,7 @@ const layer = Layer.effect(
       const customIDs = new Set(s.custom.map((item) => item.id))
       for (const item of local.values()) {
         if (!searchable(item.id, enabled) || disabled.has(item.id)) continue
+        if (item.id === DownloadTool.id && !canDownload(ctx.agent, ruleset, enabled)) continue
         if (item.id === "workspace_search" && !canSearchWorkspace(ruleset, enabled)) continue
         if (item.id === "execute" && !ctx.catalog) continue
         entries.push({
@@ -502,6 +508,15 @@ const layer = Layer.effect(
 
       return entries
     })
+
+    function canDownload(agent: string, ruleset: PermissionV1.Ruleset, enabled?: Record<string, boolean>) {
+      const required = ["download", "webfetch", "edit", "write"]
+      return (
+        agent !== "plan" &&
+        required.every((id) => enabled?.[id] !== false) &&
+        !Permission.disabled(required, ruleset).size
+      )
+    }
 
     function canSearchWorkspace(ruleset: PermissionV1.Ruleset, enabled?: Record<string, boolean>) {
       const required = ["glob", "grep", "workspace_search"]
@@ -589,6 +604,14 @@ const layer = Layer.effect(
        * prompt says which one fits which job.
        */
       const filtered = (yield* all()).filter((tool) => {
+        if (tool.id === DownloadTool.id)
+          return canDownload(
+            input.agent.name,
+            Permission.merge(input.agent.permission, input.permission ?? []),
+            input.enabled,
+          )
+        if (tool.id === PlanExitTool.id && ["desktop", "mobile"].includes(flags.client))
+          return canExitPlan(input.agent, input.permission, input.enabled)
         if (tool.id === "workspace_search")
           return canSearchWorkspace(Permission.merge(input.agent.permission, input.permission ?? []), input.enabled)
         if (tool.id === WebSearchTool.id) return webSearchEnabled(flags)

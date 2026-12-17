@@ -264,7 +264,7 @@ const layer: Layer.Layer<Service, never, HttpClient.HttpClient | AppProcess.Serv
         }
 
         const response = yield* httpOk.execute(
-          HttpClientRequest.get("https://api.github.com/repos/anomalyco/trapgaint/releases/latest").pipe(
+          HttpClientRequest.get("https://api.github.com/repos/XBOT98df/Trapgaint-ai/releases/latest").pipe(
             HttpClientRequest.acceptJson,
           ),
         )

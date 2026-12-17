@@ -1,0 +1,53 @@
+.tg-sign-in {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  gap: 10px;
+  font: 400 13px/18px var(--wb-font, inherit);
+}
+.tg-sign-in button {
+  border: 0;
+  border-radius: 6px;
+  padding: 0 14px;
+  min-height: 32px;
+  font-size: 13px;
+  font-weight: 500;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.tg-sign-in button:disabled { opacity: 0.6; cursor: default; }
+.tg-sign-in .tg-login {
+  color: var(--setup-on-accent, var(--background-base));
+  background: var(--setup-accent, var(--text-strong));
+}
+.tg-sign-in .tg-login:hover:enabled { background: var(--setup-accent-hover, var(--text-base)); }
+.tg-sign-in .tg-signup { background: color-mix(in srgb, currentColor 12%, transparent); }
+.tg-sign-in .tg-signup:hover:enabled { background: color-mix(in srgb, currentColor 17%, transparent); }
+.tg-sign-in .tg-skip {
+  align-self: center;
+  min-height: 20px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--wb-muted, var(--text-base));
+}
+.tg-sign-in .tg-skip:hover:enabled { color: inherit; }
+.tg-sign-in .tg-verify {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 4px;
+  color: var(--wb-muted, var(--text-base));
+}
+.tg-verify strong {
+  font: 500 14px/20px var(--font-family-mono, monospace);
+  color: var(--wb-text, var(--text-strong));
+  letter-spacing: 0.06em;
+  margin-left: auto;
+  user-select: text;
+}
+.tg-sign-in [role="alert"] { text-align: left; font-size: 13px; }
+@media (pointer: coarse) {
+  .tg-sign-in button { min-height: 44px; }
+}

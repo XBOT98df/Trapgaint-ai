@@ -15,7 +15,7 @@ This extension requires the [trapgaint CLI](https://trapgaint.studio) to be inst
 
 ## Support
 
-This is an early release. If you encounter issues or have feedback, please create an issue at https://github.com/anomalyco/trapgaint/issues.
+This is an early release. If you encounter issues or have feedback, please create an issue at https://github.com/XBOT98df/Trapgaint-ai/issues.
 
 ## Development
 

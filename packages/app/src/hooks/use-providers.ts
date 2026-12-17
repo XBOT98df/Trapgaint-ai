@@ -2,10 +2,11 @@ import { useServerSync } from "@/context/server-sync"
 import { decode64 } from "@/utils/base64"
 import { useParams } from "@solidjs/router"
 import { Iterable, pipe } from "effect"
-import { createEffect, createMemo, type Accessor } from "solid-js"
-import { selectProviderCatalog } from "./provider-catalog"
+import type { Accessor } from "solid-js"
+import { preferredModel, pulseID, selectProviderCatalog } from "./provider-catalog"
 
 export const popularProviders = [
+  pulseID,
   "anthropic",
   "github-copilot",
   "openai",
@@ -38,6 +39,7 @@ export function useProviders(directory: Accessor<string | undefined>) {
 
   return {
     all: () => providers().all,
+    preferred: () => preferredModel(providers()),
     default: () => providers().default,
     popular: () =>
       pipe(

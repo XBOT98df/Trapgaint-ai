@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "name": "@trapgaint-ai/llm",
   "type": "module",
-  "license": "PROPRIETARY",
+  "license": "MIT",
   "private": true,
   "scripts": {
     "setup:recording-env": "bun run script/setup-recording-env.ts",

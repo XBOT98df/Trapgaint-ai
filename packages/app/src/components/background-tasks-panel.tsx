@@ -279,18 +279,7 @@ export function BackgroundTasksContent() {
             class="flex items-center gap-1.5 text-white hover:text-white/80 transition-colors font-normal"
           >
             <span>Finished {finishedCountDisplay()}</span>
-            <svg
-              class="size-3 transition-transform duration-150 text-white"
-              classList={{ "-rotate-90": !finishedExpanded() }}
-              viewBox="0 0 12 12"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.75"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M2.5 4.5L6 8L9.5 4.5" />
-            </svg>
+            <Icon name="chevron-down" class="size-3 transition-transform duration-150" classList={{ "-rotate-90": !finishedExpanded() }} />
           </button>
           <Show when={finishedTasks().length > 0}>
             <button
@@ -351,9 +340,7 @@ function WorkflowCard(props: {
                 border: "0.5px solid var(--v2-border-border-muted, rgba(255, 255, 255, 0.12))",
               }}
             >
-              <svg class="size-3" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5">
-                <rect x="2" y="2" width="8" height="8" rx="1.5" />
-              </svg>
+              <Icon name="stop" class="size-3" />
             </button>
           </TooltipV2>
         </Show>
@@ -405,18 +392,7 @@ function WorkflowCard(props: {
                     <span>
                       {phase.completedCount}/{phase.totalCount}
                     </span>
-                    <svg
-                      class="size-3.5 transition-transform duration-150 text-[#71717a]"
-                      classList={{ "-rotate-90": !expanded() }}
-                      viewBox="0 0 12 12"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.75"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    >
-                      <path d="M2.5 4.5L6 8L9.5 4.5" />
-                    </svg>
+                    <Icon name="chevron-down" class="size-3.5 transition-transform duration-150" classList={{ "-rotate-90": !expanded() }} />
                   </div>
                 </div>
 
@@ -569,9 +545,7 @@ function TaskCard(props: { task: TaskItem; onStop?: () => void }) {
                 border: "0.5px solid var(--v2-border-border-muted, rgba(255, 255, 255, 0.12))",
               }}
             >
-              <svg class="size-3" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5">
-                <rect x="2" y="2" width="8" height="8" rx="1.5" />
-              </svg>
+              <Icon name="stop" class="size-3" />
             </button>
           </TooltipV2>
         </Show>

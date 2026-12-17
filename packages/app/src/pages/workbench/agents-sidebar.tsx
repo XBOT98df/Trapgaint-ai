@@ -1,9 +1,14 @@
+import { compactSessionTitle } from "@trapgaint-ai/core/util/session-title"
 import { DropdownMenu } from "@trapgaint-ai/ui/dropdown-menu"
 import { useDialog } from "@trapgaint-ai/ui/context/dialog"
+import { Icon } from "@trapgaint-ai/ui/icon"
+import { ButtonV2 } from "@trapgaint-ai/ui/v2/button-v2"
+import { DialogFooter, DialogHeader, DialogTitleGroup, DialogV2 } from "@trapgaint-ai/ui/v2/dialog-v2"
 import type { Session } from "@trapgaint-ai/sdk/v2/client"
 import { batch, createMemo, For, onCleanup, onMount, Show } from "solid-js"
 import { createStore } from "solid-js/store"
 import { useSettingsDialog } from "@/components/settings-dialog"
+import { notifySessionTabsRemoved } from "@/components/titlebar-session-events"
 import { WorkbenchIcon } from "@/components/workbench-icon"
 import { useLanguage } from "@/context/language"
 import { useLayout } from "@/context/layout"
@@ -13,10 +18,11 @@ import { usePlatform } from "@/context/platform"
 import { ServerConnection, serverName } from "@/context/server"
 import { useServerSDK } from "@/context/server-sdk"
 import { useServerSync } from "@/context/server-sync"
-import { displayName } from "@/pages/layout/helpers"
+import { displayName, errorMessage } from "@/pages/layout/helpers"
 import { createSidebarHistory } from "@/pages/layout/sidebar-history"
 import { Persist, persisted } from "@/utils/persist"
 import { sessionTitle, withTimestampedFallback } from "@/utils/session-title"
+import { showToast } from "@/utils/toast"
 import { SYSTEM_WORKSPACE } from "@/utils/workspace"
 import { filterSidebarHistory, sidebarDefaults, type SidebarFilters, type SidebarStatus } from "./sidebar-filter"
 import { SidebarFilterMenu } from "./sidebar-filter-menu"
@@ -46,9 +52,11 @@ export function AgentsSidebar(props: Props) {
   const permission = usePermission()
   const history = createSidebarHistory()
   const openShortcuts = useSettingsDialog("shortcuts")
+  const openAccount = useSettingsDialog("account")
   const [state, setState] = createStore({
     collapsed: {} as Record<string, boolean>,
     limit: {} as Record<string, number>,
+    removing: {} as Record<string, boolean | undefined>,
     now: Date.now(),
     search: "",
     showHistory: true,
@@ -159,6 +167,77 @@ export function AgentsSidebar(props: Props) {
   const newChat = () => {
     props.onOpenChat?.()
     props.newAgent()
+  }
+  const removeChat = (session: Session, action: "archive" | "delete", name: string) => {
+    const client = sdk()
+    const store = sync()
+    const server = serverKey()
+    const id = session.id
+    const directory = session.directory
+    const submit = async () => {
+      if (state.removing[id]) return
+      setState("removing", id, true)
+      const [data, set] = store.peek(directory, { bootstrap: false })
+      const removed = new Set([id])
+      if (action === "delete") {
+        // The server deletes the chat's subagent sessions too. Capture them before the events arrive.
+        const children = Map.groupBy(data.session, (item) => item.parentID)
+        removed.forEach((parent) => children.get(parent)?.forEach((child) => removed.add(child.id)))
+      }
+      const archived = Date.now()
+      const request =
+        action === "archive"
+          ? client.client.session.update({ sessionID: id, directory, time: { archived } }, { throwOnError: true })
+          : client.api.session.remove({ sessionID: id, directory })
+      await request
+        .then(
+          () => {
+            batch(() => {
+              store.homeSessions.apply(
+                action === "archive"
+                  ? {
+                      type: "session.updated",
+                      properties: { info: { ...session, time: { ...session.time, archived } } },
+                    }
+                  : { type: "session.deleted", properties: { sessionID: id } },
+              )
+              set("session", (items) => items.filter((item) => !removed.has(item.id)))
+              removed.forEach((sessionID) => store.session.evict(sessionID))
+              notifySessionTabsRemoved({ server, directory, sessionIDs: [...removed] })
+            })
+          },
+          (error) => {
+            const title = language.t(action === "delete" ? "session.delete.failed.title" : "common.requestFailed")
+            showToast({ title, description: errorMessage(error, title), variant: "error" })
+          },
+        )
+        .finally(() => setState("removing", id, undefined))
+    }
+    if (action === "archive") return void submit()
+    void dialog.show(() => (
+      <DialogV2 fit>
+        <DialogHeader hideClose>
+          <DialogTitleGroup
+            title={language.t("workbench.sidebar.deleteTitle")}
+            description={language.t("workbench.sidebar.deleteConfirm", { name })}
+          />
+        </DialogHeader>
+        <DialogFooter>
+          <ButtonV2 variant="ghost" onClick={() => dialog.close()}>
+            {language.t("common.cancel")}
+          </ButtonV2>
+          <ButtonV2
+            variant="danger"
+            onClick={() => {
+              dialog.close()
+              void submit()
+            }}
+          >
+            {language.t("common.delete")}
+          </ButtonV2>
+        </DialogFooter>
+      </DialogV2>
+    ))
   }
   const setupLabel = () =>
     step() === 0
@@ -314,40 +393,96 @@ export function AgentsSidebar(props: Props) {
                         const title = () =>
                           sessionTitle(withTimestampedFallback(session)) || language.t("workbench.newChat")
                         const updated = session.time.updated ?? session.time.created
+                        const activity = createMemo(() => status(session))
                         return (
-                          <button
-                            type="button"
-                            class="wb-agents-session"
-                            data-action="sidebar-session"
-                            data-session-id={session.id}
-                            aria-current={!props.activeView && active() === session.id ? "page" : undefined}
-                            title={title()}
-                            onClick={() => {
-                              props.onOpenChat?.()
-                              history.open(session)
-                            }}
-                          >
-                            <span
-                              class="wb-agents-state"
-                              data-working={sync().session.data.session_working(session.id)}
-                              data-unread={unread(session)}
-                              aria-hidden="true"
-                            />
-                            <span class="wb-agents-label">{title()}</span>
-                            <Show when={filters.workspace}>
-                              <small class="wb-agents-session-workspace" title={session.directory}>
-                                {displayName({ worktree: session.directory })}
-                              </small>
-                            </Show>
-                            <Show when={filters.machine}>
-                              <span class="wb-agents-machine" title={environment()}>
-                                <WorkbenchIcon name={machineIcon()} />
+                          <div class="wb-agents-session-row">
+                            <button
+                              type="button"
+                              class="wb-agents-session"
+                              data-action="sidebar-session"
+                              data-session-id={session.id}
+                              aria-current={!props.activeView && active() === session.id ? "page" : undefined}
+                              title={title()}
+                              onClick={() => {
+                                props.onOpenChat?.()
+                                history.open(session)
+                              }}
+                            >
+                              <span
+                                class="wb-agents-state"
+                                data-status={activity()}
+                                data-unread={unread(session)}
+                                role="img"
+                                aria-label={
+                                  activity() === "done" && unread(session)
+                                    ? language.t("workbench.sidebar.unread")
+                                    : language.t(`workbench.sidebar.${activity()}`)
+                                }
+                              >
+                                <Show when={activity() === "working"}>
+                                  <svg
+                                    width="14"
+                                    height="14"
+                                    viewBox="0 0 16 16"
+                                    fill="currentColor"
+                                    aria-hidden="true"
+                                  >
+                                    <For each={[0, 1, 2, 3, 4, 5, 6, 7]}>
+                                      {(i) => (
+                                        <rect
+                                          x="7"
+                                          y="0.5"
+                                          width="2"
+                                          height="4.5"
+                                          rx="1"
+                                          transform={`rotate(${i * 45} 8 8)`}
+                                          opacity={0.2 + i * 0.11}
+                                        />
+                                      )}
+                                    </For>
+                                  </svg>
+                                </Show>
                               </span>
-                            </Show>
-                            <Show when={filters.timestamps}>
-                              <time dateTime={new Date(updated).toISOString()}>{age(updated)}</time>
-                            </Show>
-                          </button>
+                              <span class="wb-agents-label">{compactSessionTitle(title())}</span>
+                              <Show when={filters.workspace}>
+                                <small class="wb-agents-session-workspace" title={session.directory}>
+                                  {displayName({ worktree: session.directory })}
+                                </small>
+                              </Show>
+                              <Show when={filters.machine}>
+                                <span class="wb-agents-machine" title={environment()}>
+                                  <WorkbenchIcon name={machineIcon()} />
+                                </span>
+                              </Show>
+                              <Show when={filters.timestamps}>
+                                <time dateTime={new Date(updated).toISOString()}>{age(updated)}</time>
+                              </Show>
+                            </button>
+                            <DropdownMenu placement="bottom-end" gutter={4}>
+                              <DropdownMenu.Trigger
+                                class="wb-agents-icon wb-agents-session-actions"
+                                aria-label={language.t("workbench.sidebar.chatActions", { name: title() })}
+                                disabled={state.removing[session.id]}
+                              >
+                                <WorkbenchIcon name="more" />
+                              </DropdownMenu.Trigger>
+                              <DropdownMenu.Portal>
+                                <DropdownMenu.Content class="wb-agents-account-menu">
+                                  <DropdownMenu.Item onSelect={() => removeChat(session, "archive", title())}>
+                                    <Icon name="archive" size="small" />
+                                    <DropdownMenu.ItemLabel>{language.t("common.archive")}</DropdownMenu.ItemLabel>
+                                  </DropdownMenu.Item>
+                                  <DropdownMenu.Item
+                                    class="wb-agents-delete"
+                                    onSelect={() => removeChat(session, "delete", title())}
+                                  >
+                                    <Icon name="trash" size="small" />
+                                    <DropdownMenu.ItemLabel>{language.t("common.delete")}</DropdownMenu.ItemLabel>
+                                  </DropdownMenu.Item>
+                                </DropdownMenu.Content>
+                              </DropdownMenu.Portal>
+                            </DropdownMenu>
+                          </div>
                         )
                       }}
                     </For>
@@ -429,6 +564,10 @@ export function AgentsSidebar(props: Props) {
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
               <DropdownMenu.Content class="wb-agents-account-menu">
+                <DropdownMenu.Item onSelect={openAccount}>
+                  <span class="codicon codicon-account" aria-hidden="true" />
+                  <DropdownMenu.ItemLabel>{language.t("pulse.account")}</DropdownMenu.ItemLabel>
+                </DropdownMenu.Item>
                 <DropdownMenu.Item onSelect={props.openSettings}>
                   <WorkbenchIcon name="settings" />
                   <DropdownMenu.ItemLabel>{language.t("sidebar.settings")}</DropdownMenu.ItemLabel>
@@ -442,9 +581,7 @@ export function AgentsSidebar(props: Props) {
                   <WorkbenchIcon name="docs" />
                   <DropdownMenu.ItemLabel>{language.t("workbench.sidebar.docs")}</DropdownMenu.ItemLabel>
                 </DropdownMenu.Item>
-                <DropdownMenu.Item
-                  onSelect={() => platform.openExternal("https://trapgaint.bond/community")}
-                >
+                <DropdownMenu.Item onSelect={() => platform.openExternal("https://trapgaint.bond/community")}>
                   <WorkbenchIcon name="report" />
                   <DropdownMenu.ItemLabel>{language.t("workbench.sidebar.report")}</DropdownMenu.ItemLabel>
                 </DropdownMenu.Item>

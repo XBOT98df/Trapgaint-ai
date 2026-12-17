@@ -3,7 +3,9 @@ description: "find issue(s) on github"
 model: trapgaint/claude-haiku-4-5
 ---
 
-Search through existing issues in anomalyco/opencode using the gh cli to find issues matching this query:
+Search through existing TrapGaint repository issues using the GitHub CLI to find issues matching this query:
+
+Use `gh issue list --repo XBOT98df/Trapgaint-ai` so results come from the TrapGaint repository.
 
 $ARGUMENTS
 

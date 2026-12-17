@@ -8,6 +8,7 @@ type ModelInfo = {
   id: string
   name: string
   provider: {
+    id?: string
     name: string
   }
   capabilities?: {
@@ -37,6 +38,7 @@ export const ModelTooltip: Component<{ model: ModelInfo; latest?: boolean; free?
 ) => {
   const language = useLanguage()
   const sourceName = (model: ModelInfo) => {
+    if (model.provider.id === "trapgaint-pulse") return model.provider.name
     const value = `${model.id} ${model.name}`.toLowerCase()
 
     if (/claude|anthropic/.test(value)) return language.t("model.provider.anthropic")

@@ -107,6 +107,21 @@ describe("Tool.define", () => {
     }),
   )
 
+  it.effect("validation feedback identifies the field and expected type without repeating rejected values", () =>
+    Effect.gen(function* () {
+      const info = yield* Tool.define("test-tool", Effect.succeed(makeTool("test")))
+      const tool = yield* info.init()
+      const execute = tool.execute as unknown as (args: unknown, ctx: Tool.Context) => ReturnType<typeof tool.execute>
+      const exit = yield* execute({ input: ["rejected-value"] }, makeCtx()).pipe(Effect.exit)
+      if (Exit.isSuccess(exit)) throw new Error("invalid tool executed")
+      const error = exit.cause.reasons.find(Cause.isDieReason)?.defect
+      expect(error).toBeInstanceOf(Tool.InvalidArgumentsError)
+      expect(String(error)).toContain('["input"]')
+      expect(String(error)).toContain("Expected string")
+      expect(String(error)).not.toContain("rejected-value")
+    }),
+  )
+
   // Regression for #28438: the wrap is the canonical "untyped → typed" boundary.
   // When the LLM emits a tool call with a payload that fails the parameter
   // schema, the wrap must surface a typed `Tool.InvalidArgumentsError` whose

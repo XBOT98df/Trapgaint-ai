@@ -1,16 +1,19 @@
-import { For, Show, createMemo } from "solid-js"
+import { For, Show, createMemo, createSignal } from "solid-js"
 import { useParams } from "@solidjs/router"
 import { useDialog } from "@trapgaint-ai/ui/context/dialog"
 import { MenuV2 } from "@trapgaint-ai/ui/v2/menu-v2"
 import { ProgressCircleV2 } from "@trapgaint-ai/ui/v2/progress-circle-v2"
 import { getFilename } from "@trapgaint-ai/core/util/path"
+import type { PromptInputV2ComposerController } from "@/components/prompt-input-v2"
 import {
   PromptProjectAddButton,
   PromptProjectSelector,
   type PromptProjectController,
 } from "@/components/prompt-project-selector"
 import { createCompactionLabels } from "@/components/session/session-compaction-labels"
+import { WorkbenchIcon } from "@/components/workbench-icon"
 import { getCompactionUsage } from "@/components/session/session-compaction-metrics"
+import { useCommand } from "@/context/command"
 import { useLanguage } from "@/context/language"
 import { usePlatform } from "@/context/platform"
 import { useSDK } from "@/context/sdk"
@@ -35,6 +38,7 @@ export function WorkbenchChatProject(props: { controller: PromptProjectControlle
 }
 
 export function WorkbenchChatTargets(props: {
+  input: PromptInputV2ComposerController
   project?: PromptProjectController
   workspace?: NewSessionWorkspaceController
 }) {
@@ -139,11 +143,14 @@ export function WorkbenchChatTargets(props: {
           when={ServerConnection.local(server().server)}
           fallback={<span class="codicon codicon-cloud" aria-hidden="true" />}
         >
-          <span class="wb-chat-laptop" aria-hidden="true" />
+          <WorkbenchIcon name="computer" size={15} />
         </Show>
         <span>{machine()}</span>
         <span class="codicon codicon-chevron-down" aria-hidden="true" />
       </button>
+      <Show when={props.input.state.mode === "normal" && props.input.view.agent}>
+        {(agent) => <WorkbenchChatMode input={props.input} agent={agent()} />}
+      </Show>
       <Show when={usage()}>
         {(value) => (
           <span class="wb-chat-usage" title={labels(value()).used + " · " + labels(value()).budget}>
@@ -152,5 +159,75 @@ export function WorkbenchChatTargets(props: {
         )}
       </Show>
     </div>
+  )
+}
+
+function WorkbenchChatMode(props: {
+  input: PromptInputV2ComposerController
+  agent: NonNullable<PromptInputV2ComposerController["view"]["agent"]>
+}) {
+  const language = useLanguage()
+  const command = useCommand()
+  const [open, setOpen] = createSignal(false)
+  const current = () => props.agent.current()
+  const label = () => props.agent.options().find((option) => option.id === current())?.label ?? current()
+  const icon = (id: string) => (id === "plan" ? "codicon-compass" : id === "build" ? "codicon-agent" : "codicon-robot")
+  const hint = (id: string) => {
+    if (id === "plan") return language.t("workbench.chat.planHint")
+    if (id === "build") return language.t("workbench.chat.agentHint")
+  }
+
+  command.register("workbench-mode", () => [
+    {
+      id: "prompt.mode.choose",
+      title: language.t("workbench.chat.chooseMode"),
+      category: language.t("command.category.agent"),
+      keybind: "mod+shift+m",
+      when: (event) => !event.repeat && !event.isComposing && props.input.state.popover.type === "closed",
+      onSelect: () => setOpen((value) => !value),
+    },
+  ])
+
+  return (
+    <MenuV2 open={open()} onOpenChange={setOpen} placement="top-end" gutter={6} modal={false} fitViewport>
+      <MenuV2.Trigger
+        class="wb-chat-mode"
+        data-action="prompt-agent"
+        data-mode={current()}
+        aria-label={language.t("workbench.chat.currentMode", { name: label() })}
+        title={hint(current()) ? command.keybind("prompt.mode.choose") : label()}
+      >
+        <span class={`wb-chat-mode-icon codicon ${icon(current())}`} aria-hidden="true" />
+        <span>{label()}</span>
+        <span class="codicon codicon-chevron-down" aria-hidden="true" />
+      </MenuV2.Trigger>
+      <MenuV2.Portal>
+        <MenuV2.Content class="wb-chat-control-menu wb-chat-mode-menu">
+          <MenuV2.RadioGroup
+            value={current()}
+            onChange={(value) => {
+              props.agent.onSelect(value)
+              props.input.restoreFocus()
+            }}
+          >
+            <For each={props.agent.options()}>
+              {(option) => (
+                <MenuV2.RadioItem
+                  value={option.id}
+                  data-mode={option.id}
+                  textValue={option.label}
+                  title={hint(option.id) ?? option.label}
+                  aria-description={hint(option.id)}
+                  closeOnSelect
+                >
+                  <span class={`wb-chat-mode-icon codicon ${icon(option.id)}`} aria-hidden="true" />
+                  <span>{option.label}</span>
+                </MenuV2.RadioItem>
+              )}
+            </For>
+          </MenuV2.RadioGroup>
+        </MenuV2.Content>
+      </MenuV2.Portal>
+    </MenuV2>
   )
 }

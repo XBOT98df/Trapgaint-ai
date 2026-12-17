@@ -15,8 +15,32 @@ await $`bun dev generate > ${dir}/openapi.json`.cwd(trapgaint)
 
 const document = (await Bun.file("./openapi.json").json()) as {
   components?: { schemas?: Record<string, unknown> }
+  paths: Record<
+    string,
+    {
+      get?: {
+        parameters?: Array<{ name: string; in: string; schema: Record<string, unknown> }>
+        responses: Record<string, { content?: Record<string, { schema: Record<string, unknown> }> }>
+      }
+    }
+  >
   [key: string]: unknown
 }
+// Effect encodes query parameters as strings and SSE frames as envelopes.
+// The JS SDK accepts numeric positions and yields the decoded data payload.
+const events = document.paths["/api/session/{sessionID}/event"]?.get
+const after = events?.parameters?.find((param) => param.in === "query" && param.name === "after")
+const stream = events?.responses["200"]?.content?.["text/event-stream"]
+if (!stream || !after || !document.components?.schemas?.SessionDurableEvent) {
+  throw new Error("Expected the durable Session event stream and cursor")
+}
+after.schema = {
+  anyOf: [
+    { type: "integer", minimum: 0 },
+    { type: "string", pattern: "^[0-9]+$" },
+  ],
+}
+stream.schema = { $ref: "#/components/schemas/SessionDurableEvent" }
 const schemas = document.components?.schemas
 if (schemas) {
   const reachable = new Set<string>()
@@ -111,6 +135,13 @@ if (sseTypesPatched === sseTypesSource) {
   throw new Error(`SseFn patch did not apply; @hey-api/openapi-ts output may have changed (${sseTypesPath})`)
 }
 await Bun.write(sseTypesPath, sseTypesPatched)
+
+// Use the SDK's cancellation and durable-event cursor handling for every generated subscription.
+const transport = "./src/v2/gen/client/client.gen.ts"
+const source = await Bun.file(transport).text()
+const patched = source.replace("../core/serverSentEvents.gen.js", "../../../server-sent-events.js")
+if (patched === source) throw new Error("SDK event transport import changed")
+await Bun.write(transport, patched)
 
 await $`bun prettier --write src/gen`
 await $`bun prettier --write src/v2`

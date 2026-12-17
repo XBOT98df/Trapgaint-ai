@@ -41,6 +41,7 @@ import { useDialog } from "@trapgaint-ai/ui/context/dialog"
 import { type UiI18n, useI18n } from "@trapgaint-ai/ui/context/i18n"
 import { BasicTool, GenericTool, ToolOutput } from "./basic-tool"
 import { toolText } from "./tool-payload"
+import { WebTool } from "./web-tool"
 import {
   agentListSubtitle,
   contextSubtitle,
@@ -57,6 +58,7 @@ import {
   readRange,
   readSubtitle,
   scheduleSubtitle,
+  searchScope,
   searchSubtitle,
   sendMessageSubtitle,
   sleepSubtitle,
@@ -95,7 +97,7 @@ import { createGroupOpenLatch } from "./context-tool-group-open"
 import { groupableTool, HIDDEN_TOOLS, questionState, toolGroupActivity, toolGroupBreaks } from "./tool-group-limit"
 import { readShellTokens, writeShellTokens } from "./shell-token-cache"
 import { readTerminalScroll, terminalAtBottom, terminalFollowTop, writeTerminalScroll } from "./terminal-scroll"
-import { toolGroupSummary } from "./tool-group-summary"
+import { toolAction, toolGroupSummary, toolGroupVerb } from "./tool-group-summary"
 export { completedToolEditChanges } from "./tool-group-summary"
 import { animate, type AnimationPlaybackControls } from "motion"
 import { attached, inline, kind, typeLabel } from "./message-file"
@@ -912,18 +914,6 @@ export function getToolInfo(
   }
 }
 
-function urls(text: string | undefined) {
-  if (!text) return []
-  const seen = new Set<string>()
-  return [...text.matchAll(/https?:\/\/[^\s<>"'`)\]]+/g)]
-    .map((item) => item[0].replace(/[),.;:!?]+$/g, ""))
-    .filter((item) => {
-      if (seen.has(item)) return false
-      seen.add(item)
-      return true
-    })
-}
-
 function sessionLink(id: string | undefined, href?: (id: string) => string | undefined) {
   if (!id) return undefined
   return href?.(id)
@@ -1301,32 +1291,35 @@ function contextToolDetail(part: ToolPart): string | undefined {
   return undefined
 }
 
-function contextToolTrigger(part: ToolPart, i18n: ReturnType<typeof useI18n>) {
-  const input = (part.state.input ?? {}) as Record<string, unknown>
+function contextToolTrigger(
+  tool: string,
+  input: Record<string, unknown>,
+  metadata: Record<string, unknown> | undefined,
+  pending: boolean,
+  i18n: ReturnType<typeof useI18n>,
+) {
+  const title = toolAction(toolGroupVerb(tool), pending, i18n)
   const path = typeof input.path === "string" ? input.path : "/"
   const filePath = typeof input.filePath === "string" ? input.filePath : undefined
   const pattern = typeof input.pattern === "string" ? input.pattern : undefined
   const include = typeof input.include === "string" ? input.include : undefined
 
-  switch (part.tool) {
+  switch (tool) {
     case "read": {
-      const metadata = ("metadata" in part.state ? part.state.metadata : undefined) as
-        | Record<string, unknown>
-        | undefined
       return {
-        title: i18n.t("ui.tool.read"),
+        title,
         subtitle: filePath ? readSubtitle(getFilename(filePath), [readRange(input, metadata, i18n)]) : "",
         args: [],
       }
     }
     case "list":
       return {
-        title: i18n.t("ui.tool.list"),
-        subtitle: getDirectory(path),
+        title,
+        subtitle: searchScope(path) ?? path,
       }
     case "glob":
       return {
-        title: i18n.t("ui.tool.search"),
+        title,
         subtitle: searchSubtitle(pattern, path, i18n) ?? "",
         args: [],
       }
@@ -1337,46 +1330,12 @@ function contextToolTrigger(part: ToolPart, i18n: ReturnType<typeof useI18n>) {
       if (typeof input.type === "string") args.push("type=" + input.type)
       if (typeof input.output_mode === "string" && input.output_mode !== "content") args.push(input.output_mode)
       return {
-        title: i18n.t("ui.tool.search"),
+        title,
         subtitle: searchSubtitle(pattern, path, i18n) ?? "",
         args,
       }
     }
-    default: {
-      const info = getToolInfo(part.tool, input, "metadata" in part.state ? part.state.metadata : undefined)
-      return {
-        title: info.title,
-        subtitle: info.subtitle || contextToolDetail(part),
-        args: [],
-      }
-    }
   }
-}
-
-function ExaOutput(props: { output?: string }) {
-  const links = createMemo(() => urls(props.output))
-
-  return (
-    <Show when={links().length > 0}>
-      <div data-component="exa-tool-output">
-        <div data-slot="exa-tool-links">
-          <For each={links()}>
-            {(url) => (
-              <a
-                data-slot="exa-tool-link"
-                href={url}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(event) => event.stopPropagation()}
-              >
-                {url}
-              </a>
-            )}
-          </For>
-        </div>
-      </div>
-    </Show>
-  )
 }
 
 export function registerPartComponent(type: string, component: PartComponent) {
@@ -1541,13 +1500,7 @@ export function ContextToolGroup(props: {
   // calls are still landing, collapsed to its summary once they are done. A
   // supplied default overrides that, latched to the first answer the run gave.
   const latchedOpen = createGroupOpenLatch()
-  // A failure outranks the latch. The latch decides on the group's first render,
-  // before any call has come back, so a run that starts as reads latches shut and
-  // stays shut — and the heading it collapses to names the lead call, never the
-  // error, so the only sign of the failure was a caret nobody had reason to open.
-  // This is what lets the run keep its failures instead of splitting at them: the
-  // error is on screen without a row of its own. An explicit prop and the reader's
-  // own click still win.
+  // Show failures immediately unless the reader has explicitly closed the group.
   const failed = () => activity().status === "error"
   const open = () =>
     props.open ?? localOpen() ?? (failed() || (latchedOpen(props.parts.length, props.defaultOpen) ?? pending()))
@@ -1634,7 +1587,9 @@ export function ContextToolGroup(props: {
         <div data-component="context-tool-group-trigger" data-tool-status={activity().status}>
           <span data-slot="context-tool-group-title">
             <span data-slot="context-tool-group-verb">
-              <TextShimmer text={summary().verb} active={pending()} />
+              <Show when={pending()} fallback={summary().verb}>
+                <TextShimmer text={summary().verb} active />
+              </Show>
             </span>
             <Show when={summary().target}>
               <span data-slot="context-tool-group-target">{summary().target}</span>
@@ -1664,10 +1619,17 @@ export function ContextToolGroup(props: {
               // Built once for the row: the callback keeps the accessor, so the
               // real tool card stays live without remounting on every update.
               const rendered = props.renderPart?.(partAccessor, index)
-              const trigger = createMemo(() => contextToolTrigger(partAccessor(), i18n))
               const running = createMemo(
                 () => partAccessor().state.status === "pending" || partAccessor().state.status === "running",
               )
+              const trigger = createMemo(() => {
+                const part = partAccessor()
+                const metadata = "metadata" in part.state ? part.state.metadata : undefined
+                const step = contextToolTrigger(part.tool, part.state.input, metadata, running(), i18n)
+                if (step) return step
+                const info = getToolInfo(part.tool, part.state.input, metadata)
+                return { title: info.title, subtitle: info.subtitle || contextToolDetail(part), args: [] }
+              })
               return (
                 <div data-slot="context-tool-group-item">
                   <Show
@@ -2071,7 +2033,6 @@ function ToolFileTrigger(props: {
   onFileClick?: () => void
 }) {
   const filename = createMemo(() => getFilename(props.path))
-  const settled = createMemo(() => !props.pending && !!props.path)
 
   return (
     <div data-component="tool-file-trigger">
@@ -2080,7 +2041,7 @@ function ToolFileTrigger(props: {
           <span data-slot="message-part-title-text">
             <TextShimmer text={props.verb} active={!!props.pending} />
           </span>
-          <Show when={settled()}>
+          <Show when={props.path}>
             <span
               data-slot="message-part-title-filename"
               onClick={(e) => {
@@ -2108,11 +2069,11 @@ function ToolFileTrigger(props: {
 
 /* A patch names its own outcome, so the row's verb carries it instead of a separate
    status word repeating what the diff already shows. */
-function patchVerbKey(type: string) {
-  if (type === "add") return "ui.patch.title.create"
-  if (type === "delete") return "ui.patch.title.delete"
-  if (type === "move") return "ui.patch.title.move"
-  return "ui.messagePart.title.edit"
+function patchVerb(type: string, pending: boolean, i18n: ReturnType<typeof useI18n>) {
+  if (type === "add") return toolAction("created", pending, i18n)
+  if (type === "delete") return i18n.t(pending ? "ui.messagePart.group.active.deleted" : "ui.patch.action.deleted")
+  if (type === "move") return i18n.t(pending ? "ui.messagePart.group.active.moved" : "ui.patch.action.moved")
+  return toolAction("edited", pending, i18n)
 }
 
 PART_MAPPING["tool"] = function ToolPartDisplay(props) {
@@ -2400,198 +2361,37 @@ PART_MAPPING["reasoning"] = function ReasoningPartDisplay(props) {
   )
 }
 
-ToolRegistry.register({
-  name: "read",
-  render(props) {
-    const data = useData()
-    const i18n = useI18n()
-    const loaded = createMemo(() => {
-      if (props.status !== "completed") return []
-      const value = props.metadata.loaded
-      if (!value || !Array.isArray(value)) return []
-      return value.filter((p): p is string => typeof p === "string")
-    })
-    return (
-      <>
+const contextIcons = {
+  read: "glasses",
+  list: "bullet-list",
+  glob: "magnifying-glass-menu",
+  grep: "magnifying-glass-menu",
+} as const
+
+Object.entries(contextIcons).forEach(([name, icon]) => {
+  ToolRegistry.register({
+    name,
+    render(props) {
+      const i18n = useI18n()
+      const pending = () => props.status === "pending" || props.status === "running"
+      const output = () => props.output || (typeof props.metadata.output === "string" ? props.metadata.output : "")
+      return (
         <BasicTool
           {...props}
-          icon="glasses"
-          trigger={{
-            title: i18n.t("ui.tool.read"),
-            subtitle: props.input.filePath
-              ? readSubtitle(getFilename(props.input.filePath), [readRange(props.input, props.metadata, i18n)])
-              : "",
-            args: [],
-          }}
-        />
-      </>
-    )
-  },
+          icon={icon}
+          defer={props.deferContent !== false}
+          hideDetails={props.hideDetails || !output()}
+          trigger={contextToolTrigger(name, props.input, props.metadata, pending(), i18n)}
+        >
+          <ToolOutput text={toolText(output())} />
+        </BasicTool>
+      )
+    },
+  })
 })
 
-ToolRegistry.register({
-  name: "list",
-  render(props) {
-    const i18n = useI18n()
-    return (
-      <BasicTool
-        {...props}
-        icon="bullet-list"
-        trigger={{ title: i18n.t("ui.tool.list"), subtitle: getDirectory(props.input.path || "/") }}
-      >
-        <Show when={props.output}>
-          <div
-            data-component="tool-output"
-            data-scrollable
-            tabIndex={0}
-            role="region"
-            aria-label={i18n.t("ui.scrollView.ariaLabel")}
-          >
-            <Markdown text={props.output!} />
-          </div>
-        </Show>
-      </BasicTool>
-    )
-  },
-})
-
-ToolRegistry.register({
-  name: "glob",
-  render(props) {
-    const i18n = useI18n()
-    return (
-      <BasicTool
-        {...props}
-        icon="magnifying-glass-menu"
-        trigger={{
-          title: i18n.t("ui.tool.search"),
-          subtitle: searchSubtitle(props.input.pattern, props.input.path, i18n),
-          args: [],
-        }}
-      >
-        <Show when={props.output}>
-          <div
-            data-component="tool-output"
-            data-scrollable
-            tabIndex={0}
-            role="region"
-            aria-label={i18n.t("ui.scrollView.ariaLabel")}
-          >
-            <Markdown text={props.output!} />
-          </div>
-        </Show>
-      </BasicTool>
-    )
-  },
-})
-
-ToolRegistry.register({
-  name: "grep",
-  render(props) {
-    const i18n = useI18n()
-    const args: string[] = []
-    const filter = props.input.include ?? props.input.glob
-    if (filter) args.push("include=" + filter)
-    if (props.input.type) args.push("type=" + props.input.type)
-    if (props.input.output_mode && props.input.output_mode !== "content") args.push(props.input.output_mode)
-    return (
-      <BasicTool
-        {...props}
-        icon="magnifying-glass-menu"
-        trigger={{
-          title: i18n.t("ui.tool.search"),
-          subtitle: searchSubtitle(props.input.pattern, props.input.path, i18n),
-          args,
-        }}
-      >
-        <Show when={props.output}>
-          <div
-            data-component="tool-output"
-            data-scrollable
-            tabIndex={0}
-            role="region"
-            aria-label={i18n.t("ui.scrollView.ariaLabel")}
-          >
-            <Markdown text={props.output!} />
-          </div>
-        </Show>
-      </BasicTool>
-    )
-  },
-})
-
-ToolRegistry.register({
-  name: "webfetch",
-  render(props) {
-    const i18n = useI18n()
-    const pending = createMemo(() => props.status === "pending" || props.status === "running")
-    const url = createMemo(() => {
-      const value = props.input.url
-      if (typeof value !== "string") return ""
-      return value
-    })
-    return (
-      <BasicTool
-        {...props}
-        hideDetails
-        icon="window-cursor"
-        trigger={
-          <div data-slot="basic-tool-tool-info-structured">
-            <div data-slot="basic-tool-tool-info-main">
-              <span data-slot="basic-tool-tool-title">
-                <TextShimmer text={i18n.t("ui.tool.webfetch")} active={pending()} />
-              </span>
-              <Show when={!pending() && url()}>
-                <a
-                  data-slot="basic-tool-tool-subtitle"
-                  class="clickable subagent-link"
-                  href={url()}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(event) => event.stopPropagation()}
-                >
-                  {url()}
-                </a>
-              </Show>
-            </div>
-            <Show when={!pending() && url()}>
-              <div data-component="tool-action">
-                <Icon name="square-arrow-top-right" size="small" />
-              </div>
-            </Show>
-          </div>
-        }
-      />
-    )
-  },
-})
-
-ToolRegistry.register({
-  name: "websearch",
-  render(props) {
-    const i18n = useI18n()
-    const query = createMemo(() => {
-      const value = props.input.query
-      if (typeof value !== "string") return ""
-      return value
-    })
-    const title = createMemo(() => webSearchProviderLabel(props.metadata.provider, i18n))
-
-    return (
-      <BasicTool
-        {...props}
-        icon="window-cursor"
-        trigger={{
-          title: title(),
-          subtitle: query(),
-          subtitleClass: "exa-tool-query",
-        }}
-      >
-        <ExaOutput output={props.output} />
-      </BasicTool>
-    )
-  },
-})
+ToolRegistry.register({ name: "webfetch", render: WebTool })
+ToolRegistry.register({ name: "websearch", render: WebTool })
 
 function SubagentTaskIcon(props: { color?: string; size?: number }) {
   const id1 = createUniqueId()
@@ -2649,7 +2449,7 @@ ToolRegistry.register({
           ? props.input.description
           : childSessionId()
       if (!value) return value
-      if (props.metadata.background === true) return `${value} (background)`
+      if (props.metadata.background === true) return i18n.t("ui.tool.agent.background", { description: value })
       return value
     })
     const running = createMemo(() => props.status === "pending" || props.status === "running")
@@ -2683,6 +2483,7 @@ ToolRegistry.register({
     const trigger = () => (
       <div
         data-component="task-tool-card"
+        title={title()}
         style={{
           "--task-agent-color": v2Tone(),
           "--task-agent-legacy-color": tone(),
@@ -2703,9 +2504,13 @@ ToolRegistry.register({
                   <SubagentTaskIcon color={v2Tone() ?? tone() ?? "#d97757"} size={24} />
                 </span>
               </Show>
-              <span data-component="task-tool-title">{title()}</span>
+              <span data-component="task-tool-title" data-has-description={!!subtitle()}>
+                {title()}
+              </span>
               <Show when={subtitle()}>
-                <span data-slot="basic-tool-tool-subtitle">{subtitle()}</span>
+                <span data-slot="basic-tool-tool-subtitle">
+                  <TextShimmer text={subtitle()!} active={running()} />
+                </span>
               </Show>
             </div>
           </div>
@@ -2769,18 +2574,18 @@ ToolRegistry.register({
         {...props}
         icon="console"
         allowOpenWhilePending
-        trigger={(open) => (
+        trigger={
           <div data-slot="basic-tool-tool-info-structured">
             <div data-slot="basic-tool-tool-info-main">
               <span data-slot="basic-tool-tool-title">
-                <TextShimmer text={i18n.t("ui.tool.shell")} active={pending()} />
+                <TextShimmer text={toolAction("ran", pending(), i18n)} active={pending()} />
               </span>
-              <Show when={!open() && props.input.command}>
-                <ShellSubmessage text={props.input.command} animate={sawPending} animateKey={props.partID} />
+              <Show when={command()}>
+                <ShellSubmessage text={command()} animate={sawPending} animateKey={props.partID} />
               </Show>
             </div>
           </div>
-        )}
+        }
       >
         <div data-component="bash-output" dir="ltr">
           <div data-slot="bash-copy">
@@ -2873,7 +2678,7 @@ ToolRegistry.register({
           defer={props.deferContent !== false}
           trigger={
             <ToolFileTrigger
-              verb={i18n.t("ui.messagePart.title.edit")}
+              verb={toolAction("edited", pending(), i18n)}
               path={path()}
               pending={pending()}
               actions={
@@ -2980,7 +2785,7 @@ ToolRegistry.register({
           defer={props.deferContent !== false}
           trigger={
             <ToolFileTrigger
-              verb={i18n.t("ui.messagePart.title.write")}
+              verb={toolAction(props.metadata.exists ? "edited" : "created", pending(), i18n)}
               path={path()}
               pending={pending()}
               actions={
@@ -3049,7 +2854,7 @@ ToolRegistry.register({
               icon="code-lines"
               defer={props.deferContent !== false}
               trigger={{
-                title: i18n.t("ui.tool.patch"),
+                title: toolAction("edited", pending(), i18n),
                 subtitle: subtitle(),
               }}
             >
@@ -3148,7 +2953,7 @@ ToolRegistry.register({
             defer={props.deferContent !== false}
             trigger={
               <ToolFileTrigger
-                verb={i18n.t(patchVerbKey(single()!.type))}
+                verb={patchVerb(single()!.type, pending(), i18n)}
                 path={single()!.relativePath}
                 pending={pending()}
                 actions={<DiffChanges changes={{ additions: single()!.additions, deletions: single()!.deletions }} />}
@@ -3451,7 +3256,7 @@ ToolRegistry.register({
           defer={props.deferContent !== false}
           trigger={
             <ToolFileTrigger
-              verb={i18n.t("ui.tool.notebook")}
+              verb={toolAction("edited", pending(), i18n)}
               path={path()}
               pending={pending()}
               actions={
@@ -3523,13 +3328,13 @@ ToolRegistry.register({
         {...props}
         icon="terminal"
         allowOpenWhilePending
-        trigger={(open) => (
+        trigger={
           <div data-slot="basic-tool-tool-info-structured">
             <div data-slot="basic-tool-tool-info-main">
               <span data-slot="basic-tool-tool-title">
-                <TextShimmer text={i18n.t("ui.tool.unifiedExec")} active={pending()} />
+                <TextShimmer text={toolAction("ran", pending(), i18n)} active={pending()} />
               </span>
-              <Show when={!open() && command()}>
+              <Show when={command()}>
                 <ShellSubmessage text={command()} animate={sawPending} animateKey={props.partID} />
               </Show>
               <For each={[session(), state()].filter((value): value is string => !!value)}>
@@ -3537,7 +3342,7 @@ ToolRegistry.register({
               </For>
             </div>
           </div>
-        )}
+        }
       >
         <div data-component="bash-output" dir="ltr">
           <div data-slot="bash-copy">

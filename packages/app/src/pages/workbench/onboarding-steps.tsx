@@ -1,15 +1,18 @@
 import { Mark } from "@trapgaint-ai/ui/logo"
 import { ProviderIcon } from "@trapgaint-ai/ui/provider-icon"
-import { For, Match, onCleanup, Show, Switch } from "solid-js"
+import { createEffect, For, Match, on, onCleanup, Show, Switch } from "solid-js"
 import { createStore } from "solid-js/store"
 import { useLanguage } from "@/context/language"
 import { usePlatform } from "@/context/platform"
+import { PulseSignIn } from "@/components/pulse-sign-in"
+import { pulseID } from "@/hooks/provider-catalog"
 
 const steps = ["welcome", "providers", "sharing"] as const
 const choices = ["manual", "disabled"] as const
 type Choice = (typeof choices)[number]
 
 export function OnboardingSteps(props: {
+  signIn?: boolean
   providers: { id: string; name: string; connected: boolean }[]
   connect: (id?: string, onConnected?: () => void) => void
   sharing?: Choice | "auto"
@@ -34,6 +37,18 @@ export function OnboardingSteps(props: {
     panel?.scrollTo(0, 0)
     panel?.querySelector("h1")?.focus({ preventScroll: true })
   }
+  // Connecting Pulse unmounts the sign-in controls during the provider refresh.
+  createEffect(
+    on(
+      () => step() === "welcome" && props.signIn,
+      (visible, previous) => {
+        if (!previous || visible || step() !== "welcome") return
+        if (!props.providers.some((provider) => provider.id === pulseID && provider.connected)) return
+        if (props.sharing) return move(2)
+        props.finish()
+      },
+    ),
+  )
   if (platform.onSystemBack) {
     onCleanup(
       platform.onSystemBack(() => {
@@ -170,6 +185,10 @@ export function OnboardingSteps(props: {
             </Match>
           </Switch>
           <footer>
+            <Show when={step() === "welcome" && props.signIn}>
+              <PulseSignIn onSkip={() => move(1)} />
+            </Show>
+            <Show when={step() !== "welcome" || !props.signIn}>
             <Show when={step() === "sharing" && props.sharing === "auto"}>
               <p>{language.t("workbench.onboarding.automatic")}</p>
             </Show>
@@ -197,11 +216,12 @@ export function OnboardingSteps(props: {
             <button type="button" class="wb-onboarding-skip" onClick={() => props.finish()} disabled={state.saving}>
               {language.t("workbench.onboarding.skip")}
             </button>
+            </Show>
           </footer>
         </section>
       </main>
       <Show when={step() === "welcome"}>
-        <div class="wb-onboarding-caption">{language.t("workbench.onboarding.caption")}</div>
+        <div class="wb-onboarding-caption">{language.t(props.signIn ? "workbench.onboarding.pulse" : "workbench.onboarding.caption")}</div>
       </Show>
     </div>
   )

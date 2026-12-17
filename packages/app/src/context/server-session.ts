@@ -1022,6 +1022,12 @@ export function createServerSession(
         setData("todo", props.sessionID, reconcile(props.todos, { key: "id" }))
         return
       }
+      case "session.idle": {
+        const props = event.properties as { sessionID: string }
+        if (data.session_status[props.sessionID]?.type !== "idle")
+          setData("session_status", props.sessionID, { type: "idle" })
+        return
+      }
       case "session.status": {
         const props = event.properties as { sessionID: string; status: SessionStatus }
         setData("session_status", props.sessionID, reconcile(props.status))

@@ -5,6 +5,7 @@ import { PreloadMultiFileDiffResult } from "@pierre/diffs/ssr"
 
 export type NormalizedProviderListResponse = {
   all: Map<string, Provider>
+  preferred?: { providerID: string; modelID: string }
   default: {
     [key: string]: string
   }

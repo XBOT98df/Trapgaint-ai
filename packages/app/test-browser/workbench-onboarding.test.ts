@@ -1,8 +1,10 @@
 import { afterEach, beforeAll, expect, mock, test } from "bun:test"
 import { dirname } from "node:path"
 import { resolveTemplate, translator } from "@solid-primitives/i18n"
+import { createSignal } from "solid-js"
 import { createComponent, render } from "solid-js/web"
 import solid from "vite-plugin-solid"
+import { pulseID } from "@/hooks/provider-catalog"
 import { dict } from "@/i18n/en"
 import { dismissOnBack, registerBackDismiss } from "../../mobile/src/back-button"
 
@@ -24,12 +26,15 @@ beforeAll(async () => {
         return {
           loader: "ts" as const,
           contents: result.code
-            .replace(/@\/context\/(language|platform)/g, "onboarding-test:host")
-            .replace(/@trapgaint-ai\/ui\/(logo|provider-icon)"/g, 'onboarding-icon:$1"')
+            .replace(/@\/context\/(language|platform|server-sdk|server-sync|server)/g, "onboarding-test:host")
+            .replace("@tanstack/solid-query", "onboarding-test:host")
+            .replace(/@trapgaint-ai\/ui\/(logo|provider-icon|spinner)"/g, 'onboarding-icon:$1"')
+            .replace('"./logo"', '"onboarding-icon:logo"')
             .replaceAll("./provider-icons/", dirname(path).replaceAll("\\", "/") + "/provider-icons/"),
         }
       }
       build.onLoad({ filter: /workbench[/\\]onboarding-steps\.tsx$/ }, ({ path }) => compile(path))
+      build.onLoad({ filter: /components[/\\]pulse-sign-in\.tsx$/ }, ({ path }) => compile(path))
       build.onLoad({ namespace: "onboarding-icon", filter: /.*/ }, ({ path }) =>
         compile(Bun.resolveSync("@trapgaint-ai/ui/" + path, import.meta.dir)),
       )
@@ -38,6 +43,10 @@ beforeAll(async () => {
         exports: {
           useLanguage: () => ({ t: translator(() => dict, resolveTemplate) }),
           usePlatform: () => ({ os: "android", platform: "desktop", onSystemBack: registerBackDismiss }),
+          useQueryClient: () => ({}),
+          useServer: () => ({ isLocal: () => true }),
+          useServerSDK: () => () => ({}),
+          useServerSync: () => () => ({ data: { provider: { all: new Map() } } }),
         },
       }))
     },
@@ -46,13 +55,33 @@ beforeAll(async () => {
   steps = OnboardingSteps
 })
 
-function mount(sharing?: "manual" | "disabled" | "auto") {
+function mount(sharing?: "manual" | "disabled" | "auto", pulse?: boolean) {
+  const [connected, setConnected] = createSignal(pulse)
   const providers = [
     { id: "openai", name: "OpenAI", connected: false },
     { id: "anthropic", name: "Anthropic", connected: true },
   ]
   document.body.append(host)
-  dispose = render(() => createComponent(steps, { providers, connect, sharing, save, finish }), host)
+  dispose = render(
+    () =>
+      createComponent(steps, {
+        get providers() {
+          const active = connected()
+          return active === undefined
+            ? providers
+            : [...providers, { id: pulseID, name: "TrapGaint Pulse", connected: active }]
+        },
+        get signIn() {
+          return connected() === false
+        },
+        connect,
+        sharing,
+        save,
+        finish,
+      }),
+    host,
+  )
+  return setConnected
 }
 
 afterEach(() => {
@@ -69,6 +98,40 @@ function control(selector: string) {
 
 const step = () => host.querySelector<HTMLElement>(".wb-onboarding")?.dataset.step
 const next = () => control(".wb-onboarding-primary").click()
+
+test("connecting Pulse advances from welcome to sharing as the sign-in controls unmount", () => {
+  const setConnected = mount("manual", false)
+  expect(step()).toBe("welcome")
+  expect(control(".tg-login").textContent).toBe(dict["pulse.login"])
+  setConnected(true)
+  expect(host.querySelector(".tg-skip")).toBeNull()
+  expect(step()).toBe("sharing")
+  expect(finish).not.toHaveBeenCalled()
+  expect(save).not.toHaveBeenCalled()
+})
+
+test("connecting Pulse finishes once when sharing is unavailable", () => {
+  const setConnected = mount(undefined, false)
+  setConnected(true)
+  expect(finish).toHaveBeenCalledTimes(1)
+})
+
+test("existing connections and removing Pulse do not advance the welcome screen", () => {
+  const setConnected = mount("manual", true)
+  expect(step()).toBe("welcome")
+  setConnected(false)
+  setConnected(undefined)
+  expect(step()).toBe("welcome")
+  expect(finish).not.toHaveBeenCalled()
+})
+
+test("a late Pulse connection after skipping sign-in leaves the provider screen open", () => {
+  const setConnected = mount("manual", false)
+  control(".tg-skip").click()
+  setConnected(true)
+  expect(step()).toBe("providers")
+  expect(finish).not.toHaveBeenCalled()
+})
 
 test("Android Back and the navigation arrows follow visited steps without committing changes", () => {
   mount("manual")

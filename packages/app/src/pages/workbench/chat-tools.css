@@ -1,250 +1,279 @@
 [data-slot="workbench-chat"] {
+  --tool-action: #c2c2c2;
+  --tool-subject: #efefef;
+
   .tool-collapsible {
     --tool-row-pad-inline: 0px;
-    --tool-row-font-size: 14px;
-    --tool-row-line-height: 22px;
-
-    > [data-slot="collapsible-trigger"]:focus-visible {
-      outline: 2px solid var(--wb-focus);
-      outline-offset: 1px;
-      border-radius: 4px;
-    }
-  }
-
-  .tool-collapsible[data-scope="tool-group"],
-  [data-component="tool-error-group"] {
-    margin-block: 6px;
-    border: 1px solid var(--wb-line);
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--wb-text) 3%, var(--wb-editor));
-  }
-
-  .tool-collapsible[data-scope="tool-group"] {
-    --tool-row-inset: 10px;
-
-    margin-block: 4px;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
+    --tool-row-pad-block: 0px;
+    --tool-row-inset: 0px;
+    --tool-row-font-size: 15px;
+    --tool-row-line-height: 24px;
+    --tool-card-outline: var(--wb-line);
 
     > [data-slot="collapsible-trigger"] {
-      min-height: 36px;
-      padding: 4px 0;
+      min-height: 32px;
       align-items: center;
+      text-align: start;
+      color: var(--tool-action);
+
+      &:focus-visible {
+        outline: 2px solid var(--wb-focus);
+        outline-offset: 1px;
+        border-radius: 4px;
+      }
+
+      &:disabled {
+        cursor: default;
+        opacity: 1;
+      }
     }
 
     > [data-slot="collapsible-content"] {
-      padding: 0;
-      border-radius: 10px;
-      box-shadow: none;
+      min-width: 0;
+      background: transparent;
+      border-radius: 12px;
     }
 
     > [data-slot="collapsible-trigger"][aria-expanded="true"] + [data-slot="collapsible-content"] {
-      margin-top: 0;
-    }
-
-    [data-component="context-tool-group-trigger"] > [data-slot="collapsible-arrow"] {
-      flex: none;
-      margin-inline-start: auto;
+      margin-block: 8px 6px;
+      box-shadow: 0 0 0 1px var(--tool-card-outline);
     }
   }
 
-  [data-component="context-tool-group-list"] {
-    padding: 5px 10px 7px;
-    border: 1px solid var(--wb-line);
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--wb-text) 2%, var(--wb-editor));
-    overflow: hidden;
-
-    > [data-slot="context-tool-group-item"] + [data-slot="context-tool-group-item"] {
-      position: relative;
-      border-block-start: 0;
-
-      &::before {
-        content: "";
-        position: absolute;
-        inset-block-start: 0;
-        inset-inline: -10px;
-        border-block-start: 1px solid var(--wb-line);
-        pointer-events: none;
-      }
-    }
-  }
-
+  [data-component="tool-trigger"],
   [data-component="context-tool-group-trigger"] {
+    min-width: 0;
     align-items: center;
+    gap: 4px;
+    text-align: start;
+    color: var(--tool-action);
 
-    [data-slot="context-tool-group-title"] {
-      align-items: center;
+    &[data-tool-status="error"] {
+      --tool-action: var(--v2-state-fg-danger);
     }
 
-    [data-slot="context-tool-group-changes"] {
-      align-self: center;
-    }
-
-    [data-slot="collapsible-arrow"] {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      align-self: center;
-      height: 22px;
+    &:is([data-tool-status="pending"], [data-tool-status="running"])::before {
+      content: "";
+      flex: none;
+      width: 16px;
+      height: 16px;
+      margin-inline: 2px 10px;
+      border-radius: 50%;
+      border: 2px solid color-mix(in srgb, currentColor 24%, transparent);
+      border-block-start-color: currentColor;
+      animation: workbench-tool-spin 0.9s linear infinite;
     }
   }
 
-  [data-component="tool-trigger"] {
-    align-items: center;
-
-    [data-slot="basic-tool-tool-info-main"] {
-      align-items: center;
-    }
+  [data-slot="basic-tool-tool-trigger-content"],
+  [data-slot="context-tool-group-title"] {
+    max-width: 100%;
+    min-width: 0;
   }
 
-  [data-component="tool-file-trigger"] {
+  [data-slot="basic-tool-tool-info-structured"],
+  [data-slot="basic-tool-tool-info-main"],
+  [data-slot="context-tool-group-title"],
+  [data-component="tool-file-trigger"],
+  [data-component="tool-file-trigger"] [data-slot="message-part-title-area"],
+  [data-component="tool-file-trigger"] [data-slot="message-part-title"],
+  [data-component="tool-file-trigger"] [data-slot="message-part-actions"] {
     align-items: center;
-
-    [data-slot="message-part-title-area"],
-    [data-slot="message-part-title"],
-    [data-slot="message-part-actions"] {
-      align-items: center;
-    }
-  }
-
-  [data-component="diff-changes"] {
-    align-items: center;
-  }
-
-  [data-component="tool-error-group"] {
-    padding: 4px 0;
-
-    > [data-slot="tool-error-group-item"] + [data-slot="tool-error-group-item"] {
-      border-block-start: 1px solid var(--wb-line);
-    }
+    gap: 8px;
   }
 
   [data-slot="basic-tool-tool-title"],
   [data-slot="context-tool-group-verb"],
   [data-slot="message-part-title-text"],
-  [data-component="task-tool-title"] {
+  [data-component="task-tool-title"],
+  [data-slot="basic-tool-tool-subtitle"],
+  [data-slot="context-tool-group-target"],
+  [data-slot="message-part-title-filename"] {
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: var(--wb-text);
-    font-family: var(--v2-font-family-sans, var(--wb-font));
-    font-size: 14px;
-    font-weight: 440;
-    line-height: 22px;
-    letter-spacing: -0.04px;
-    font-variation-settings: "slnt" 0;
+    color: var(--tool-action);
+    font: 400 var(--tool-row-font-size, 15px) / var(--tool-row-line-height, 24px)
+      var(--v2-font-family-sans, var(--wb-font));
+    letter-spacing: normal;
   }
 
   [data-slot="basic-tool-tool-subtitle"],
   [data-slot="context-tool-group-target"],
   [data-slot="message-part-title-filename"] {
-    color: var(--wb-muted);
-    font-family: var(--v2-font-family-sans, var(--wb-font));
-    font-size: 14px;
-    font-weight: 440;
-    line-height: 22px;
-    letter-spacing: -0.04px;
-    font-variation-settings: "slnt" 0;
-  }
-
-  [data-component="shell- submessage"] [data-slot="basic-tool-tool-subtitle"],
-  [data-slot="message-part-title-filename"] {
-    font-family: var(--font-family-mono);
-    font-size: 0.93em;
-    --tool-paren-width: 1ch;
+    color: var(--tool-subject);
   }
 
   [data-slot="shell-submessage-value"] {
+    /* An inline block with clipped text aligns at its bottom edge and lifts the command. */
+    display: block;
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  /* Reserve space for the closing parenthesis even when the argument is clipped. */
-  .tool-collapsible [data-slot="basic-tool-tool-title"] + [data-slot="basic-tool-tool-subtitle"],
-  [data-slot="message-part-title-filename"],
-  [data-component="shell-submessage"] [data-slot="basic-tool-tool-subtitle"] {
-    position: relative;
-    padding-inline: var(--tool-paren-width, 0.36em);
+  [data-slot="context-tool-group-changes"],
+  [data-component="tool-file-trigger"] [data-component="diff-changes"] {
+    align-items: center;
+    font: 400 13px/20px var(--v2-font-family-sans, var(--wb-font));
+    font-variant-numeric: tabular-nums;
+  }
 
-    &::before,
-    &::after {
-      position: absolute;
-      inset-block-start: 0;
+  .tool-collapsible [data-slot="collapsible-arrow"] {
+    display: inline-flex;
+    flex: none;
+    width: 14px;
+    margin: 0;
+    align-items: center;
+    justify-content: center;
+    color: var(--tool-action);
+  }
+
+  .tool-collapsible [data-slot="collapsible-arrow-icon"] {
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    color: inherit;
+
+    [data-component="icon"] {
+      display: none;
     }
 
     &::before {
-      content: "(";
-      inset-inline-start: 0;
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-right: 1.5px solid;
+      border-bottom: 1.5px solid;
+      transform: translateY(-1.5px) rotate(45deg);
     }
+  }
 
-    &::after {
-      content: ")";
-      inset-inline-end: 0;
-    }
+  .tool-collapsible:dir(rtl) > [aria-expanded="false"] [data-slot="collapsible-arrow-icon"] {
+    transform: rotate(90deg);
   }
 
   [data-component="task-tool-icon"],
-  [data-component="task-tool-spinner"] {
+  [data-component="task-tool-spinner"],
+  [data-component="task-tool-title"][data-has-description="true"],
+  [data-component="task-tool-action"] {
     display: none;
   }
 
-  [data-component="task-tool-action"] {
-    opacity: 1;
-    color: var(--wb-subtle);
+  [data-component="task-tool-card"] [data-slot="basic-tool-tool-subtitle"] {
+    color: var(--tool-action);
   }
 
-  [data-kind="tool-error-card"],
-  [data-slot="tool-error-group-item"],
-  [data-slot="context-tool-group-item"] {
-    border-radius: 0;
+  [data-clickable="true"]:hover [data-component="task-tool-card"] [data-slot="basic-tool-tool-subtitle"] {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
-  /* Keep the expanded body flush with its group. The connector made the body
-     look like a nested branch instead of one continuous Claude-style panel. */
-  .tool-collapsible > [data-slot="collapsible-content"] {
-    position: relative;
+  [data-component="context-tool-group-list"] {
+    --tool-row-font-size: 14px;
+    --tool-row-line-height: 20px;
+
+    /* Keep the divider on the full-width body. Only the row's contents are inset. */
+    .tool-collapsible {
+      --tool-row-font-size: inherit;
+      --tool-row-line-height: inherit;
+
+      > [data-slot="collapsible-trigger"] {
+        min-height: 36px;
+        padding: 8px 12px;
+      }
+
+      > [data-slot="collapsible-trigger"][aria-expanded="true"] + [data-slot="collapsible-content"] {
+        margin-block: 0;
+        border-top: 1px solid var(--wb-line);
+        box-shadow: none;
+        border-radius: 0;
+      }
+    }
+
+    [data-component="tool-trigger"]::before {
+      display: none;
+    }
+  }
+
+  [data-slot="context-tool-group-item"],
+  [data-slot="tool-error-group-item"] {
     min-width: 0;
-    margin-top: 0;
-    padding-inline-start: 0;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
+    padding: 0;
+
+    & + & {
+      border-block-start: 1px solid var(--wb-line);
+    }
+  }
+
+  [data-slot="context-tool-group-item"] > [data-component="tool-trigger"],
+  [data-kind="tool-error-card"] > [data-component="tool-trigger"],
+  .tool-collapsible [data-component="tool-output"] > [data-slot="tool-output-pre"],
+  .tool-collapsible [data-component="bash-output"] {
+    padding: 8px 12px;
+  }
+
+  .tool-collapsible [data-component="tool-output"] {
+    padding: 0;
+
+    [data-slot="tool-output-pre"] + [data-slot="tool-output-pre"] {
+      border-top: 1px solid var(--wb-line);
+      margin: 0;
+    }
+  }
+
+  [data-component="tool-output"] [data-slot="tool-output-pre"],
+  [data-slot="bash-pre"],
+  [data-slot="bash-pre"] code,
+  [data-slot="bash-empty"],
+  [data-slot="bash-command"] {
+    padding: 0;
+    color: var(--tool-action);
+    font: 13px/19px var(--font-family-mono);
+    overflow-wrap: anywhere;
+  }
+
+  [data-slot="bash-command"] {
+    margin: 0 0 8px;
+    padding-right: 32px;
+    color: var(--tool-subject);
+    background: transparent;
+  }
+
+  [data-slot="bash-code"] span {
+    color: inherit !important;
+  }
+
+  .tool-collapsible [data-component="text-shimmer"] {
+    --text-shimmer-peak-color: var(--tool-subject);
+    --text-shimmer-rest-color: color-mix(in srgb, var(--tool-action) 82%, transparent);
+  }
+
+  [data-component="tool-error-group"] {
+    border: 1px solid var(--wb-line);
+    border-radius: 12px;
   }
 
   [data-slot="tool-error-card-content"] {
-    position: relative;
     min-width: 0;
-    margin-top: 0;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-  }
-
-  [data-slot="tool-error-card-content"] {
     padding-block: 4px 8px;
     color: var(--v2-state-fg-danger);
     overflow-wrap: anywhere;
   }
+}
 
-  .tool-collapsible [data-component="tool-output"] [data-component="markdown"] {
-    color: var(--wb-muted);
-    font: 12px/18px var(--font-family-mono);
-    overflow-wrap: anywhere;
+@keyframes workbench-tool-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 
-/* The existing icon gradients have white stops independent of the text color. */
 body[data-workbench-theme="light"] [data-slot="workbench-chat"] {
-  [data-slot="bash-code"] {
-    filter: brightness(0.58);
-  }
+  --tool-action: #515151;
+  --tool-subject: #0b0b0b;
 
-  .tool-collapsible [data-slot="collapsible-arrow"] svg,
-  [data-component="task-tool-action"] svg,
   [data-slot="tool-error-card-copy"] svg,
   [data-slot="bash-copy"] svg {
     filter: brightness(0);
@@ -260,5 +289,12 @@ body[data-workbench-theme="light"] [data-slot="workbench-chat"] {
   [data-slot="bash-copy"] {
     opacity: 1;
     pointer-events: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="workbench-chat"]
+    [data-tool-status]:is([data-tool-status="pending"], [data-tool-status="running"])::before {
+    animation: none;
   }
 }

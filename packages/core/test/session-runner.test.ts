@@ -2722,6 +2722,8 @@ describe("SessionRunnerLLM", () => {
         { type: "user", text: "Call declined" },
         {
           type: "assistant",
+          finish: "error",
+          error: { message: "Tool execution interrupted" },
           content: [
             {
               type: "tool",
@@ -3026,7 +3028,12 @@ describe("SessionRunnerLLM", () => {
       expect(yield* session.context(sessionID)).toMatchObject([
         { type: "user", text: "Finish at the limit" },
         { type: "assistant", content: [{ type: "tool", id: "call-terminal", state: { status: "completed" } }] },
-        { type: "assistant", content: [{ type: "tool", id: "call-forbidden", state: { status: "error" } }] },
+        {
+          type: "assistant",
+          finish: "error",
+          error: { message: "Tools are disabled after the maximum agent steps" },
+          content: [{ type: "tool", id: "call-forbidden", state: { status: "error" } }],
+        },
       ])
     }),
   )
@@ -3080,6 +3087,20 @@ describe("SessionRunnerLLM", () => {
       expect(requests[1]?.tools).not.toEqual([])
       expect(requests[2]?.toolChoice).toMatchObject({ type: "none" })
       expect(executions).toEqual(["before", "after"])
+    }),
+  )
+
+  it.effect("reports a partial reply that ends without a provider finish", () =>
+    Effect.gen(function* () {
+      yield* setup
+      const session = yield* SessionV2.Service
+      yield* session.prompt({ sessionID, prompt: Prompt.make({ text: "Short stream" }), resume: false })
+      response = [LLMEvent.textStart({ id: "fragment" }), LLMEvent.textDelta({ id: "fragment", text: "Working" })]
+      yield* session.resume(sessionID)
+      expect(yield* session.context(sessionID)).toMatchObject([
+        { type: "user", text: "Short stream" },
+        { type: "assistant", finish: "error", error: { message: "Provider stream ended before the turn finished" } },
+      ])
     }),
   )
 
@@ -3284,6 +3305,91 @@ describe("SessionRunnerLLM", () => {
           error: { type: "unknown", message: "Provider unavailable" },
           content: [{ type: "tool", id: "call-hosted-raw-failure", state: { status: "error" } }],
         },
+      ])
+    }),
+  )
+
+  it.effect("settles a finish-only response and replays its text and token usage", () =>
+    Effect.gen(function* () {
+      yield* setup
+      const session = yield* SessionV2.Service
+      yield* session.prompt({ sessionID, prompt: Prompt.make({ text: "Reply once" }), resume: false })
+      response = [
+        LLMEvent.textStart({ id: "answer" }),
+        LLMEvent.textDelta({ id: "answer", text: "Hello" }),
+        LLMEvent.finish({
+          reason: "stop",
+          usage: { inputTokens: 5, nonCachedInputTokens: 5, outputTokens: 2, reasoningTokens: 1 },
+        }),
+      ]
+      yield* session.resume(sessionID)
+      const expected = [
+        { type: "user", text: "Reply once" },
+        {
+          type: "assistant",
+          finish: "stop",
+          content: [{ type: "text", id: "answer", text: "Hello" }],
+          tokens: { input: 5, output: 1, reasoning: 1 },
+        },
+      ]
+      expect(yield* session.context(sessionID)).toMatchObject(expected)
+      yield* replaySessionProjection(sessionID)
+      expect(yield* session.context(sessionID)).toMatchObject(expected)
+    }),
+  )
+
+  it.effect("settles once using explicit step usage even when final events disagree", () =>
+    Effect.gen(function* () {
+      yield* setup
+      const session = yield* SessionV2.Service
+      yield* session.prompt({ sessionID, prompt: Prompt.make({ text: "Settle once" }), resume: false })
+      response = [
+        LLMEvent.stepStart({ index: 0 }),
+        LLMEvent.stepFinish({
+          index: 0,
+          reason: "stop",
+          usage: { inputTokens: 3, nonCachedInputTokens: 3, outputTokens: 2 },
+        }),
+        LLMEvent.finish({ reason: "length", usage: { inputTokens: 30, nonCachedInputTokens: 30, outputTokens: 20 } }),
+        LLMEvent.finish({ reason: "unknown" }),
+      ]
+      yield* session.resume(sessionID)
+      expect(yield* session.context(sessionID)).toMatchObject([
+        { type: "user", text: "Settle once" },
+        { type: "assistant", finish: "stop", tokens: { input: 3, output: 2 } },
+      ])
+      const database = yield* Database.Service
+      const event = SessionEvent.Step.Ended
+      if (!event.durable) throw new Error("Expected a durable step end")
+      const ended = yield* database.db
+        .select({ type: EventTable.type })
+        .from(EventTable)
+        .where(eq(EventTable.type, EventV2.versionedType(event.type, event.durable.version)))
+        .all()
+        .pipe(Effect.orDie)
+      expect(ended).toHaveLength(1)
+    }),
+  )
+
+  it.effect("does not publish a successful step after a terminal transport failure", () =>
+    Effect.gen(function* () {
+      yield* setup
+      const session = yield* SessionV2.Service
+      const failure = providerUnavailable()
+      yield* session.prompt({ sessionID, prompt: Prompt.make({ text: "Finish failed" }), resume: false })
+      responseStream = Stream.concat(
+        Stream.fromIterable([
+          LLMEvent.textStart({ id: "partial" }),
+          LLMEvent.textDelta({ id: "partial", text: "Visible" }),
+          LLMEvent.stepFinish({ index: 0, reason: "stop" }),
+        ]),
+        Stream.fail(failure),
+      )
+      expect(yield* session.resume(sessionID).pipe(Effect.flip)).toBe(failure)
+      yield* replaySessionProjection(sessionID)
+      expect(yield* session.context(sessionID)).toMatchObject([
+        { type: "user", text: "Finish failed" },
+        { type: "assistant", finish: "error", error: { message: "Provider unavailable" } },
       ])
     }),
   )

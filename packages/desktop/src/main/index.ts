@@ -114,9 +114,10 @@ const main = Effect.gen(function* () {
   process.env.TRAPGAINT_DISABLE_EMBEDDED_WEB_UI = "true"
 
   const appId = app.isPackaged ? APP_IDS[CHANNEL] : "ai.trapgaint.desktop.dev"
+  const profile = !app.isPackaged && process.env.TRAPGAINT_FRESH_PROFILE
   app.setName(app.isPackaged ? APP_NAMES[CHANNEL] : "TrapGaint Dev")
   app.setAppUserModelId(appId)
-  app.setPath("userData", join(app.getPath("appData"), appId))
+  app.setPath("userData", profile || join(app.getPath("appData"), appId))
   initializeOldLayoutEligibility(app.getPath("userData"))
   logger = initLogging()
   initCrashReporter()
@@ -164,7 +165,7 @@ const main = Effect.gen(function* () {
   app.commandLine.appendSwitch("proxy-bypass-list", "<-loopback>")
   const features = app.commandLine.getSwitchValue("enable-features")
   app.commandLine.appendSwitch("enable-features", features ? `${jsCallStackFeature},${features}` : jsCallStackFeature)
-  if (!app.isPackaged) app.commandLine.appendSwitch("remote-debugging-port", "9222")
+  if (!app.isPackaged) app.commandLine.appendSwitch("remote-debugging-port", profile ? "0" : "9222")
 
   if (!app.requestSingleInstanceLock()) {
     app.quit()
@@ -173,7 +174,7 @@ const main = Effect.gen(function* () {
 
   // Side effect: seeds process.env (XDG_STATE_HOME, TRAPGAINT_CLIENT, shell env) for the
   // sidecar that inherits it.
-  preferAppEnv(app.getPath("userData"))
+  preferAppEnv(app.getPath("userData"), !profile)
 
   app.on("second-instance", (_event: Event, argv: string[]) => {
     const urls = argv.filter((arg: string) => arg.startsWith("trapgaint://"))
@@ -227,7 +228,7 @@ const main = Effect.gen(function* () {
 
   yield* Effect.promise(() => app.whenReady())
 
-  migrate()
+  if (!profile) migrate()
   yield* Effect.promise(() => cleanupStoreFiles(app.getPath("userData"))).pipe(
     Effect.tap((result) =>
       Effect.sync(() => {
@@ -241,7 +242,7 @@ const main = Effect.gen(function* () {
       }),
     ),
   )
-  app.setAsDefaultProtocolClient("trapgaint")
+  if (!profile) app.setAsDefaultProtocolClient("trapgaint")
   registerRendererProtocol()
   setDockIcon()
   const updater = setupAutoUpdater(stopSidecars)

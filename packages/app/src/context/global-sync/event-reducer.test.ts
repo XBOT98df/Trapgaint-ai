@@ -135,6 +135,19 @@ describe("applyGlobalEvent", () => {
 })
 
 describe("applyDirectoryEvent", () => {
+  test("a legacy idle event clears only its session's pending activity", () => {
+    const [store, setStore] = createStore(baseState({ session_status: { a: { type: "busy" }, b: { type: "busy" } } }))
+    applyDirectoryEvent({
+      event: { type: "session.idle", properties: { sessionID: "a" } },
+      store,
+      setStore,
+      push() {},
+      directory: "/tmp",
+      loadLsp() {},
+    })
+    expect(store.session_status).toEqual({ a: { type: "idle" }, b: { type: "busy" } })
+  })
+
   test("initializes text delta accumulation from the current part text", () => {
     const part = { ...textPart("part", "session", "message"), text: "existing" }
     const [store, setStore] = createStore(baseState({ part: { message: [part] } }))

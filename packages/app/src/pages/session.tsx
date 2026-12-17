@@ -93,7 +93,12 @@ import { SessionReviewEmptyChangesV2 } from "@trapgaint-ai/session-ui/v2/session
 import { SessionReviewEmptyNoGitV2 } from "@trapgaint-ai/session-ui/v2/session-review-empty-no-git-v2"
 import { ReviewPanelV2 } from "@/pages/session/v2/review-panel-v2"
 import { createReviewPanelV2State } from "@/pages/session/v2/review-panel-v2-state"
-import { reviewDiffDirectory, reviewDiffNeedsLoad, reviewRootDirectory } from "@/pages/session/v2/review-diff-kinds"
+import {
+  preferredReviewDiff,
+  reviewDiffDirectory,
+  reviewDiffNeedsLoad,
+  reviewRootDirectory,
+} from "@/pages/session/v2/review-diff-kinds"
 import { SessionReviewV2SidebarToggle } from "@trapgaint-ai/session-ui/v2/session-review-v2"
 import { DiffChanges } from "@trapgaint-ai/ui/v2/diff-changes-v2"
 import { Icon } from "@trapgaint-ai/ui/icon"
@@ -738,7 +743,7 @@ export default function Session() {
     const diffs = reviewDiffs()
     const selected = reviewFile()
     if (selected && diffs.some((diff) => diff.file === selected)) return selected
-    return diffs[0]?.file
+    return preferredReviewDiff(diffs)
   }
   const reviewCount = () => reviewDiffs().length
   const hasReview = () => reviewCount() > 0

@@ -1,4 +1,5 @@
 import type { ServerApi } from "./server"
+import { pulseID } from "@/hooks/provider-catalog"
 import type { ServerProtocol } from "./server-protocol"
 import type {
   AgentPartInput,
@@ -446,8 +447,10 @@ function createV1Api(input: CompatibleInput): CompatibleApi {
             { providerID: value.integrationID, method },
             { throwOnError: true },
           )
-          await legacy(value.location).instance.dispose()
-          await input.legacy().instance.dispose()
+          if (value.integrationID !== pulseID) {
+            await legacy(value.location).instance.dispose()
+            await input.legacy().instance.dispose()
+          }
           return located(
             { status: "complete" as const, time: { created: Date.now(), expires: Date.now() } },
             value.location,

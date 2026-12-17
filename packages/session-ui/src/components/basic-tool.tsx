@@ -225,6 +225,7 @@ export function BasicTool(props: BasicToolProps) {
   })
 
   const handleOpenChange = (value: boolean) => {
+    if (props.hideDetails || !hasChildren()) return
     if (pending() && !props.allowOpenWhilePending) return
     if (props.locked && !value) return
     if (value) openedByUser = true
@@ -317,6 +318,13 @@ export function BasicTool(props: BasicToolProps) {
         when={props.triggerAsLink || props.triggerHref}
         fallback={
           <Collapsible.Trigger
+            disabled={
+              props.hideDetails &&
+              isTriggerTitle(props.trigger) &&
+              !props.onSubtitleClick &&
+              !props.onTriggerClick &&
+              !props.trigger.action
+            }
             data-hide-details={props.hideDetails ? "true" : undefined}
             onClick={props.onTriggerClick}
           >

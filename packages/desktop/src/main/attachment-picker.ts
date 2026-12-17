@@ -1,8 +1,30 @@
 import { randomUUID } from "node:crypto"
 import { open } from "node:fs/promises"
+import { extname } from "node:path"
 import { nativeT } from "./native-translations"
 
 export const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024
+const IMAGE_EXTENSIONS = new Set([
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".gif",
+  ".webp",
+  ".bmp",
+  ".avif",
+  ".heic",
+  ".heif",
+  ".tif",
+  ".tiff",
+  ".svg",
+  ".ico",
+])
+
+export function isImageAttachment(file: { path?: string; name?: string }) {
+  const target = file.path ?? file.name
+  if (!target) return false
+  return IMAGE_EXTENSIONS.has(extname(target).toLowerCase())
+}
 
 export function createPickedFileAuthorizations(
   read: (path: string, maxBytes: number) => Promise<ArrayBuffer> = readAttachment,
@@ -20,8 +42,9 @@ export function createPickedFileAuthorizations(
       const selection = selections.get(token)
       if (selection?.sender !== sender || !selection.paths.delete(path))
         throw new Error(nativeT("desktop.picker.error.notSelected"))
-      const bytes = await read(path, selection.remaining)
-      selection.remaining -= bytes.byteLength
+      const image = isImageAttachment({ path })
+      const bytes = await read(path, image ? Number.POSITIVE_INFINITY : selection.remaining)
+      if (!image) selection.remaining -= bytes.byteLength
       if (selection.paths.size === 0) selections.delete(token)
       return bytes
     },
@@ -31,17 +54,18 @@ export function createPickedFileAuthorizations(
   }
 }
 
-export function assertAttachmentBudget(files: { size: number }[]) {
-  const total = files.reduce((sum, file) => sum + file.size, 0)
+export function assertAttachmentBudget(files: { size: number; path?: string; name?: string }[]) {
+  const total = files.reduce((sum, file) => (isImageAttachment(file) ? sum : sum + file.size), 0)
   if (total <= MAX_ATTACHMENT_BYTES) return
   throw new Error(nativeT("desktop.picker.error.sizeLimit", { limit: MAX_ATTACHMENT_BYTES / 1024 / 1024 }))
 }
 
-export async function readAttachment(filePath: string, maxBytes = MAX_ATTACHMENT_BYTES) {
+export async function readAttachment(filePath: string, maxBytes?: number) {
+  const limit = maxBytes ?? (isImageAttachment({ path: filePath }) ? Number.POSITIVE_INFINITY : MAX_ATTACHMENT_BYTES)
   const file = await open(filePath, "r")
   try {
     const info = await file.stat()
-    if (info.size > maxBytes)
+    if (info.size > limit)
       throw new Error(nativeT("desktop.picker.error.sizeLimit", { limit: MAX_ATTACHMENT_BYTES / 1024 / 1024 }))
     const bytes = Buffer.allocUnsafe(info.size)
     let offset = 0

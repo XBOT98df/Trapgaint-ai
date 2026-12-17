@@ -5,6 +5,7 @@ import { Shell } from "@trapgaint-ai/core/shell"
 import { redact } from "@trapgaint-ai/core/util/secret"
 import { Config } from "@/config/config"
 import { InstanceState } from "@/effect/instance-state"
+import { RuntimeFlags } from "@/effect/runtime-flags"
 import { Plugin } from "@/plugin"
 import { assertExternalDirectoryEffect } from "./external-directory"
 import { ShellID } from "./shell/id"
@@ -277,11 +278,16 @@ function budget(requested: number | undefined, fallback: number) {
   return Math.min(Math.trunc(requested), MAX_YIELD_MS)
 }
 
-export const UnifiedExecTool = Tool.define<typeof Parameters, Metadata, Config.Service | Plugin.Service>(
+export const UnifiedExecTool = Tool.define<
+  typeof Parameters,
+  Metadata,
+  Config.Service | Plugin.Service | RuntimeFlags.Service
+>(
   "unified_exec",
   Effect.gen(function* () {
     const config = yield* Config.Service
     const plugin = yield* Plugin.Service
+    const flags = yield* RuntimeFlags.Service
 
     /*
      * Everything runs under the `bash` permission on purpose: a persistent shell
@@ -402,7 +408,7 @@ export const UnifiedExecTool = Tool.define<typeof Parameters, Metadata, Config.S
         { cwd, sessionID: ctx.sessionID, callID: ctx.callID },
         { env: {} },
       )
-      const session = start({ owner: ctx.sessionID, shell, command, cwd, env: { ...process.env, ...extra.env } })
+      const session = start({ owner: ctx.sessionID, shell, command, cwd, env: Shell.childEnv(extra.env, flags.client) })
 
       yield* ctx.metadata({ title: redact(command) })
       const started = Date.now()

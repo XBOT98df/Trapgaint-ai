@@ -5,6 +5,7 @@ import { CliError, effectCmd, fail } from "../effect-cmd"
 import { UI } from "../ui"
 import * as Prompt from "../effect/prompt"
 import { ModelsDev } from "@trapgaint-ai/core/models-dev"
+import { Pulse } from "@trapgaint-ai/core/pulse"
 
 import { map, pipe, sortBy, values } from "remeda"
 import path from "path"
@@ -369,6 +370,7 @@ export const ProvidersLoginCommand = effectCmd({
     const hooks = yield* pluginSvc.list()
 
     const priority: Record<string, number> = {
+      [Pulse.id]: -1,
       trapgaint: 0,
       openai: 1,
       "github-copilot": 2,
@@ -396,7 +398,7 @@ export const ProvidersLoginCommand = effectCmd({
           label: x.name,
           value: x.id,
           hint: {
-            trapgaint: "recommended",
+            [Pulse.id]: "recommended",
             openai: "ChatGPT Plus/Pro or API key",
           }[x.id],
         })),

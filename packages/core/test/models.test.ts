@@ -6,6 +6,7 @@ import { LayerNodePlatform } from "@trapgaint-ai/core/effect/app-node-platform"
 import { LayerNode } from "@trapgaint-ai/core/effect/layer-node"
 import { Flag } from "@trapgaint-ai/core/flag/flag"
 import { Global } from "@trapgaint-ai/core/global"
+import { Pulse } from "@trapgaint-ai/core/pulse"
 import { ModelsDev } from "@trapgaint-ai/core/models-dev"
 import { it } from "./lib/effect"
 import { readFile, rm, writeFile, utimes, mkdir } from "fs/promises"
@@ -29,6 +30,7 @@ afterAll(() => {
 
 const cacheFile = path.join(Global.Path.cache, "models.json")
 
+const builtin = { [Pulse.id]: Pulse.provider }
 const fixture: Record<string, ModelsDev.Provider> = {
   acme: {
     id: "acme",
@@ -135,20 +137,20 @@ describe("ModelsDev Service", () => {
         state,
         ModelsDev.Service.use((s) => s.get()),
       )
-      expect(result).toEqual(fixture)
+      expect(result).toEqual({ ...fixture, ...builtin })
       const final = yield* Ref.get(state)
       expect(final.calls).toEqual([])
     }),
   )
 
-  it.live("get() returns empty catalog when disk empty, fetch disabled, and no bundled snapshot is injected", () =>
+  it.live("get() returns only Pulse when disk empty, fetch disabled, and no bundled snapshot is injected", () =>
     Effect.gen(function* () {
       const state = yield* Ref.make(initialState)
       const result = yield* provided(
         state,
         ModelsDev.Service.use((s) => s.get()),
       )
-      expect(result).toEqual({})
+      expect(result).toEqual(builtin)
       const final = yield* Ref.get(state)
       expect(final.calls).toEqual([])
     }),
@@ -169,7 +171,7 @@ describe("ModelsDev Service", () => {
             Flag.TRAPGAINT_DISABLE_MODELS_FETCH = true
           }),
       )
-      expect(result).toEqual(fixture2)
+      expect(result).toEqual({ ...fixture2, ...builtin })
       expect(yield* Effect.promise(() => readFile(cacheFile, "utf8"))).toBe(JSON.stringify(fixture2))
       const final = yield* Ref.get(state)
       expect(final.calls.length).toBe(1)
@@ -189,7 +191,7 @@ describe("ModelsDev Service", () => {
           })
         }),
       )
-      for (const result of results) expect(result).toEqual(fixture)
+      for (const result of results) expect(result).toEqual({ ...fixture, ...builtin })
     }),
   )
 
@@ -208,8 +210,8 @@ describe("ModelsDev Service", () => {
           return { a, b }
         }),
       )
-      expect(first.a).toEqual(fixture)
-      expect(first.b).toEqual(fixture)
+      expect(first.a).toEqual({ ...fixture, ...builtin })
+      expect(first.b).toEqual({ ...fixture, ...builtin })
     }),
   )
 
@@ -227,8 +229,8 @@ describe("ModelsDev Service", () => {
           return { before, after }
         }),
       )
-      expect(result.before).toEqual(fixture)
-      expect(result.after).toEqual(fixture2)
+      expect(result.before).toEqual({ ...fixture, ...builtin })
+      expect(result.after).toEqual({ ...fixture2, ...builtin })
       const final = yield* Ref.get(state)
       expect(final.calls.length).toBe(1)
       expect(final.calls[0].url).toContain("/api.json")
@@ -265,7 +267,7 @@ describe("ModelsDev Service", () => {
       )
       const final = yield* Ref.get(state)
       expect(final.calls.length).toBe(1)
-      expect(after).toEqual(fixture2)
+      expect(after).toEqual({ ...fixture2, ...builtin })
     }),
   )
 
@@ -281,7 +283,7 @@ describe("ModelsDev Service", () => {
           return yield* svc.get()
         }),
       )
-      expect(result).toEqual(fixture)
+      expect(result).toEqual({ ...fixture, ...builtin })
       // retryTransient retries 5xx, so calls may be > 1.
       const final = yield* Ref.get(state)
       expect(final.calls.length).toBeGreaterThanOrEqual(1)

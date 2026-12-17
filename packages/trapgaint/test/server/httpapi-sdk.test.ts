@@ -10,7 +10,7 @@ import { LayerNode } from "@trapgaint-ai/core/effect/layer-node"
 import { FSUtil } from "@trapgaint-ai/core/fs-util"
 import { CrossSpawnSpawner } from "@trapgaint-ai/core/cross-spawn-spawner"
 import { Flag } from "@trapgaint-ai/core/flag/flag"
-import { createTrapgaintClient } from "@trapgaint-ai/sdk/v2"
+import { createTrapgaintClient, resumeThread, startThread } from "@trapgaint-ai/sdk/v2"
 import { validateSession } from "../../src/cli/tui/validate-session"
 import { InstanceBootstrap } from "../../src/project/bootstrap"
 import { InstanceStore } from "../../src/project/instance-store"
@@ -335,6 +335,55 @@ afterEach(async () => {
 })
 
 describe("HttpApi SDK", () => {
+  httpapi(
+    "threads follow the admitted prompt through a real server and replay an exact retry",
+    withFakeLlm("raw", ({ sdk, llm }) =>
+      Effect.gen(function* () {
+        yield* llm.text("saved reply", { usage: { input: 11, output: 7 } })
+        const thread = yield* call(() => startThread(sdk, { model: { providerID: "test", id: "test-model" } }))
+        const signal = AbortSignal.timeout(8000)
+        const result = yield* call(() => thread.run("hello", { signal }))
+        expect(result.finalResponse).toBe("saved reply")
+        const again = yield* call(() => resumeThread(sdk, thread.id).run("hello", { id: result.inputID, signal }))
+        expect(again).toEqual(result)
+        expect(result.usage).toMatchObject({ input: 11, output: 7 })
+        expect(yield* llm.inputs).toHaveLength(1)
+      }),
+    ),
+  )
+
+  httpapiInstance(
+    "an unavailable model ends the streamed thread with a useful error",
+    { serverPath: "raw", git: false },
+    ({ sdk, directory }) =>
+      Effect.gen(function* () {
+        const thread = yield* call(() =>
+          startThread(sdk, { location: { directory }, model: { providerID: "missing", id: "unavailable" } }),
+        )
+        const error = yield* captureThrown(() => thread.run("hello", { signal: AbortSignal.timeout(8000) }))
+        expect(error).toMatchObject({ message: "Model unavailable: missing/unavailable" })
+      }),
+  )
+
+  httpapiInstance(
+    "durable session events return the same decoded payload as history after a numeric cursor",
+    { serverPath: "raw", git: false },
+    ({ sdk, directory }) =>
+      Effect.gen(function* () {
+        const created = yield* call(() => sdk.v2.session.create({ location: { directory } }, { throwOnError: true }))
+        const sessionID = created.data.data.id
+        yield* call(() => sdk.v2.session.switchAgent({ sessionID, agent: "plan" }, { throwOnError: true }))
+        const history = yield* call(() => sdk.v2.session.history({ sessionID }, { throwOnError: true }))
+        const event = history.data.data.find((item) => item.type === "session.next.agent.switched")
+        if (!event?.durable) throw new Error("Expected a durable agent change")
+        const after = event.durable.seq - 1
+        const first = yield* firstEvent((signal) =>
+          sdk.v2.session.events({ sessionID, after }, { signal, throwOnError: true }),
+        )
+        expect(first).toEqual(event)
+      }),
+  )
+
   httpapi(
     "uses the generated SDK for global and control routes",
     Effect.gen(function* () {

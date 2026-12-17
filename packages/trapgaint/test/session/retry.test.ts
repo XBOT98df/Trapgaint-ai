@@ -33,6 +33,22 @@ function wrap(message: unknown): ReturnType<NamedError["toObject"]> {
 }
 
 describe("session.retry.delay", () => {
+  it.instance("policy stops retrying a persistently unavailable provider", () =>
+    Effect.gen(function* () {
+      const error = apiError({ "retry-after-ms": "0" })
+      const attempts: number[] = []
+      const step = yield* Schedule.toStepWithMetadata(
+        SessionRetry.policy({
+          provider: retryProvider,
+          parse: () => error,
+          set: (info) => Effect.sync(() => void attempts.push(info.attempt)),
+        }),
+      )
+      for (let index = 0; index < 8; index++) yield* step(error).pipe(Effect.exit)
+      expect(attempts).toEqual([1, 2, 3, 4])
+    }),
+  )
+
   test("caps delay at 30 seconds when headers missing", () => {
     const error = apiError()
     const delays = Array.from({ length: 10 }, (_, index) => SessionRetry.delay(index + 1, error))
@@ -130,6 +146,30 @@ describe("session.retry.delay", () => {
 })
 
 describe("session.retry.retryable", () => {
+  test.each([
+    [400, "Missing required parameter: input[500].arguments", undefined],
+    [400, "Provider returned error", "invalid_request_error"],
+    [401, "Provider returned error", "invalid_api_key"],
+    [403, "Provider returned error", undefined],
+    [404, "Not found", "model_not_found"],
+    [410, "Provider returned error", undefined],
+    [429, "Rate limit exceeded", "insufficient_quota"],
+  ] as const)("does not replay permanent failures (%i, %s, %s)", (statusCode, message, code) => {
+    const error = new SessionV1.APIError({
+      message,
+      isRetryable: statusCode === 429 || statusCode === 404,
+      statusCode,
+      responseBody: JSON.stringify({ error: { message, code } }),
+    }).toObject()
+    expect(SessionRetry.retryable(error, retryProvider)).toBeUndefined()
+  })
+
+  test("distinguishes a message index or request ID from a transient HTTP status", () => {
+    expect(SessionRetry.retryable(wrap("input[503].arguments is required"), retryProvider)).toBeUndefined()
+    expect(SessionRetry.retryable(wrap("bad request id 15023"), retryProvider)).toBeUndefined()
+    expect(SessionRetry.retryable(wrap("HTTP 503"), retryProvider)).toBeDefined()
+  })
+
   test("retries serialized too_many_requests messages", () => {
     const error = wrap(JSON.stringify({ type: "error", error: { type: "too_many_requests" } }))
     expect(SessionRetry.retryable(error, retryProvider)).toEqual({ message: "Too Many Requests" })
@@ -403,6 +443,22 @@ describe("session.retry.retryable", () => {
 })
 
 describe("session.message-v2.fromError", () => {
+  test("extracts the nested cause of a generic provider status without dumping the response body", () => {
+    const error = new APICallError({
+      url: "https://provider.example/v1/responses",
+      statusCode: 400,
+      message: "Bad Request",
+      requestBodyValues: {},
+      responseBody: JSON.stringify({
+        error: { message: "Missing arguments", code: "invalid_request_error" },
+        debug: "other fields",
+      }),
+    })
+    expect(MessageV2.fromError(error, { providerID })).toMatchObject({
+      data: { message: "Bad Request: Missing arguments" },
+    })
+  })
+
   test.concurrent(
     "converts ECONNRESET socket errors to retryable APIError",
     async () => {

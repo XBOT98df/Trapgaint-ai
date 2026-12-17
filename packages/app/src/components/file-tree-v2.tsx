@@ -14,6 +14,7 @@ import {
 import { Dynamic } from "solid-js/web"
 import type { FileNode } from "@trapgaint-ai/sdk/v2"
 import { Icon } from "@trapgaint-ai/ui/v2/icon"
+import { DiffChanges } from "@trapgaint-ai/ui/v2/diff-changes-v2"
 import { pathToFileUrl, withFileDragImage, type Kind } from "@/components/file-tree"
 import { createVirtualizer, defaultRangeExtractor } from "@tanstack/solid-virtual"
 import {
@@ -60,6 +61,7 @@ const FileTreeNodeV2 = (
       active?: string
       draggable: boolean
       kinds?: ReadonlyMap<string, Kind>
+      changes?: ReadonlyMap<string, { additions: number; deletions: number }>
       as?: "div" | "button"
     },
 ) => {
@@ -69,12 +71,14 @@ const FileTreeNodeV2 = (
     "active",
     "draggable",
     "kinds",
+    "changes",
     "as",
     "children",
     "class",
     "classList",
   ])
   const kind = () => local.kinds?.get(normalizeFileTreeV2Path(local.node.path))
+  const changes = () => local.changes?.get(normalizeFileTreeV2Path(local.node.path))
 
   return (
     <Dynamic
@@ -111,6 +115,9 @@ const FileTreeNodeV2 = (
           </span>
         )
       })()}
+      <Show when={local.node.type === "file" && changes()}>
+        {(value) => <DiffChanges class="session-review-v2-change-stats" changes={value()} />}
+      </Show>
     </Dynamic>
   )
 }
@@ -127,6 +134,7 @@ export default function FileTreeV2(props: {
   active?: string
   allowed?: readonly string[]
   kinds?: ReadonlyMap<string, Kind>
+  changes?: ReadonlyMap<string, { additions: number; deletions: number }>
   draggable?: boolean
   onFileClick?: (file: FileNode) => void
   onFileDoubleClick?: (file: FileNode) => void
@@ -246,6 +254,7 @@ export default function FileTreeV2(props: {
                           active={active()}
                           draggable={draggable()}
                           kinds={props.kinds}
+                          changes={props.changes}
                           as="button"
                           type="button"
                           class="relative"
@@ -271,6 +280,7 @@ export default function FileTreeV2(props: {
                         active={active()}
                         draggable={draggable()}
                         kinds={props.kinds}
+                        changes={props.changes}
                         as="button"
                         type="button"
                         class="relative"

@@ -907,7 +907,7 @@ describe("session.message-v2.toModelMessage", () => {
     expect(MessageV2.toolErrorText("   ")).toBe("<tool_use_error>Error: Tool execution failed</tool_use_error>")
   })
 
-  test("forwards partial bash output for aborted tool calls", async () => {
+  test("marks partial bash output as uncertain for aborted tool calls", async () => {
     const userID = "m-user"
     const assistantID = "m-assistant"
     const output = [
@@ -932,7 +932,7 @@ describe("session.message-v2.toModelMessage", () => {
         ] as SessionV1.Part[],
       },
       {
-        info: assistantInfo(assistantID, userID),
+        info: assistantInfo(assistantID, userID, new SessionV1.AbortedError({ message: "aborted" }).toObject()),
         parts: [
           {
             ...basePart(assistantID, "a1"),
@@ -975,9 +975,98 @@ describe("session.message-v2.toModelMessage", () => {
             type: "tool-result",
             toolCallId: "call-1",
             toolName: "bash",
-            output: { type: "text", value: output },
+            output: {
+              type: "error-text",
+              value: expect.stringContaining(output),
+            },
           },
         ],
+      },
+    ])
+  })
+
+  test("keeps local actions paired across a failed response without replaying partial prose or pending stubs", async () => {
+    const error = new SessionV1.APIError({ message: "connection lost", isRetryable: true }).toObject()
+    const input: SessionV1.WithParts[] = [
+      {
+        info: assistantInfo("m-a", "m-u", error),
+        parts: [
+          { ...basePart("m-a", "text"), type: "text", text: "unfinished" },
+          {
+            ...basePart("m-a", "done"),
+            type: "tool",
+            tool: "write",
+            callID: "written",
+            state: {
+              status: "completed",
+              input: { filePath: "first.txt", content: "ok" },
+              output: "saved",
+              metadata: {},
+              title: "file",
+              time: { start: 0, end: 1 },
+            },
+          },
+          {
+            ...basePart("m-a", "cut"),
+            type: "tool",
+            tool: "bash",
+            callID: "uncertain",
+            state: {
+              status: "error",
+              input: { command: "echo start" },
+              error: "Tool execution aborted",
+              metadata: { interrupted: true, output: "abcdefghij" },
+              time: { start: 0, end: 1 },
+            },
+          },
+          {
+            ...basePart("m-a", "input"),
+            type: "tool",
+            tool: "edit",
+            callID: "input-only",
+            state: { status: "pending", input: {}, raw: "" },
+          },
+          {
+            ...basePart("m-a", "pending"),
+            type: "tool",
+            tool: "edit",
+            callID: "pending-on-cleanup",
+            state: {
+              status: "error",
+              input: {},
+              error: "Tool execution aborted",
+              metadata: { interrupted: true, pending: true },
+              time: { start: 0, end: 1 },
+            },
+          },
+          {
+            ...basePart("m-a", "remote"),
+            type: "tool",
+            tool: "web_search",
+            callID: "remote",
+            metadata: { providerExecuted: true },
+            state: { status: "running", input: { query: "test" }, time: { start: 0 } },
+          },
+        ],
+      },
+      { info: userInfo("m-follow-up"), parts: [{ ...basePart("m-follow-up", "u"), type: "text", text: "continue" }] },
+    ]
+    const history = await MessageV2.toModelMessages(input, model, { toolOutputMaxChars: 6 })
+    expect(history.map((msg) => msg.role)).toEqual(["assistant", "tool", "user"])
+    expect(history[0].content).toMatchObject([
+      { type: "tool-call", toolCallId: "written" },
+      { type: "tool-call", toolCallId: "uncertain" },
+    ])
+    expect(history[1].content).toMatchObject([
+      { type: "tool-result", toolCallId: "written", output: { type: "text", value: "saved" } },
+      {
+        type: "tool-result",
+        toolCallId: "uncertain",
+        output: {
+          type: "error-text",
+          value:
+            "<tool_use_error>Error: Tool execution was interrupted. Check the outcome before retrying.\nPartial output\nabcdef\n[Tool output truncated for compaction: omitted 4 chars]</tool_use_error>",
+        },
       },
     ])
   })
@@ -1042,6 +1131,13 @@ describe("session.message-v2.toModelMessage", () => {
             type: "reasoning",
             text: "thinking",
             time: { start: 0 },
+          },
+          {
+            ...basePart(assistantID2, "b3"),
+            type: "tool",
+            tool: "write",
+            callID: "partial",
+            state: { status: "pending", input: {}, raw: "" },
           },
         ] as SessionV1.Part[],
       },
@@ -1263,13 +1359,13 @@ describe("session.message-v2.toModelMessage", () => {
             type: "tool-result",
             toolCallId: "call-pending",
             toolName: "bash",
-            output: { type: "error-text", value: "<tool_use_error>Error: Tool execution was interrupted</tool_use_error>" },
+            output: { type: "error-text", value: expect.stringContaining("before execution was confirmed") },
           },
           {
             type: "tool-result",
             toolCallId: "call-running",
             toolName: "read",
-            output: { type: "error-text", value: "<tool_use_error>Error: Tool execution was interrupted</tool_use_error>" },
+            output: { type: "error-text", value: expect.stringContaining("Check the outcome before retrying") },
           },
         ],
       },

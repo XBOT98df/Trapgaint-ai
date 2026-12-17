@@ -122,10 +122,15 @@ export async function sendFollowupDraft(input: FollowupSendInput) {
 
   const messageID = input.messageID ?? Identifier.ascending("message")
   const encodedImages = await Promise.all(
-    images.map(async (attachment) => ({
-      ...attachment,
-      dataUrl: await blobDataUrl(attachment.blob, attachment.mime),
-    })),
+    images.map(async (attachment) => {
+      const dataUrl = await blobDataUrl(attachment.blob, attachment.mime)
+      const mime = /^data:([^;,]+)/.exec(dataUrl)?.[1] ?? attachment.mime
+      return {
+        ...attachment,
+        mime,
+        dataUrl,
+      }
+    }),
   )
   const { requestParts, optimisticParts } = buildRequestParts({
     prompt: input.draft.prompt,

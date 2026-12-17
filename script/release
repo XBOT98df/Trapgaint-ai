@@ -25,14 +25,14 @@ if [ "$check" = true ]; then
   exit 0
 fi
 
-# Keep staging private and tied to the same commit Actions builds for desktop.
+# Tie staging to the same commit Actions builds for desktop.
 commit="$(git rev-parse HEAD)"
 if [ -n "$(git status --porcelain -- .github/workflows/release.yml script packages package.json bun.lock)" ]; then
   printf 'Commit or set aside local build and release changes before staging the APK.\n' >&2
   exit 1
 fi
 if [ "$(gh api "repos/$repo/commits/dev" --jq .sha)" != "$commit" ]; then
-  printf 'Push the release commit to the private dev branch before staging the APK.\n' >&2
+  printf 'Push the release commit to the public dev branch before staging the APK.\n' >&2
   exit 1
 fi
 tag="android-v$version-$commit"
@@ -45,7 +45,7 @@ if ! gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
 fi
 remote="$(gh release view "$tag" --repo "$repo" --json assets --jq '.assets[] | select(.name == "trapgaint-android-arm64.apk") | .digest')"
 if [ "$remote" != "sha256:$(shasum -a 256 < "$stage/trapgaint-android-arm64.apk" | cut -d ' ' -f 1)" ]; then
-  printf 'Private staging digest differs from the local APK. Check release %s before retrying.\n' "$tag" >&2
+  printf 'Staging digest differs from the local APK. Check release %s before retrying.\n' "$tag" >&2
   exit 1
 fi
 gh workflow run release.yml --repo "$repo" --ref dev
