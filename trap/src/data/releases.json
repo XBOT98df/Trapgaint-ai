@@ -1,5 +1,44 @@
 [
   {
+    "tag": "v1.1.5",
+    "title": "TrapGaint 1.1.5",
+    "published": "2026-12-17T21:43:33Z",
+    "notes": "TrapGaint 1.1.5 for Windows x64, macOS Apple silicon, and Android arm64.\n\n**First launch on macOS**\n\nDrag TrapGaint into Applications and open it. This build uses an ad hoc signature. If macOS says it cannot verify the developer and you trust this download, open System Settings → Privacy & Security and choose Open Anyway for TrapGaint.",
+    "prerelease": false,
+    "files": [
+      "trapgaint-desktop-mac-arm64.dmg",
+      "trapgaint-desktop-win-x64.exe",
+      "trapgaint-android-arm64.apk",
+      "trapgaint-desktop-mac-arm64.zip"
+    ]
+  },
+  {
+    "tag": "v1.1.4",
+    "title": "TrapGaint 1.1.4",
+    "published": "2026-12-14T04:40:59Z",
+    "notes": "TrapGaint 1.1.4 for Apple silicon Macs, Windows x64, and Android arm64.\n\n**Mac installation fix**\n\nThis release fixes an invalid app signature that could make macOS report that TrapGaint was damaged. If you downloaded 1.1.3, download the new DMG and drag TrapGaint into Applications to replace the previous copy.\n\n**First launch on macOS**\n\nThis build uses an ad hoc signature and has not been notarized by Apple. If macOS says it cannot verify the developer and you trust this download, go to System Settings → Privacy & Security and choose Open Anyway for TrapGaint if available.",
+    "prerelease": false,
+    "files": [
+      "trapgaint-desktop-mac-arm64.dmg",
+      "trapgaint-desktop-win-x64.exe",
+      "trapgaint-android-arm64.apk",
+      "trapgaint-desktop-mac-arm64.zip"
+    ]
+  },
+  {
+    "tag": "v1.1.3",
+    "title": "TrapGaint 1.1.3",
+    "published": "2026-12-13T20:06:55Z",
+    "notes": "TrapGaint 1.1.3 for Windows x64, macOS Apple silicon, and Android arm64.",
+    "prerelease": false,
+    "files": [
+      "trapgaint-desktop-mac-arm64.dmg",
+      "trapgaint-desktop-win-x64.exe",
+      "trapgaint-android-arm64.apk",
+      "trapgaint-desktop-mac-arm64.zip"
+    ]
+  },
+  {
     "tag": "v1.1.2",
     "title": "TrapGaint 1.1.2",
     "published": "2026-12-13T11:20:48Z",
